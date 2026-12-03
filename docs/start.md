@@ -77,12 +77,18 @@ Klaar als: `GET /v1` op het workers.dev-adres `{"service":"bannersnort","ok":tru
 
 ### 5. Adressen koppelen — dienst-, site- en mod-bouwer (drie kleine wijzigingen)
 
-Het adres van de dienst in `config.js`, in `Config.DefaultEndpoint` en in de CSP van `index.html`.
+Het adres van de dienst komt op vier plekken:
+- in `site/src/config.js`;
+- in `Config.DefaultEndpoint`;
+- in `connect-src` van de CSP in `site/vite.config.js`. Die staat nu op `'self'`; zet er het exacte
+  adres naast;
+- in `EXPECTED_CSP` in `.github/workflows/site.yml`.
 Daarna bouwt de mod opnieuw.
 
 ### 6. Subdomein live — regisseur met Mathijs
 
-Volgens de skill `prulwerk-admin`: CNAME `bannersnort`, proxy uit, Pages aan op `main` / root.
+Volgens de skill `prulwerk-admin`: CNAME `bannersnort`, proxy uit, Pages aan met bron "GitHub
+Actions" (de workflow `site.yml` bouwt `site/`). Vul het eigen domein in de Pages-instellingen in.
 
 Klaar als: `https://bannersnort.prulwerk.nl/?demo=1` de voorbeeldpagina toont met geldig certificaat.
 

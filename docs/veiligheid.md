@@ -13,8 +13,10 @@ en alles wat een speler in het spel kan typen komt vroeg of laat op de site tere
 | Het wachtwoord van een pagina | Middel. Mensen hergebruiken wachtwoorden |
 | De gratis limieten van de dienst | Hoog. Raken die op, dan ligt het voor iedereen stil |
 | De pc van de speler | Hoog. Een mod draait met alle rechten van het spel |
+| Een deellink | Middel. Wie hem heeft, ziet zonder wachtwoord alles behalve de notities |
 
-Er worden geen namen, e-mailadressen, Steam-ID's of gegevens over de pc verzameld.
+Er worden geen echte namen, e-mailadressen, Steam-ID's of gegevens over de pc verzameld. Wel namen
+uit het spel (held, clan, familie, schepen, ook zelfgekozen) en de echte tijdstippen waarop je speelt.
 
 ## Sleutels
 
@@ -35,15 +37,35 @@ de site geremd wordt. Het resterende risico: lekt de database én heeft iemand z
 wachtwoord gekozen, dan is dat wachtwoord te kraken. Daarom waarschuwt de mod-documentatie tegen
 hergebruik van een bestaand wachtwoord.
 
+## Deellinks
+
+Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst klaar, site nog niet).
+
+- **Wat de link toont:** zonder in te loggen de laatste stand en alle bewaarde sessies, tot 40 en
+  van alle campagnes, met gebeurtenissen en tijdstippen. De site moet dat zeggen op het moment dat
+  de speler de link aanzet.
+- **Wat de link niet toont:** de notities, de paginacode, de uploadsleutel en de hash van het
+  wachtwoord.
+- **Het token:** 256 bits willekeurig. De dienst bewaart alleen `sha256("share:"+token)`. De site
+  zet het token in het fragment (`#`) van haar eigen adres. Richting de dienst staat het in het pad,
+  dus het komt in de logs als Workers Logs aan staat.
+- **Wanneer de link stopt:** er is één link per pagina. Een nieuwe link, uitzetten, het wachtwoord
+  wijzigen of de pagina wissen maakt de vorige direct ongeldig. Een browser kan nog tot 30 seconden
+  een oude kopie tonen (`private, max-age=30`). Verder verloopt de link niet.
+- **Ingrijpen door de beheerder:**
+  `npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET share_hash = NULL WHERE id = '<paginacode>'"`.
+
 ## Dreigingen en maatregelen
 
 | Dreiging | Maatregel |
 |---|---|
-| Iemand leest andermans pagina | Alles behalve inloggen en uploaden vereist een token dat aan één pagina hangt. Getest in `test.mjs` |
-| Wachtwoord raden | 8 missers per kwartier per adres per pagina, 60 per uur per pagina in totaal. Zelfde foutmelding voor onbekende pagina en fout wachtwoord |
-| Gestolen token | Verloopt na 30 dagen. Wachtwoord wijzigen maakt alle tokens direct ongeldig |
+| Iemand leest andermans pagina | Alles behalve inloggen, uploaden en de deelroutes vereist een token dat aan één pagina hangt. De deelroutes geven alleen lezen, zonder notities, en alleen voor de pagina van dat token. Getest in `test.mjs` |
+| Wachtwoord raden | 8 missers per kwartier per adres per pagina, 60 per uur per pagina in totaal. Een misser op een niet-bestaande pagina telt niet: dat zou per verzonnen code schrijfacties kosten. Zelfde foutmelding voor onbekende pagina en fout wachtwoord |
+| Gestolen token | Verloopt na 30 dagen. Wachtwoord wijzigen maakt alle inlogtokens én de deellink direct ongeldig |
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
-| Kwaadaardige naam in het spel (clan heet `<script>…`) | De site zet gamedata alleen via `textContent`. Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst |
+| Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
+| Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
+| Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
 | Dienst volspammen | Maximaal 400 kB per upload, 25 s tussen uploads per pagina, 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
@@ -56,8 +78,9 @@ hergebruik van een bestaand wachtwoord.
 
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
-| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus een handvol per sitebezoek |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload |
+| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
+| D1 rijen gelezen | 5 miljoen | Ongeveer 45 per paginabezoek (de sessielijst leest tot 40 rijen) |
 | D1 opslag | 5 GB totaal | Hooguit 40 sessies van maximaal 400 kB per speler |
 | Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen |
 
@@ -72,13 +95,17 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
 
 ## Nog te doen voor de Workshop
 
-- [ ] In de site een knop "wis mijn pagina" (de route bestaat al).
+- [ ] In de site een knop "wis mijn pagina" (de route bestaat al; de knop zit in de ombouw van
+      3 december, nog niet bekeken).
 - [ ] De mod laat `minInterval` uit het antwoord van de dienst meewegen.
 - [ ] Een korte privacytekst op de site en in de Workshop-beschrijving: wat er verstuurd wordt,
-      waarheen, hoe lang het blijft, hoe je het wist.
+      waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
 - [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
 - [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren.
+- [ ] Uitloggen trekt het token alleen in de browser in; een gekopieerd token blijft 30 dagen
+      geldig, tot een nieuw wachtwoord. Overwegen: een route "log overal uit" die de tokengeneratie
+      per pagina ophoogt, of een kortere `TOKEN_TTL`.
 - [ ] Controleren of de Workshop-regels van TaleWorlds en Steam iets zeggen over mods die data
       naar buiten sturen. Niet nagezocht.
 - [ ] Overwegen: versleuteling aan de kant van de speler, zodat de dienst de data niet kan lezen.

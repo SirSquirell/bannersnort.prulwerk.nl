@@ -10,7 +10,7 @@ met een campagne en de stand doorstuurt. Lees eerst `CLAUDE.md` en `docs/plan.md
 
 ## Jouw terrein
 
-Alleen `mod/`. Raak de site (root), `worker/` en `.github/` niet aan; staat daar iets wat jouw
+Alleen `mod/`. Raak de site (`site/`), `worker/` en `.github/` niet aan; staat daar iets wat jouw
 werk blokkeert, meld het in je verslag.
 
 ## Hoe je werkt

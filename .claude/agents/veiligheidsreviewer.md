@@ -19,8 +19,13 @@ een speler kan elke naam in het spel zelf kiezen.
   Kan iemand de gratis limieten opmaken, en wat houdt hem tegen?
 - **Mod:** gaat er iets mee wat de speler niet verwacht? Kan de sleutel naar een ander adres
   lekken? Wordt er geüpload zonder ja? Kan een fout hier het spel raken?
-- **Site:** komt gamedata ergens anders dan via `textContent` in de pagina? Is de CSP verzwakt?
-  Staat er iets in `localStorage` wat daar niet hoort?
+- **Site (`site/`, React):**
+  - Komt gamedata ergens anders dan als tekst in de pagina, via `dangerouslySetInnerHTML`,
+    `innerHTML`, of in een URL, pad, class of style?
+  - Is de CSP in `site/vite.config.js` verzwakt? Alleen `style-src 'unsafe-inline'` is
+    toegestaan, voor MUI.
+  - Staat er iets in `localStorage` wat daar niet hoort?
+  - Staat het deeltoken in het fragment (`#`) en niet in de query?
 - **Repo:** staat er een geheim in een bestand of in de geschiedenis?
 
 ## Hoe je rapporteert

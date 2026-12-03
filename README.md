@@ -24,18 +24,35 @@ Het is nog in opbouw. De mod is nog niet in het spel getest.
 
 | Map | Inhoud |
 |---|---|
-| root | de site |
+| `site/` | de site (Vite, React, Material UI) |
 | `mod/` | de mod (C#) |
 | `worker/` | de opslagdienst (Cloudflare Worker + D1) |
 | `docs/` | plan en veiligheidsontwerp |
 
-Voorbeeld zonder inloggen: open de site met `?demo=1` erachter.
+Voorbeeld zonder inloggen: open de site met `?demo=1` erachter (`?demo=old` toont een upload van
+een oudere mod, `?demo=bad` een upload vol verkeerde types die niets mag laten omvallen).
 
 ## Bouwen en testen
 
 ```bash
 node worker/test.mjs
 ```
+
+De site (Node 22.12 of nieuwer):
+
+```bash
+cd site
+npm ci --ignore-scripts
+npm run dev       # ontwikkelen, daarna /?demo=1
+npm run build     # bouwt naar site/dist, met de CSP erin
+npm run preview   # de gebouwde site op http://localhost:4173/?demo=1
+npm run check     # contrast van elke look en de lookkeuze
+```
+
+De workflow `site` bouwt en controleert de site bij elke wijziging in `site/` en zet hem vanaf `main`
+op GitHub Pages. Hij vergelijkt de CSP in de gebouwde `index.html` letterlijk met de verwachte
+(`scripts/check-dist.mjs`); komt het adres van de dienst erbij, pas dan `vite.config.js` en de workflow
+allebei aan.
 
 De mod bouwt in GitHub Actions (workflow `build mod`); het artefact is de map die in `Modules` van
 het spel hoort.

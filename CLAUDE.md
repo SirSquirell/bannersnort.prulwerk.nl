@@ -21,7 +21,7 @@ Eigenaar: Mathijs (GitHub `SirSquirell`). Zijn personage heet Adwa. Antwoord in 
 
 | Pad | Wat |
 |---|---|
-| `/` (root) | De site. GitHub Pages serveert de root rechtstreeks. Geen build, geen deploy-workflow |
+| `site/` | De site: Vite + React + Material UI. `.github/workflows/site.yml` bouwt hem en zet hem op GitHub Pages. De ombouw vanaf de oude root-site staat sinds 3 december op branch `ombouw-material` |
 | `mod/` | De Bannerlord-mod (C#, net472). Bouwt in GitHub Actions tegen publieke referentiebestanden |
 | `worker/` | De opslagdienst: Cloudflare Worker + D1 |
 | `docs/` | Start, team, plan, ontwerp en veiligheid |
@@ -36,12 +36,20 @@ en per speler `config.json` op hun eigen pc.
 Getest:
 - `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
   tussen spelers, opruimen). Nog niet uitgerold bij Cloudflare.
-- Site: staat in het ontwerp uit `docs/ontwerp.md`, Engelstalig, zes tabs (Now, Sessions, Realm,
-  Family, Plans, History). Bekeken met voorbeelddata via `/?demo=1` en `/?demo=old` (upload van een
-  oudere mod zonder de nieuwe velden), 0 consolefouten. Nog niet tegen de echte dienst. Embleem en
-  favicons zijn nog tijdelijk; die moet de beeldmaker leveren.
+- `worker/` (3 december, later op de dag): ook de clanvelden voor de look, campagnes
+  (`/v1/state?campaign=`) en deellinks (`/v1/share`, `/v1/shared/<token>/…`). De
+  veiligheidsreview is verwerkt en de tests slagen.
+- Site: opnieuw gebouwd in `site/` (Vite, React, MUI, concept Command). Elf looks (zeven culturen,
+  drie Empire-rijken, algemeen) plus een look uit de kleuren voor onbekende culturen. Verder
+  campagnekeuze, startpagina met privacytekst en de knop "Delete my page". `npm run build` en
+  `npm run check` (contrast van elke look in licht en donker) slagen. Bekeken met `?demo=1`,
+  `?demo=old` en `?demo=1&look=<sleutel>`, 0 consolefouten. Nog niet tegen de echte dienst. De
+  workflow `site.yml` heeft nog nooit gedraaid. Delen staat alleen in de dienst, nog niet in de
+  site.
 - Mod: compileert tegen 1.5.7.125802 (workflow `build mod` groen, 0 warnings). Alle game-API's zijn
-  nagekeken tegen de referentiebestanden.
+  nagekeken tegen de referentiebestanden. De clanvelden voor de look en het blok `fleet` (War
+  Sails, uit de kern van het spel) bouwen lokaal zonder fouten. De workflow heeft ze nog niet
+  gebouwd.
 
 Niet getest:
 - **De mod is nog nooit in het spel gestart.** Dat geldt voor alles, ook voor de velden en events
@@ -67,31 +75,86 @@ blijven Nederlands.
    `cd worker && npx wrangler login`, `npx wrangler d1 create bannersnort`, het `database_id` in
    `wrangler.toml` zetten, `npx wrangler d1 execute bannersnort --remote --file schema.sql`,
    `npx wrangler secret put TOKEN_SECRET` (minstens 32 willekeurige tekens), `npx wrangler deploy`.
-4. **Adres invullen** op drie plekken: `config.js` (`api`), `Config.DefaultEndpoint` in
-   `mod/src/Config.cs`, en `connect-src` in de CSP van `index.html` (vernauw van `*.workers.dev`
-   naar het echte adres).
-5. **Subdomein aansluiten** volgens de skill `prulwerk-admin`: CNAME `bannersnort` →
-   `sirsquirell.github.io`, `proxied: false`, Pages aanzetten op `main` / root, later Enforce HTTPS.
+4. **Adres invullen** op vier plekken:
+   - `site/src/config.js` (`API`);
+   - `Config.DefaultEndpoint` in `mod/src/Config.cs`;
+   - `connect-src` in de CSP in `site/vite.config.js`: die staat op `'self'`, zet er het exacte
+     adres naast en geen `*.workers.dev`;
+   - `EXPECTED_CSP` in `.github/workflows/site.yml`, precies gelijk aan de CSP, anders faalt de
+     workflow (met opzet).
+5. **Subdomein aansluiten** volgens de skill `prulwerk-admin`. In deze volgorde:
+   1. **Domein verifiëren:** verifieer `prulwerk.nl` in de GitHub-instellingen van het account
+      (Pages → Verified domains). Dat voorkomt dat iemand anders het subdomein claimt als Pages
+      ooit uit staat. Het geldt meteen voor alle subdomeinen.
+   2. **Pages aanzetten:** met bron "GitHub Actions", vóór de merge naar `main`. Met "Deploy from
+      a branch" zou Pages de root van `main` publiceren, inclusief `docs/` en de prototypes, die
+      scripts van een CDN laden.
+   3. **Uitrollen alleen vanaf `main`:** zet in environment `github-pages` de deployment-branchregel
+      op alleen `main`.
+   4. **Eigen domein invullen** in de Pages-instellingen. Bij een uitrol via Actions telt het
+      bestand `CNAME` niet.
+   5. **DNS-record:** CNAME `bannersnort` → `sirsquirell.github.io`, `proxied: false`.
+   6. **Later:** Enforce HTTPS.
    Lees eerst de vier regels in die skill. Werk daarna `references/zone.md` bij.
 6. **Echt testen:** spelen, de vraag in het spel met ja beantwoorden, inloggen op de site met de
    paginacode en het wachtwoord uit `config.json`.
 
 ## Regels bij wijzigingen
 
+- **Van elke speler, niet van Adwa:** elke speler krijgt een eigen pagina. Niets uit het spel van
+  Mathijs staat hard in de site of de mod; naam, cultuur, kleuren, koninkrijk en taal komen uit de
+  data. Loop vóór elk ontwerp en elke nieuwe functie na wat per speler verschilt en wat er gebeurt
+  bij een waarde die de site niet kent (mods voegen culturen en facties toe). Schrijf die lijst
+  met aannames op in `docs/plan.md` en meld hem aan Mathijs; wacht niet tot hij het zelf ziet.
+- **De regisseur kiest (Mathijs, 3 december: "ik wil dat jij de keuzes maakt"):** beslis zelf, leg
+  de keuze en de reden vast en meld ze. Wacht alleen op Mathijs bij alles wat naar buiten gaat
+  (uitrol, DNS, Pages, Workshop) en bij het spel starten.
+- **KISS en YAGNI:** bouw de kleinste versie die werkt. Geen voorzieningen voor later, geen extra
+  opties, geen tweede manier om hetzelfde te doen. Twijfel je of iets nodig is, laat het weg en
+  zet het in `docs/plan.md`.
+- **Cultuur:** de site kleurt mee met de cultuur van de clan: een Aserai-clan ziet een andere
+  pagina dan een Vlandische. Indeling en bediening zijn voor iedereen gelijk; de look verschilt
+  per cultuur (zie `docs/beelden.md`). De mod stuurt de vaste id (`Culture.StringId`), niet de vertaalde
+  naam. Elke cultuur heeft een eigen, met de hand
+  ontworpen look (kleuren, vorm, sierletter voor de titels, ornament, sfeerbeelden); de
+  themabouwer maakt daar een compleet thema van en bewaakt het contrast. Voor een cultuur die de
+  site niet kent (mods, DLC) bouwt hij de look automatisch uit de kleuren uit het spel; de mod
+  stuurt daarvoor naast de id de kleuren mee. Zonder kleuren geldt de algemene look. Het logo heeft per cultuur
+  een variant (zelfde zwijn, andere kleuren van de badge) en een algemene voor de startpagina.
+  Looks: Aserai, Battania, Empire, Khuzait, Nords (DLC War Sails), Sturgia, Vlandia en de
+  algemene. Empire heeft daarnaast een variant per rijk (Northern, Western, Southern Empire),
+  gekozen op het koninkrijk van de clan; een Empire-clan buiten die drie rijken krijgt de gewone
+  Empire-look. De ids `empire` (Northern), `empire_w`, `empire_s` (rijken) en `nord` (cultuur
+  en koninkrijk) zijn op 3 december nagekeken in de 1.5.7-referentiebestanden; een huurlingclan
+  krijgt de `kingdomId` van het rijk waarvoor hij vecht.
 - **Mod:** geen Harmony, niets in de save (`SyncData` blijft leeg), nooit iets aan het spel
   veranderen. Alles wat de game aanroept staat in een `Guard` of `Try`. Netwerk nooit op de
   game-thread. Uploaden alleen na een ja van de speler in het spel.
 - **Worker:** vertrouw niets uit een upload. Elke nieuwe route krijgt een test in `test.mjs`.
   Reken bij elke wijziging na wat het met de gratis limieten doet (`docs/veiligheid.md`).
-- **Site:** gamedata alleen via `textContent`. Geen inline script of style (CSP). Kleuren alleen in
-  het `:root`-blok.
-- **Stijl:** deze site volgt **niet** de prulwerk-huisstijl. Mathijs wil dat hij past bij de
-  look en feel van Bannerlord: bijna zwart, olijfgrijs en bruin, effen rijen, één ornament per
-  scherm. Het mag er niet "AI-middeleeuws" uitzien; `docs/ontwerp.md` is leidend. Niet futuristisch, wel gewoon goed bruikbaar.
-  Eigen ontwerp in die sfeer; geen logo's, lettertypes of beelden van TaleWorlds overnemen.
-  Het embleem is een everzwijnkop (de "snort") met een dikke volle snor, op een rood schild.
+- **Site:** gamedata alleen als tekst renderen: in React nooit `dangerouslySetInnerHTML` of
+  `innerHTML`. Geen inline script; scripts blijven `'self'`. Stijlen mogen inline
+  (`style-src 'self' 'unsafe-inline'`) omdat Material UI ze zo invoegt (besloten 3 december).
+  Kleuren alleen in de cultuurkits van de themabouwer. Lettertypes zelf gehost; geen externe hosts
+  behalve de dienst.
+- **Stijl (gekozen op 3 december 2026):** Material UI, concept Command: een donker dashboard met
+  navigatie links en kaarten. Het doel staat als werkend prototype in
+  `docs/ontwerp/prototypes/command/`. De eerdere richting (olijfgrijs en bruin, effen rijen,
+  ornamenten) en de mockups A en B zijn afgekeurd; `docs/ontwerp.md` en de mockupsecties in
+  `docs/beelden.md` zijn op dit punt achterhaald. Mathijs gaf op 3 december akkoord om de echte
+  site zo om te bouwen, met React, een build-stap en een lossere CSP voor stijlen.
+  Niet de prulwerk-huisstijl. Geen logo's, lettertypes of beelden van TaleWorlds overnemen.
+  Eén uitzondering (besloten 3 december): het portret dat het spel van het eigen personage van de
+  speler rendert, alleen op de pagina van die speler (en zijn deellink). Zo'n render komt nooit in
+  de repo, het logo, de startpagina, de demo of het Workshop-beeld.
+  Het embleem is een mascottelogo: de Snort, een tevreden, ruigharig everzwijn met een grote
+  krulsnor in een ronde badge, vlak getekend. Zie `docs/ontwerp/embleem.png`. Op 3 december
+  besloten: hij blijft zo, gewoon een everzwijn. Spelerstekst: "All boar, all moustache."
 - **Schema:** de payload heeft `schema: 1`. Een wijziging die oude mods breekt krijgt een nieuw
-  nummer, en de Worker blijft het oude accepteren zolang er spelers op zitten.
+  nummer, en de Worker blijft het oude accepteren zolang er spelers op zitten. Op 3 december
+  kwamen er velden bij voor de look (blijft schema 1, alles optioneel): in `clan` de velden
+  `cultureId`, `kingdomId`, `color`, `color2`, `kingdomColor`, `kingdomColor2`, `cultureColor`,
+  `cultureColor2`; ids als kleine letters, cijfers en `_`, kleuren als `#RRGGBB`.
 
 ## Naslag
 

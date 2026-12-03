@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BannerSnort culturen op telefoon</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0e0e0e; color: #e8e6e3; font: 13px/1.4 system-ui, sans-serif; }
+  .rij { display: flex; gap: 20px; justify-content: center; }
+  figure { margin: 0; }
+  figcaption { margin: 0 0 6px; font-weight: 600; }
+  figcaption a { color: inherit; }
+  iframe { display: block; width: 390px; height: 820px; border: 1px solid #333; border-radius: 16px; }
+</style>
+</head>
+<body>
+<div class="rij" id="rij"></div>
+<script>
+  var lijst = [['login', 'Inloggen'], ['aserai', 'Aserai'], ['vlandia', 'Vlandia'], ['sturgia', 'Sturgia']];
+  var rij = document.getElementById('rij');
+  lijst.forEach(function (c) {
+    var url = c[0] === 'login' ? 'command/?view=login' : 'command/?culture=' + c[0] + '&mode=dark&view=now';
+    var f = document.createElement('figure');
+    var cap = document.createElement('figcaption');
+    var a = document.createElement('a'); a.href = url; a.textContent = c[1]; cap.appendChild(a);
+    var i = document.createElement('iframe'); i.src = url; i.title = c[1];
+    f.appendChild(cap); f.appendChild(i); rij.appendChild(f);
+  });
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ Wie wat doet, op welk model, en hoe werk van hand tot hand gaat. De agents staan
 | **Regisseur** (de hoofdsessie) | Fable 5.2 | Plant, knipt werk in pakketten, schrijft de briefs, leest elke diff, draait de checks, beslist wat erin gaat, commit en pusht, rolt uit samen met Mathijs | Code schrijven, beelden maken |
 | **mod-bouwer** | Opus 5.5 | De C#-mod in `mod/`: compileerfouten, snapshot, gebeurtenissen, alles wat de game-API raakt | Het spel starten, iets buiten `mod/` |
 | **dienst-bouwer** | Sonnet 5.5 | De Worker en D1 in `worker/`, altijd met tests | Uitrollen bij Cloudflare |
-| **site-bouwer** | Opus 5.5 | De pagina in de root: het middeleeuwse ontwerp, tabs, grafieken | Beelden genereren |
+| **site-bouwer** | Opus 5.5 | De site in `site/` (Vite, React, MUI): de looks per cultuur, tabs, grafieken | Beelden genereren |
 | **beeldmaker** | Sonnet 5.5, stuurt Codex aan | Prompts schrijven en Codex laten genereren: embleem, Workshop-beeld, referenties | Zelf tekenen met code, beelden in de repo zetten |
 | **veiligheidsreviewer** | Opus 5.5 | Onafhankelijke review van een diff, alleen lezen | Bestanden wijzigen |
 | **controleur** | Haiku 5.5 | Tests draaien, buildlogs en modlogs uitlezen, letterlijke fouten melden | Oplossen of adviseren |

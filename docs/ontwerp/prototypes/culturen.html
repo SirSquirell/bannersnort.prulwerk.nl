@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BannerSnort culturen naast elkaar</title>
+<style>
+  body { margin: 0; padding: 16px; background: #0e0e0e; color: #e8e6e3; font: 13px/1.4 system-ui, sans-serif; }
+  .raster { display: grid; grid-template-columns: repeat(2, 683px); gap: 18px 16px; justify-content: center; }
+  figure { margin: 0; }
+  figcaption { margin: 0 0 6px; font-weight: 600; }
+  figcaption a { color: inherit; }
+  .venster { width: 683px; height: 450px; overflow: hidden; border: 1px solid #333; border-radius: 8px; }
+  iframe { width: 1366px; height: 900px; border: 0; transform: scale(0.5); transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<div class="raster" id="raster"></div>
+<script>
+  var lijst = [
+    ['generic', 'BannerSnort (algemeen)'], ['aserai', 'Aserai'], ['battania', 'Battania'], ['empire', 'Empire'],
+    ['khuzait', 'Khuzait'], ['sturgia', 'Sturgia'], ['vlandia', 'Vlandia'], ['seed=3E7CB1', 'Onbekende cultuur (mod)']
+  ];
+  var raster = document.getElementById('raster');
+  lijst.forEach(function (c) {
+    var q = c[0].indexOf('=') > -1 ? c[0] : 'culture=' + c[0];
+    var url = 'command/?' + q + '&mode=dark&view=now';
+    var f = document.createElement('figure');
+    var cap = document.createElement('figcaption');
+    var a = document.createElement('a'); a.href = url; a.textContent = c[1]; cap.appendChild(a);
+    var v = document.createElement('div'); v.className = 'venster';
+    var i = document.createElement('iframe'); i.src = url; i.title = c[1];
+    v.appendChild(i); f.appendChild(cap); f.appendChild(v); raster.appendChild(f);
+  });
+</script>
+</body>
+</html>

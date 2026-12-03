@@ -15,7 +15,8 @@ interpreteert zo min mogelijk: de regisseur wil de feiten.
   `gh run view <id> --log-failed` en daaruit de regels met `error CS`, `error NU` of `error MSB`.
 - Mod, op de game-pc: `Documents\Mount and Blade II Bannerlord\Configs\BannerSnort\bannersnort.log`
   en `last-upload.json`.
-- Syntax van de site: `node --check app.js`.
+- Site: `cd site && npm ci && npm run build && npm run check` (build en contrast van elke look), en
+  de laatste run van de workflow `site` (`gh run list --workflow site`).
 
 ## Hoe je rapporteert
 

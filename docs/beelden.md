@@ -34,6 +34,74 @@ Alleen het uiterlijk gaat om.
 - Bestanden klein houden; de site is een statische pagina op GitHub Pages. Richtmaat staat per
   onderdeel.
 
+## Cultuur van de clan (eis van Mathijs, 3 december)
+
+De site past zich aan de cultuur van de clan aan. Mathijs speelt Aserai; een Vlandische speler
+moet een pagina zien die bij Vlandia klopt. Dit geldt voor de mockups, het embleem en de bouw.
+
+Bevestigd door Mathijs op 3 december: het thema volgt de cultuur (de bannerkleuren van een clan
+horen daar in het spel al bij, dus die sturen we niet apart mee), en het logo krijgt per cultuur
+een variant plus een algemene voor de startpagina. De uitwerking hieronder is het voorstel van de
+regisseur, te toetsen in de mockups:
+
+- **Basis voor iedereen gelijk:** indeling, componenten, broodletter, iconen en bediening. Een
+  speler van een andere cultuur hoeft niets opnieuw te leren.
+- **Eigen look per cultuur** (bijgesteld op 3 december; Mathijs: "de look is natuurlijk nog wel
+  cultuur afhankelijk"): per cultuur een met de hand ontworpen kit met kleuren en tint van de
+  vlakken, vorm (hoeken, randen, kop van kaarten), een sierletter alleen voor clannaam en titels,
+  een eigen ornament, eigen sfeerbeelden (dag voor licht, schemer voor donker) en de kleuren van
+  de badge. De themabouwer maakt van een kit een compleet thema en bewaakt het contrast; voor een
+  cultuur die de site niet kent bouwt hij de kit automatisch uit de kleuren uit het spel.
+- **Zeven thema's:** Aserai, Battania, Empire, Khuzait, Sturgia, Vlandia, en algemeen. Algemeen is
+  de rode badge met gouden accent en geldt op het inlogscherm, in de favicon, op de Workshop en
+  voor elke cultuur die de site niet kent.
+- **Kleurrichting per cultuur**, aansluitend bij wat spelers uit het spel kennen: Aserai zand en
+  oker, Battania donkergroen, Empire purper, Khuzait blauwgroen, Sturgia blauw, Vlandia rood. De
+  ornamenten zijn eigen ontwerp; geen patronen, banieren of iconen van TaleWorlds.
+
+Wat dit betekent voor de rest van dit document:
+
+- **Embleem:** zeven versies, één per cultuur en één algemene (rode schijf, gouden ring) voor de
+  startpagina, de favicon en de Workshop. Het zwijn en de snor zijn in alle zeven precies
+  hetzelfde; per cultuur wisselen alleen de kleuren van de schijf en de ring. De schijf krijgt een
+  diepe tint van de cultuurkleur, donker genoeg om het gouden zwijn te dragen. Geen
+  cultuurattributen op het zwijn zelf (hoofddeksel, kleding): een varken met het hoofddeksel van
+  een cultuur die op de echte wereld lijkt, leest snel als spot. De zeven versies worden afgeleid
+  van het ene gekozen zwijn en niet zeven keer gegenereerd, want dan is het elke keer een ander
+  zwijn. Daarom: zwijn uitgesneden op transparant (of als svg), schijf en ring als aparte laag
+  met kleurvariabelen. Vlandia en algemeen zijn allebei rood; Vlandia krijgt een helderder rood
+  met geel om ze uit elkaar te houden.
+- **Mockups:** Login in het algemene thema, Now in Aserai, Sessions in Vlandia, zodat de zes
+  beelden ook laten zien dat één basis met een cultuurlaag werkt.
+- **Mod (werk voor `mod-bouwer`, na de keuze):** stuurt nu alleen `hero.culture` als vertaalde
+  naam. Nodig: `clan.cultureId` (`Culture.StringId`). Dat is een extra veld, dus `schema` blijft
+  1; ontbreekt het, dan toont de site het algemene thema.
+
+Open vraag voor Mathijs:
+
+- Een clan kan een ander koninkrijk dienen dan zijn eigen cultuur. Voorstel: thema volgt de
+  cultuur van de clan, het koninkrijk staat als naam in de kop.
+
+## Beelden voor Command (stand 3 december)
+
+De regisseur bepaalt welke beelden nodig zijn en laat ze maken (Mathijs: "jij bent verder voor
+foto's enzo in de lead"). Alles vlak, in gelaagde silhouetten of effen vormen, eigen ontwerp.
+
+| Beeld | Per | Status |
+|---|---|---|
+| `zwijn.png`, uitgesneden uit het gekozen embleem, transparant | één | klaar |
+| `scene-<cultuur>.jpg`, sfeerband 1600×500, dag (lichte modus) | 7 | klaar |
+| `scene-<cultuur>-dusk.jpg`, sfeerband 1600×500, schemer (donkere modus) | 7 | klaar |
+| `ornament-<cultuur>.png`, naadloos masker 512×512, gevuld met de themakleur | 7 | klaar |
+| `home.jpg`, startscherm 1600×1000, algemene look | één | klaar |
+| Sfeerbanden dag en schemer voor Northern, Western en Southern Empire | 6 | in de maak |
+| Nords: sfeerband dag en schemer, ornament | 3 | in de maak |
+| Favicons en embleem in vaste maten, uit het gekozen embleem | | in de maak |
+| Illustraties per soort leengoed (stad, kasteel, dorp) per cultuur | 18 | later |
+| Workshop-voorvertoning | | later |
+
+Onderdelen 1 (mockups) en 3 hieronder zijn hiermee vervallen.
+
 ## 1. Mockups (eerst, hier kiest Mathijs uit)
 
 Drie schermen, elk in twee richtingen, dus zes beelden. Formaat 1600×1000, donker. Opslaan in
@@ -48,10 +116,12 @@ voor alles; alleen de naam van de clan bovenaan mag een schreefletter met karakt
 lucht, duidelijke hiërarchie, getallen rechts uitgelijnd. Het everzwijnschild is het enige
 ornament. Denk aan een modern dashboard dat toevallig over een middeleeuws spel gaat.
 
-Richting B: dichter bij het spel zelf. Donker leer of perkament als ondergrond, dunne gouden
-lijnen, een klassieke schreefletter voor koppen, iets meer sier. Wel rustig: geen krullen in elke
-hoek, geen gloed, geen nepreliëf. Dit is de kant van `referentie-dashboard.png`, maar dan
-ingehouden.
+Richting B, bijgesteld op 3 december: niet langer leer en perkament. Mathijs koos een vlak
+mascottelogo en wil de site niet in een geschilderde stijl. B neemt de tekenstijl van het logo
+over: effen kleurvlakken, stevige donkere randen om kaarten en knoppen, ronde hoeken, de
+cultuurkleur ruim gebruikt (gekleurde kopband en tabs), dezelfde schreefloze letter maar vet in
+de koppen. Speels, maar een gewoon bruikbaar dashboard en geen stripboek. De keuze tussen A en B
+is dus: hoeveel van het logo en van de cultuurkleur neemt de site over.
 
 Wat er op elk scherm moet staan (verzonnen voorbeeldgegevens, Engels):
 
@@ -74,6 +144,13 @@ Ook één beeld op telefoonformaat van de gekozen richting, 780×1690, tab Now, 
 Klaar als: Mathijs één richting kiest of zegt wat er anders moet.
 
 ## 2. Embleem, opnieuw
+
+**Gekozen op 3 december: variant v8**, nu `docs/ontwerp/embleem.png`. Een mascottelogo in een
+ronde badge: gouden zwijn in driekwart naar links, grote bruinzwarte krulsnor, crème snuit en
+oren, op een ossenbloedrode schijf met een dubbele ring. Vlak getekend met dikke donkere lijnen;
+het zwijn kijkt tevreden, niet streng. De beschrijving hieronder (schild, profiel, strenge blik,
+borstelsnor) was de opdracht voor de varianten en geldt niet meer. De lijst "Nodig van de gekozen
+variant" geldt nog wel, met de rand van de badge in plaats van de rand van het schild.
 
 Het embleem mag helemaal opnieuw. Wat blijft: een everzwijnkop in goud, naar links kijkend, op een
 rood schild met gouden rand. Wat erbij moet, op verzoek van Mathijs: **het zwijn heeft een grote,
