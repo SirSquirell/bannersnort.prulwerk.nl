@@ -92,6 +92,19 @@ Spelen, ja zeggen op de vraag, inloggen op de site met de code en het wachtwoord
 
 Klaar als: de stand binnen een minuut op de site staat en de sessie na afloop klopt.
 
+### Open: banksaldo uit de bankmod — mod-bouwer, alleen op herman (Windows game-pc)
+
+Mathijs speelt met een bankmod en wil het saldo meetellen in het totale vermogen. Dit kan niet in
+de cloud: de DLL van die mod staat alleen op herman onder `Modules\`. Daar eerder al doorzocht;
+zoek uit welke klasse en welk veld het saldo bevat.
+
+Afspraak: veld `bank` in elk dagpunt van de reeks, opgeteld bij `netWorth`. Alleen lezen, via
+reflectie, zonder harde verwijzing naar die mod en zonder Harmony. Is de mod niet geladen of is het
+veld hernoemd, dan blijft `bank` weg en komt er één regel in `bannersnort.log`. De site toont `bank`
+als eigen lijn naast goud zodra het veld er is.
+
+Klaar als: `bank` in `last-upload.json` gelijk is aan het saldo dat de bankmod in het spel toont.
+
 ### Daarna
 
 Fase 5 (kaart, prijzen, betere waarschuwingen) en fase 6 (Workshop) uit `docs/plan.md`, met de
