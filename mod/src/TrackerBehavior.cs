@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.MapEvents;
+using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -74,6 +75,18 @@ namespace BannerSnort
             CampaignEvents.BeforeHeroesMarried.AddNonSerializedListener(this, OnBeforeHeroesMarried);
             CampaignEvents.HeroGainedSkill.AddNonSerializedListener(this, OnHeroGainedSkill);
             CampaignEvents.OnNewItemCraftedEvent.AddNonSerializedListener(this, OnNewItemCrafted);
+            // Apart afgeschermd: valt dit weg, dan blijven de events hierboven staan.
+            Guard("ship events", RegisterShipEvents);
+        }
+
+        /// <summary>
+        /// War Sails. De scheepsevents staan in 1.5.7 in de kern (CampaignEvents in
+        /// TaleWorlds.CampaignSystem), niet in de DLC. Zonder War Sails vuren ze gewoon nooit.
+        /// </summary>
+        private void RegisterShipEvents()
+        {
+            CampaignEvents.OnShipOwnerChangedEvent.AddNonSerializedListener(this, OnShipOwnerChanged);
+            CampaignEvents.OnShipDestroyedEvent.AddNonSerializedListener(this, OnShipDestroyed);
         }
 
         // ------------------------------------------------------------------ sessie
@@ -297,6 +310,15 @@ namespace BannerSnort
                     if (p.DiedInBattle != null) data["died"] = p.DiedInBattle.TotalManCount;
                     if (p.WoundedInBattle != null) data["woundedInBattle"] = p.WoundedInBattle.TotalManCount;
                 }
+
+                // Op zee (War Sails): apart afgeschermd, zodat het gevecht zelf altijd blijft staan.
+                Guard("battle naval", () =>
+                {
+                    if (!mapEvent.IsNavalMapEvent) return;
+                    data["naval"] = true;
+                    ((JObject)data["own"])["shipCasualties"] = ownSide.ShipCasualties;
+                    ((JObject)data["enemy"])["shipCasualties"] = enemySide.ShipCasualties;
+                });
 
                 var enemyName = (string)data["enemy"]["leader"] ?? "unknown";
                 var verb = result == "won" ? "Won against " : result == "lost" ? "Lost against " : "Draw against ";
@@ -530,6 +552,83 @@ namespace BannerSnort
                 AddEvent("quest", "Quest completed: " + quest.Title,
                     new JObject { ["title"] = quest.Title.ToString(), ["detail"] = detail.ToString() });
             });
+        }
+
+        // De twee scheepshandlers gebruiken een gewone try/catch in plaats van Guard(() => ...).
+        // Een lambda zou ship en detail vangen als velden van een gegenereerde klasse; een veld van
+        // een enumtype (ShipOwnerChangeDetail, ShipDestroyDetail) moet geladen worden om die klasse
+        // te kunnen laden. Op een spelversie zonder die typen zou een Assembly.GetTypes() van het
+        // spel of een andere mod dan buiten elke Guard om falen. Zonder closure kan dat niet.
+
+        private void OnShipOwnerChanged(Ship ship, PartyBase oldOwner, ChangeShipOwnerAction.ShipOwnerChangeDetail detail)
+        {
+            try
+            {
+                if (ship == null) return;
+                // In een haven leggen of ophalen, en het tijdelijk afnemen en teruggeven in het
+                // verhaal, zijn geen echte winst of verlies.
+                if (detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByStashing
+                    || detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByUnstashing
+                    || detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByTemporarilyRemovingShipsFromPlayer
+                    || detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByGivingBackShipsToPlayer) return;
+
+                var main = PartyBase.MainParty;
+                // oldOwner is de vorige eigenaar; ship.Owner is dan al de nieuwe.
+                var gained = ship.Owner == main && oldOwner != main;
+                var lost = oldOwner == main && ship.Owner != main;
+                if (!gained && !lost) return;
+
+                var other = gained ? oldOwner : ship.Owner;
+                var name = S(ship.Name) ?? "a ship";
+                var looted = detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByLooting;
+                var traded = detail == ChangeShipOwnerAction.ShipOwnerChangeDetail.ApplyByTrade;
+                var text = gained
+                    ? (looted ? "Captured ship: " : traded ? "Bought ship: " : "Ship joined the fleet: ") + name
+                    : (looted ? "Ship taken by the enemy: " : traded ? "Sold ship: " : "Ship left the fleet: ") + name;
+                var data = ShipData(ship);
+                data["detail"] = detail.ToString();
+                if (other != null) data["party"] = S(other.Name);
+                AddEvent(gained ? "shipGained" : "shipLost", text, data);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("ship owner", e);
+            }
+        }
+
+        private void OnShipDestroyed(PartyBase owner, Ship ship, DestroyShipAction.ShipDestroyDetail detail)
+        {
+            try
+            {
+                if (ship == null || owner == null || owner != PartyBase.MainParty) return;
+                var name = S(ship.Name) ?? "a ship";
+                var data = ShipData(ship);
+                data["detail"] = detail.ToString();
+                AddEvent("shipLost",
+                    (detail == DestroyShipAction.ShipDestroyDetail.ApplyByDiscard ? "Ship discarded: " : "Ship lost: ") + name,
+                    data);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("ship destroyed", e);
+            }
+        }
+
+        /// <summary>Naam en romp van een schip voor een event; elk veld apart afgeschermd.</summary>
+        private static JObject ShipData(Ship ship)
+        {
+            var o = new JObject();
+            try { o["ship"] = S(ship.Name); } catch (Exception e) { Log.ErrorOnce("ship name", e); }
+            try
+            {
+                if (ship.ShipHull != null)
+                {
+                    o["hullId"] = ship.ShipHull.StringId == null ? null : ship.ShipHull.StringId.ToLowerInvariant();
+                    o["hull"] = S(ship.ShipHull.Name);
+                }
+            }
+            catch (Exception e) { Log.ErrorOnce("ship hull", e); }
+            return o;
         }
 
         private void OnClanTierIncrease(Clan clan, bool shouldNotify)

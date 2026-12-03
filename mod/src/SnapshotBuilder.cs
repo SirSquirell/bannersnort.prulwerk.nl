@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -35,6 +37,40 @@ namespace BannerSnort
 
         /// <summary>Afgerond op een heel getal, zodat de reeks klein blijft.</summary>
         private static JToken I(double v) { return (long)Math.Round(v); }
+
+        /// <summary>Een kleur uit het spel (uint in ARGB) als "#rrggbb". Alpha valt weg.</summary>
+        private static JToken Hex(uint argb)
+        {
+            return "#" + (argb & 0xFFFFFFu).ToString("x6", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// De ruwe StringId (niet de vertaalde naam), in kleine letters. De dienst controleert
+        /// cultureId en kingdomId in het clanblok, en hullId en class in de vloot, op
+        /// [a-z0-9_]{1,40}. Een id met andere tekens gaat toch mee; de dienst laat dan dat ene veld weg.
+        /// </summary>
+        private static JToken Id(string stringId)
+        {
+            return stringId == null ? null : (JToken)stringId.ToLowerInvariant();
+        }
+
+        /// <summary>
+        /// Als Try, maar het doel gaat als object mee en de lambda vangt niets. Voor scheepstypes:
+        /// zo komt Ship alleen in de body van de lambda voor, niet in een veld of signatuur van een
+        /// gegenereerde klasse, en wordt het pas bij de aanroep (binnen de try) opgezocht.
+        /// </summary>
+        private static void TryOn(JObject o, string key, object target, Func<object, JToken> read)
+        {
+            try
+            {
+                var v = read(target);
+                if (v != null) o[key] = v;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field " + key, e);
+            }
+        }
 
         /// <summary>Voegt één element toe aan een lijst; een fout element valt weg, de rest blijft.</summary>
         private static void TryAdd(JArray arr, string where, Func<JToken> read)
@@ -89,6 +125,7 @@ namespace BannerSnort
             Try(o, "fiefs", () => Fiefs());
             Try(o, "workshops", () => Workshops());
             Try(o, "caravans", () => Caravans());
+            Try(o, "fleet", () => Fleet());
             Try(o, "kingdom", () => KingdomBlock());
             Try(o, "wars", () => Wars());
             Try(o, "quests", () => Quests());
@@ -162,6 +199,18 @@ namespace BannerSnort
             Try(o, "partyLimit", () => c.WarPartyLimit); // 1.5.7: CommanderLimit heet nu WarPartyLimit
             Try(o, "companions", () => c.Companions.Count);
             Try(o, "companionLimit", () => c.CompanionLimit);
+            // Voor de look van de site. Culture, Kingdom, Color en Color2 zijn in 1.5.7 openbare
+            // getters op Clan, Kingdom en BasicCultureObject; StringId komt van MBObjectBase.
+            Try(o, "cultureId", () => c.Culture == null ? null : Id(c.Culture.StringId));
+            // Zonder koninkrijk expliciet null, zodat de site weet dat de clan op zichzelf staat.
+            Try(o, "kingdomId", () => c.Kingdom == null ? JValue.CreateNull() : Id(c.Kingdom.StringId));
+            Try(o, "color", () => Hex(c.Color));
+            Try(o, "color2", () => Hex(c.Color2));
+            // Zonder koninkrijk vallen deze twee weg.
+            Try(o, "kingdomColor", () => c.Kingdom == null ? null : Hex(c.Kingdom.Color));
+            Try(o, "kingdomColor2", () => c.Kingdom == null ? null : Hex(c.Kingdom.Color2));
+            Try(o, "cultureColor", () => c.Culture == null ? null : Hex(c.Culture.Color));
+            Try(o, "cultureColor2", () => c.Culture == null ? null : Hex(c.Culture.Color2));
             return o;
         }
 
@@ -308,6 +357,69 @@ namespace BannerSnort
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Schepen van de hoofdparty (War Sails). De scheeps-API zit in 1.5.7 in de kern
+        /// (TaleWorlds.CampaignSystem.Naval.Ship, MobileParty.Ships), niet in de DLC: iedereen heeft
+        /// die types. Zonder War Sails is de lijst leeg en valt het blok weg.
+        /// </summary>
+        private static JObject Fleet()
+        {
+            // Geen lambda vangt hier een scheepstype en geen lambda heeft Ship in zijn signatuur:
+            // het schip gaat als object mee (TryOn) en wordt pas in de body omgezet. Zo staat
+            // Ship nergens in een veld of signatuur van een gegenereerde klasse.
+            var ships = MobileParty.MainParty.Ships;
+            if (ships == null || ships.Count == 0) return null;
+            var o = new JObject();
+            o["count"] = ships.Count;
+            TryOn(o, "crewCapacity", ships, x =>
+            {
+                long sum = 0;
+                foreach (var s in (IEnumerable<Ship>)x) if (s != null) sum += s.TotalCrewCapacity;
+                return sum;
+            });
+            TryOn(o, "cargoCapacity", ships, x =>
+            {
+                double sum = 0;
+                foreach (var s in (IEnumerable<Ship>)x) if (s != null) sum += s.InventoryCapacity;
+                return I(sum);
+            });
+            var list = new JArray();
+            foreach (var ship in ships)
+            {
+                if (ship == null) continue;
+                if (list.Count >= 40) break;
+                var e = new JObject();
+                TryOn(e, "name", ship, x => S(((Ship)x).Name));
+                // De romp (ShipHull, een veld op Ship): ruwe id, vertaalde naam en grootte (light, medium, heavy).
+                TryOn(e, "hullId", ship, x =>
+                {
+                    var h = ((Ship)x).ShipHull;
+                    return h == null ? null : Id(h.StringId);
+                });
+                TryOn(e, "hull", ship, x =>
+                {
+                    var h = ((Ship)x).ShipHull;
+                    return h == null ? (JToken)null : S(h.Name);
+                });
+                TryOn(e, "class", ship, x =>
+                {
+                    var h = ((Ship)x).ShipHull;
+                    return h == null ? (JToken)null : h.Type.ToString().ToLowerInvariant();
+                });
+                TryOn(e, "health", ship, x =>
+                {
+                    var s = (Ship)x;
+                    return s.MaxHitPoints > 0 ? I(100.0 * s.HitPoints / s.MaxHitPoints) : null;
+                });
+                TryOn(e, "crew", ship, x => ((Ship)x).TotalCrewCapacity);
+                TryOn(e, "cargo", ship, x => I(((Ship)x).InventoryCapacity));
+                TryOn(e, "flagship", ship, x => MobileParty.MainParty.Party.FlagShip == (Ship)x);
+                list.Add(e);
+            }
+            o["ships"] = list;
+            return o;
         }
 
         private static JObject KingdomBlock()
