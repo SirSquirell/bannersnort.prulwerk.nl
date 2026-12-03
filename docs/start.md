@@ -92,6 +92,12 @@ Spelen, ja zeggen op de vraag, inloggen op de site met de code en het wachtwoord
 
 Klaar als: de stand binnen een minuut op de site staat en de sessie na afloop klopt.
 
+### Open: beelden en nieuw uiterlijk — beeldmaker, daarna site-bouwer (alleen op Mac of herman)
+
+Mathijs vindt de site van 3 december lelijk ("1995"). Wat er aan beelden nodig is en in welke
+volgorde staat in `docs/beelden.md`. Begin met de mockups en laat Mathijs kiezen voordat er iets
+gebouwd wordt.
+
 ### Open: banksaldo uit de bankmod — mod-bouwer, alleen op herman (Windows game-pc)
 
 Mathijs speelt met een bankmod en wil het saldo meetellen in het totale vermogen. Dit kan niet in

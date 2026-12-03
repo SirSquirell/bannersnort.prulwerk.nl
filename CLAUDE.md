@@ -97,6 +97,7 @@ blijven Nederlands.
 
 - `docs/start.md`: hoe je begint en welke werkpakketten klaarliggen. **Begin hier.**
 - `docs/team.md`: rollen, modellen en hoe werk van hand tot hand gaat.
+- `docs/beelden.md`: welke beelden Codex nog moet maken en waarom het uiterlijk opnieuw moet.
 - `docs/ontwerp.md`: de middeleeuwse stijl van de site, met referentiebeelden in `docs/ontwerp/`.
 - `docs/plan.md`: fasering en wat er nog moet komen.
 - `docs/veiligheid.md`: dreigingen, maatregelen, gratis limieten, wat er voor de Workshop nog moet.
