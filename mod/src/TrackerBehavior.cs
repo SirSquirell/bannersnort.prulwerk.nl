@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
@@ -25,6 +26,9 @@ namespace BannerSnort
         private const int SchemaVersion = 1;
         private const int MaxEvents = 400;
         private const int MaxSeries = 400;
+        // De dienst weigert boven 400 kB; met marge blijven we daaronder.
+        private const int MaxPayloadBytes = 350 * 1024;
+        private static string _trimLoggedFor; // sessie-id: één logregel per sessie
 
         private class Session
         {
@@ -39,6 +43,9 @@ namespace BannerSnort
         // Statisch: herladen van dezelfde campagne binnen één spelstart blijft dezelfde sessie.
         private static Session _session;
         private static bool _dirty;
+
+        // Het toernooi waarin de hoofdheld zich inschreef. Alleen in het geheugen.
+        private static Settlement _joinedTournament;
 
         public override void SyncData(IDataStore dataStore)
         {
@@ -62,13 +69,18 @@ namespace BannerSnort
             CampaignEvents.HeroPrisonerTaken.AddNonSerializedListener(this, OnHeroPrisonerTaken);
             CampaignEvents.OnQuestCompletedEvent.AddNonSerializedListener(this, OnQuestCompleted);
             CampaignEvents.ClanTierIncrease.AddNonSerializedListener(this, OnClanTierIncrease);
+            CampaignEvents.OnPlayerJoinedTournamentEvent.AddNonSerializedListener(this, OnPlayerJoinedTournament);
+            CampaignEvents.OnGivenBirthEvent.AddNonSerializedListener(this, OnGivenBirth);
+            CampaignEvents.BeforeHeroesMarried.AddNonSerializedListener(this, OnBeforeHeroesMarried);
+            CampaignEvents.HeroGainedSkill.AddNonSerializedListener(this, OnHeroGainedSkill);
+            CampaignEvents.OnNewItemCraftedEvent.AddNonSerializedListener(this, OnNewItemCrafted);
         }
 
         // ------------------------------------------------------------------ sessie
 
         private void OnSessionLaunched(CampaignGameStarter starter)
         {
-            Guard("sessie starten", () =>
+            Guard("session start", () =>
             {
                 var cfg = Config.Current;
                 var campaignId = Campaign.Current.UniqueGameId;
@@ -103,11 +115,11 @@ namespace BannerSnort
                 }
                 else if (cfg.UploadEnabled)
                 {
-                    Say("BannerSnort volgt deze sessie. Je pagina: " + cfg.PageUrl);
+                    Say("BannerSnort is tracking this session. Your page: " + cfg.PageUrl);
                 }
                 else
                 {
-                    Say("BannerSnort schrijft alleen lokaal weg (uploaden staat uit).");
+                    Say("BannerSnort is only saving locally (uploading is off).");
                 }
                 Flush(false);
             });
@@ -116,32 +128,38 @@ namespace BannerSnort
         private static void AskConsent(Config cfg)
         {
             var text =
-                "BannerSnort kan de stand van je clan (goud, troepen, fiefs, gevechten, handel) naar " +
-                cfg.Endpoint + " sturen, zodat je die op " + Config.SiteUrl + " kunt bekijken.\n\n" +
-                "Er gaat geen Steam-naam, e-mailadres of informatie over je pc mee. " +
-                "Je wachtwoord en paginacode staan in:\n" + Config.FilePath + "\n\n" +
-                "Wil je uploaden aanzetten? Je kunt dit later in dat bestand wijzigen.";
+                "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) to " +
+                cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + ".\n\n" +
+                "No Steam name, e-mail address or information about your PC is sent. " +
+                "Your password and page code are stored in:\n" + Config.FilePath + "\n\n" +
+                "Do you want to turn on uploading? You can change this later in that file.";
             InformationManager.ShowInquiry(new InquiryData(
-                "BannerSnort", text, true, true, "Ja, uploaden", "Nee, alleen lokaal",
+                "BannerSnort", text, true, true, "Yes, upload", "No, local only",
                 () =>
                 {
                     cfg.Consent = "yes"; cfg.Save(); _dirty = true;
-                    Say("BannerSnort uploadt nu. Je pagina: " + cfg.PageUrl);
+                    Say("BannerSnort is now uploading. Your page: " + cfg.PageUrl);
                 },
                 () => { cfg.Consent = "no"; cfg.Save(); }));
         }
 
         private void OnHourlyTick()
         {
-            if (_dirty) Guard("uur-tick", () => Flush(false));
+            if (_dirty) Guard("hourly tick", () => Flush(false));
         }
 
         private void OnDailyTick()
         {
-            Guard("dag-tick", () =>
+            Guard("daily tick", () =>
             {
                 if (_session == null) return;
-                _session.Series.Add(SnapshotBuilder.Key());
+                var point = SnapshotBuilder.Key();
+                // Om de drie dagen ook de stand per leengoed; apart afgeschermd.
+                Guard("fief stats", () =>
+                {
+                    if (((long)Math.Floor(CampaignTime.Now.ToDays)) % 3 == 0) point["fiefStats"] = SnapshotBuilder.FiefStats();
+                });
+                _session.Series.Add(point);
                 if (_session.Series.Count > MaxSeries) _session.Series.RemoveAt(0);
                 _dirty = true;
             });
@@ -151,7 +169,7 @@ namespace BannerSnort
         public static void FlushOnExit()
         {
             if (_session == null || Campaign.Current == null) return;
-            try { Flush(true); } catch (Exception e) { Log.Error("afsluiten", e); }
+            try { Flush(true); } catch (Exception e) { Log.Error("exit", e); }
         }
 
         private static void Flush(bool onExit)
@@ -178,7 +196,7 @@ namespace BannerSnort
                 },
                 ["snapshot"] = SnapshotBuilder.Build()
             };
-            var json = payload.ToString(Formatting.None);
+            var json = Trim(payload);
             _dirty = false;
 
             try
@@ -190,10 +208,46 @@ namespace BannerSnort
             }
             catch (Exception e)
             {
-                Log.ErrorOnce("lokale kopie", e);
+                Log.ErrorOnce("local copy", e);
             }
 
             Uploader.Send(json, onExit);
+        }
+
+        /// <summary>
+        /// Houdt de upload onder MaxPayloadBytes: eerst de oudste events eruit, daarna de oudste
+        /// dagpunten. Raakt alleen de payload, niet de sessie in het geheugen.
+        /// </summary>
+        private static string Trim(JObject payload)
+        {
+            var json = payload.ToString(Formatting.None);
+            var size = Encoding.UTF8.GetByteCount(json);
+            if (size <= MaxPayloadBytes) return json;
+
+            var original = size;
+            var session = (JObject)payload["session"];
+            var events = (JArray)session["events"];
+            var series = (JArray)session["series"];
+            int droppedEvents = 0, droppedPoints = 0;
+            while (size > MaxPayloadBytes && events.Count > 0)
+            {
+                size -= Encoding.UTF8.GetByteCount(events[0].ToString(Formatting.None)) + 1;
+                events.RemoveAt(0);
+                droppedEvents++;
+            }
+            while (size > MaxPayloadBytes && series.Count > 0)
+            {
+                size -= Encoding.UTF8.GetByteCount(series[0].ToString(Formatting.None)) + 1;
+                series.RemoveAt(0);
+                droppedPoints++;
+            }
+            json = payload.ToString(Formatting.None);
+
+            var line = "payload trimmed from " + original / 1024 + " kB to " + Encoding.UTF8.GetByteCount(json) / 1024 +
+                       " kB: dropped " + droppedEvents + " oldest events and " + droppedPoints + " oldest daily points";
+            var sid = (string)session["id"];
+            if (sid != _trimLoggedFor) { _trimLoggedFor = sid; Log.Info(line); }
+            return json;
         }
 
         // ------------------------------------------------------------------ gebeurtenissen
@@ -214,7 +268,7 @@ namespace BannerSnort
 
         private void OnMapEventEnded(MapEvent mapEvent)
         {
-            Guard("gevecht", () =>
+            Guard("battle", () =>
             {
                 if (mapEvent == null || !mapEvent.IsPlayerMapEvent) return;
 
@@ -244,8 +298,8 @@ namespace BannerSnort
                     if (p.WoundedInBattle != null) data["woundedInBattle"] = p.WoundedInBattle.TotalManCount;
                 }
 
-                var enemyName = (string)data["enemy"]["leader"] ?? "onbekend";
-                var verb = result == "won" ? "Gewonnen van " : result == "lost" ? "Verloren van " : "Onbeslist tegen ";
+                var enemyName = (string)data["enemy"]["leader"] ?? "unknown";
+                var verb = result == "won" ? "Won against " : result == "lost" ? "Lost against " : "Draw against ";
                 AddEvent("battle", verb + enemyName, data);
                 Flush(false);
             });
@@ -266,7 +320,7 @@ namespace BannerSnort
 
         private void OnInventoryExchange(List<(ItemRosterElement, int)> purchased, List<(ItemRosterElement, int)> sold, bool isTrading)
         {
-            Guard("handel", () =>
+            Guard("trade", () =>
             {
                 if (!isTrading) return;
                 var bought = TradeLines(purchased);
@@ -284,7 +338,7 @@ namespace BannerSnort
                 };
                 var where = Settlement.CurrentSettlement;
                 if (where != null) data["settlement"] = where.Name.ToString();
-                AddEvent("trade", "Handel" + (where != null ? " in " + where.Name : "") + ": +" + earned + " / -" + spent, data);
+                AddEvent("trade", "Trade" + (where != null ? " in " + where.Name : "") + ": +" + earned + " / -" + spent, data);
             });
         }
 
@@ -311,7 +365,7 @@ namespace BannerSnort
             Guard("level", () =>
             {
                 if (hero == null || hero.Clan != Clan.PlayerClan) return;
-                AddEvent("level", hero.Name + " is nu level " + hero.Level,
+                AddEvent("level", hero.Name + " is now level " + hero.Level,
                     new JObject { ["hero"] = hero.Name.ToString(), ["level"] = hero.Level });
             });
         }
@@ -325,60 +379,145 @@ namespace BannerSnort
                 var lost = oldOwner != null && oldOwner.Clan == Clan.PlayerClan;
                 if (gained == lost) return;
                 AddEvent(gained ? "fiefGained" : "fiefLost",
-                    (gained ? "Gekregen: " : "Kwijt: ") + settlement.Name,
+                    (gained ? "Gained: " : "Lost: ") + settlement.Name,
                     new JObject { ["settlement"] = settlement.Name.ToString(), ["detail"] = detail.ToString() });
             });
         }
 
         private void OnWarDeclared(IFaction a, IFaction b, DeclareWarAction.DeclareWarDetail detail)
         {
-            Guard("oorlog", () =>
+            Guard("war", () =>
             {
                 var mine = Clan.PlayerClan.MapFaction;
                 if (a != mine && b != mine) return;
                 var other = a == mine ? b : a;
-                AddEvent("war", "Oorlog met " + other.Name, new JObject { ["faction"] = other.Name.ToString() });
+                AddEvent("war", "War with " + other.Name, new JObject { ["faction"] = other.Name.ToString() });
             });
         }
 
         private void OnMakePeace(IFaction a, IFaction b, MakePeaceAction.MakePeaceDetail detail)
         {
-            Guard("vrede", () =>
+            Guard("peace", () =>
             {
                 var mine = Clan.PlayerClan.MapFaction;
                 if (a != mine && b != mine) return;
                 var other = a == mine ? b : a;
-                AddEvent("peace", "Vrede met " + other.Name, new JObject { ["faction"] = other.Name.ToString() });
+                AddEvent("peace", "Peace with " + other.Name, new JObject { ["faction"] = other.Name.ToString() });
+            });
+        }
+
+        private void OnPlayerJoinedTournament(Town town, bool isParticipant)
+        {
+            Guard("tournament join", () =>
+            {
+                if (isParticipant && town != null) _joinedTournament = town.Settlement;
             });
         }
 
         private void OnTournamentFinished(CharacterObject winner, MBReadOnlyList<CharacterObject> participants, Town town, ItemObject prize)
         {
-            Guard("toernooi", () =>
+            Guard("tournament", () =>
             {
-                if (winner == null || winner != CharacterObject.PlayerCharacter) return;
-                var data = new JObject { ["town"] = town.Name.ToString() };
-                if (prize != null) data["prize"] = prize.Name.ToString();
-                AddEvent("tournament", "Toernooi gewonnen in " + town.Name, data);
+                if (town == null) return;
+                var player = CharacterObject.PlayerCharacter;
+                var won = winner != null && winner == player;
+                var joined = _joinedTournament != null && _joinedTournament == town.Settlement;
+                if (joined) _joinedTournament = null;
+                var tookPart = won || joined || (participants != null && participants.Contains(player));
+                if (!tookPart) return;
+
+                var winnerName = S(winner?.Name);
+                var data = new JObject
+                {
+                    ["town"] = S(town.Name),
+                    ["won"] = won,
+                    ["winner"] = winnerName
+                };
+                if (won && prize != null) data["prize"] = S(prize.Name);
+                AddEvent("tournament",
+                    won ? "Tournament won in " + S(town.Name)
+                        : "Tournament in " + S(town.Name) + ": won by " + (winnerName ?? "unknown"),
+                    data);
+            });
+        }
+
+        private void OnGivenBirth(Hero mother, List<Hero> aliveChildren, int stillbornCount)
+        {
+            Guard("birth", () =>
+            {
+                if (aliveChildren == null) return;
+                foreach (var child in aliveChildren)
+                {
+                    if (child == null) continue;
+                    var clan = child.Clan ?? (mother == null ? null : mother.Clan);
+                    if (clan != Clan.PlayerClan) continue;
+                    AddEvent("birth", S(child.Name) + " was born", new JObject
+                    {
+                        ["hero"] = S(child.Name),
+                        ["mother"] = S(mother?.Name),
+                        ["father"] = S(child.Father?.Name)
+                    });
+                }
+            });
+        }
+
+        private void OnBeforeHeroesMarried(Hero a, Hero b, bool showNotification)
+        {
+            Guard("marriage", () =>
+            {
+                if (a == null || b == null) return;
+                // Vóór het huwelijk: beide clans zijn nog de oude.
+                if (a.Clan != Clan.PlayerClan && b.Clan != Clan.PlayerClan) return;
+                AddEvent("marriage", S(a.Name) + " married " + S(b.Name),
+                    new JObject { ["a"] = S(a.Name), ["b"] = S(b.Name) });
+            });
+        }
+
+        private void OnHeroGainedSkill(Hero hero, SkillObject skill, int change, bool shouldNotify)
+        {
+            Guard("skill", () =>
+            {
+                if (hero == null || skill == null || change <= 0 || hero.Clan != Clan.PlayerClan) return;
+                // Het event komt na het ophogen: de waarde is al de nieuwe.
+                var value = hero.GetSkillValue(skill);
+                var before = value - change;
+                if (before < 0 || value / 25 <= before / 25) return;
+                AddEvent("skill", S(hero.Name) + ": " + S(skill.Name) + " " + value, new JObject
+                {
+                    ["hero"] = S(hero.Name),
+                    ["skill"] = S(skill.Name),
+                    ["value"] = value
+                });
+            });
+        }
+
+        private void OnNewItemCrafted(ItemObject item, ItemModifier modifier, bool isCraftingOrderItem)
+        {
+            Guard("crafted", () =>
+            {
+                if (item == null) return;
+                var data = new JObject { ["item"] = S(item.Name) };
+                try { data["value"] = item.Value; } catch (Exception e) { Log.ErrorOnce("crafted value", e); }
+                AddEvent("crafted", "Crafted: " + S(item.Name), data);
             });
         }
 
         private void OnHeroKilled(Hero victim, Hero killer, KillCharacterAction.KillCharacterActionDetail detail, bool showNotification)
         {
-            Guard("sterfgeval", () =>
+            Guard("death", () =>
             {
                 if (victim == null || victim.Clan != Clan.PlayerClan) return;
-                AddEvent("death", victim.Name + " is overleden",
+                AddEvent("death", victim.Name + " has died",
                     new JObject { ["hero"] = victim.Name.ToString(), ["detail"] = detail.ToString() });
             });
         }
 
         private void OnHeroPrisonerTaken(PartyBase capturer, Hero prisoner)
         {
-            Guard("gevangene", () =>
+            Guard("captured", () =>
             {
                 if (prisoner == null || prisoner.Clan != Clan.PlayerClan) return;
-                AddEvent("captured", prisoner.Name + " is gevangengenomen",
+                AddEvent("captured", prisoner.Name + " was taken prisoner",
                     new JObject { ["hero"] = prisoner.Name.ToString(), ["by"] = capturer == null ? null : capturer.Name.ToString() });
             });
         }
@@ -388,17 +527,17 @@ namespace BannerSnort
             Guard("quest", () =>
             {
                 if (quest == null) return;
-                AddEvent("quest", "Quest afgerond: " + quest.Title,
+                AddEvent("quest", "Quest completed: " + quest.Title,
                     new JObject { ["title"] = quest.Title.ToString(), ["detail"] = detail.ToString() });
             });
         }
 
         private void OnClanTierIncrease(Clan clan, bool shouldNotify)
         {
-            Guard("clantier", () =>
+            Guard("clan tier", () =>
             {
                 if (clan != Clan.PlayerClan) return;
-                AddEvent("tier", "Clan is nu tier " + clan.Tier, new JObject { ["tier"] = clan.Tier });
+                AddEvent("tier", "Clan is now tier " + clan.Tier, new JObject { ["tier"] = clan.Tier });
             });
         }
 
@@ -414,8 +553,10 @@ namespace BannerSnort
         private static void Say(string message)
         {
             try { InformationManager.DisplayMessage(new InformationMessage(message)); }
-            catch (Exception e) { Log.ErrorOnce("melding", e); }
+            catch (Exception e) { Log.ErrorOnce("message", e); }
         }
+
+        private static string S(object o) { return SnapshotBuilder.S(o); }
 
         private static long Unix()
         {

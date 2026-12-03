@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
@@ -24,13 +25,30 @@ namespace BannerSnort
             }
             catch (Exception e)
             {
-                Log.ErrorOnce("veld " + key, e);
+                Log.ErrorOnce("field " + key, e);
             }
         }
 
         private static JToken R(float v) { return Math.Round(v, 1); }
 
-        private static string S(object o) { return o == null ? null : o.ToString(); }
+        internal static string S(object o) { return o == null ? null : o.ToString(); }
+
+        /// <summary>Afgerond op een heel getal, zodat de reeks klein blijft.</summary>
+        private static JToken I(double v) { return (long)Math.Round(v); }
+
+        /// <summary>Voegt één element toe aan een lijst; een fout element valt weg, de rest blijft.</summary>
+        private static void TryAdd(JArray arr, string where, Func<JToken> read)
+        {
+            try
+            {
+                var v = read();
+                if (v != null) arr.Add(v);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("element " + where, e);
+            }
+        }
 
         /// <summary>De paar getallen waarmee begin en eind van een sessie worden vergeleken.</summary>
         public static JObject Key()
@@ -50,6 +68,13 @@ namespace BannerSnort
             Try(o, "troops", () => party.MemberRoster.TotalManCount);
             Try(o, "wounded", () => party.MemberRoster.TotalWounded);
             Try(o, "prisoners", () => party.PrisonRoster.TotalManCount);
+            Try(o, "wage", () => party.TotalWage);
+            Try(o, "food", () => I(party.Food));
+            Try(o, "morale", () => I(party.Morale));
+            Try(o, "prosperity", () => I(clan.Fiefs.Sum(t => (double)t.Prosperity)));
+            Try(o, "netWorth", () => (long)hero.Gold + party.ItemRoster.TotalValue);
+            Try(o, "workshopIncome", () => hero.OwnedWorkshops.Sum(w => (long)w.ProfitMade));
+            Try(o, "caravanGold", () => hero.OwnedCaravans.Sum(c => (long)c.MobileParty.PartyTradeGold));
             return o;
         }
 
@@ -67,6 +92,11 @@ namespace BannerSnort
             Try(o, "kingdom", () => KingdomBlock());
             Try(o, "wars", () => Wars());
             Try(o, "quests", () => Quests());
+            Try(o, "prisonerHeroes", () => PrisonerHeroes());
+            Try(o, "relations", () => Relations());
+            Try(o, "policies", () => Policies());
+            Try(o, "decisions", () => Decisions());
+            Try(o, "warPairs", () => WarPairs());
             return o;
         }
 
@@ -95,6 +125,26 @@ namespace BannerSnort
                 .OrderByDescending(s => s.Value)
                 .Take(count);
             foreach (var s in top) arr.Add(new JObject { ["name"] = s.Name, ["value"] = s.Value });
+            return arr;
+        }
+
+        /// <summary>Alle skills boven nul, hoogste eerst.</summary>
+        private static JArray AllSkills(Hero h)
+        {
+            return TopSkills(h, int.MaxValue);
+        }
+
+        /// <summary>Focuspunten boven nul, hoogste eerst.</summary>
+        private static JArray Focus(Hero h)
+        {
+            var arr = new JArray();
+            var dev = h.HeroDeveloper;
+            if (dev == null) return arr;
+            var all = TaleWorlds.CampaignSystem.Extensions.Skills.All
+                .Select(s => new { Name = S(s.Name), Value = dev.GetFocus(s) })
+                .Where(s => s.Value > 0)
+                .OrderByDescending(s => s.Value);
+            foreach (var s in all) arr.Add(new JObject { ["name"] = s.Name, ["value"] = s.Value });
             return arr;
         }
 
@@ -178,7 +228,9 @@ namespace BannerSnort
                 Try(o, "leadsParty", () => hero.PartyBelongedTo != null && hero.PartyBelongedTo.LeaderHero == hero);
                 Try(o, "governorOf", () => hero.GovernorOf == null ? null : S(hero.GovernorOf.Name));
                 Try(o, "spouse", () => hero.Spouse == null ? null : S(hero.Spouse.Name));
-                Try(o, "skills", () => TopSkills(hero, 3));
+                // Was de top 3; nu alle skills boven nul, nog steeds hoogste eerst.
+                Try(o, "skills", () => AllSkills(hero));
+                Try(o, "focus", () => Focus(hero));
                 arr.Add(o);
             }
             return arr;
@@ -290,6 +342,128 @@ namespace BannerSnort
                 Try(o, "strength", () => Math.Round(enemy.CurrentTotalStrength));
                 Try(o, "armies", () => enemy.Armies.Count);
                 arr.Add(o);
+            }
+            return arr;
+        }
+
+        /// <summary>Welvaart en loyaliteit per leengoed, voor de reeks (maximaal 12).</summary>
+        public static JArray FiefStats()
+        {
+            var arr = new JArray();
+            foreach (var t in Clan.PlayerClan.Fiefs.Take(12))
+            {
+                var town = t;
+                TryAdd(arr, "fief stats", () => new JObject
+                {
+                    ["name"] = S(town.Name),
+                    ["prosperity"] = I(town.Prosperity),
+                    ["loyalty"] = I(town.Loyalty)
+                });
+            }
+            return arr;
+        }
+
+        /// <summary>Elk paar koninkrijken dat met elkaar in oorlog is, elk paar één keer.</summary>
+        private static JArray WarPairs()
+        {
+            var arr = new JArray();
+            var kingdoms = Kingdom.All.Where(k => k != null && !k.IsEliminated).ToList();
+            for (var i = 0; i < kingdoms.Count; i++)
+            {
+                for (var j = i + 1; j < kingdoms.Count; j++)
+                {
+                    var a = kingdoms[i];
+                    var b = kingdoms[j];
+                    TryAdd(arr, "war pair", () => FactionManager.IsAtWarAgainstFaction(a, b)
+                        ? new JObject { ["a"] = S(a.Name), ["b"] = S(b.Name) }
+                        : null);
+                }
+            }
+            return arr;
+        }
+
+        /// <summary>Helden die de hoofdparty gevangen houdt.</summary>
+        private static JArray PrisonerHeroes()
+        {
+            var arr = new JArray();
+            foreach (var e in MobileParty.MainParty.PrisonRoster.GetTroopRoster()
+                         .Where(e => e.Character != null && e.Character.IsHero && e.Character.HeroObject != null)
+                         .Take(40))
+            {
+                var h = e.Character.HeroObject;
+                TryAdd(arr, "prisoner hero", () => new JObject
+                {
+                    ["name"] = S(h.Name),
+                    ["faction"] = h.MapFaction == null ? null : S(h.MapFaction.Name)
+                });
+            }
+            return arr;
+        }
+
+        /// <summary>Levende heren buiten de eigen clan, de beste vrienden en de ergste vijanden.</summary>
+        private static JObject Relations()
+        {
+            var me = Hero.MainHero;
+            var own = Clan.PlayerClan;
+            var lords = new List<KeyValuePair<Hero, int>>();
+            foreach (var h in Hero.AllAliveHeroes)
+            {
+                try
+                {
+                    if (h == null || h == me || !h.IsLord || h.IsChild || h.Clan == own) continue;
+                    lords.Add(new KeyValuePair<Hero, int>(h, (int)Math.Round(h.GetRelationWithPlayer())));
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("relation", e);
+                }
+            }
+            var o = new JObject();
+            Try(o, "friends", () => RelationList(lords.Where(l => l.Value > 0).OrderByDescending(l => l.Value)));
+            Try(o, "enemies", () => RelationList(lords.Where(l => l.Value < 0).OrderBy(l => l.Value)));
+            return o;
+        }
+
+        private static JArray RelationList(IEnumerable<KeyValuePair<Hero, int>> lords)
+        {
+            var arr = new JArray();
+            foreach (var l in lords.Take(10))
+            {
+                var h = l.Key;
+                TryAdd(arr, "relation", () => new JObject
+                {
+                    ["name"] = S(h.Name),
+                    ["faction"] = h.MapFaction == null ? null : S(h.MapFaction.Name),
+                    ["value"] = l.Value
+                });
+            }
+            return arr;
+        }
+
+        /// <summary>Actief beleid van het eigen koninkrijk; leeg zonder koninkrijk.</summary>
+        private static JArray Policies()
+        {
+            var arr = new JArray();
+            var k = Clan.PlayerClan.Kingdom;
+            if (k == null) return arr;
+            foreach (var p in k.ActivePolicies)
+            {
+                var policy = p;
+                TryAdd(arr, "policy", () => policy == null ? null : S(policy.Name));
+            }
+            return arr;
+        }
+
+        /// <summary>Lopende besluiten in het eigen koninkrijk, als korte titel.</summary>
+        private static JArray Decisions()
+        {
+            var arr = new JArray();
+            var k = Clan.PlayerClan.Kingdom;
+            if (k == null) return arr;
+            foreach (var d in k.UnresolvedDecisions.Take(10))
+            {
+                var decision = d;
+                TryAdd(arr, "decision", () => decision == null ? null : S(decision.GetGeneralTitle()));
             }
             return arr;
         }

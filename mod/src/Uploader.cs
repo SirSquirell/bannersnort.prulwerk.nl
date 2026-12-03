@@ -50,11 +50,11 @@ namespace BannerSnort
                         var retry = http.Headers["Retry-After"];
                         int parsed;
                         if (int.TryParse(retry, out parsed)) seconds = Math.Max(seconds, Math.Min(parsed, 86400));
-                        Log.Info("upload geweigerd: HTTP " + (int)http.StatusCode + ", opnieuw over " + seconds + " s");
+                        Log.Info("upload refused: HTTP " + (int)http.StatusCode + ", retrying in " + seconds + " s");
                     }
                     else
                     {
-                        Log.Info("upload mislukt: " + e.Status + ", opnieuw over " + seconds + " s");
+                        Log.Info("upload failed: " + e.Status + ", retrying in " + seconds + " s");
                     }
                     _nextAllowedUtc = DateTime.UtcNow.AddSeconds(seconds);
                 }

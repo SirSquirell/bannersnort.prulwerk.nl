@@ -110,7 +110,7 @@ namespace BannerSnort
             }
             catch (Exception e)
             {
-                Log.Error("config lezen", e);
+                Log.Error("reading config", e);
             }
             if (c == null) c = new Config();
 
@@ -132,7 +132,7 @@ namespace BannerSnort
             }
             catch (Exception e)
             {
-                Log.Error("config schrijven", e);
+                Log.Error("writing config", e);
             }
         }
 
