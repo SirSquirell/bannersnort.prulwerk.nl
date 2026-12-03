@@ -37,7 +37,7 @@ Voorbeeld zonder inloggen: open de site met `?demo=1` erachter.
 node worker/test.mjs
 ```
 
-De mod bouwt in GitHub Actions (workflow `build-mod`); het artefact is de map die in `Modules` van
+De mod bouwt in GitHub Actions (workflow `build mod`); het artefact is de map die in `Modules` van
 het spel hoort.
 
 Geen onderdeel van, en niet verbonden aan, TaleWorlds Entertainment.

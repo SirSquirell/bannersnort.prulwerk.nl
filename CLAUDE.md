@@ -8,9 +8,10 @@ Eigenaar: Mathijs (GitHub `SirSquirell`). Zijn personage heet Adwa. Antwoord in 
 
 ## Werkverdeling (niet onderhandelbaar)
 
-- **Fable plant, coördineert en reviewt. Fable bouwt niet zelf.** Schrijf een brief, laat een
-  subagent op een ander model of Codex de code schrijven, lees daarna zelf de diff en draai de checks.
-- **Beelden komen van Codex** (`codex exec`, ingebouwde `image_gen`), in een aparte scratch-map,
+- **Fable is de regisseur: plant, coördineert en reviewt. Fable bouwt niet zelf.** Schrijf een
+  brief, laat de juiste agent uit `.claude/agents/` het werk doen, lees daarna zelf de diff en
+  draai de checks. Wie wat doet en op welk model staat in `docs/team.md`.
+- **Beelden komen van Codex**, via de agent `beeldmaker` (`codex exec`, ingebouwde `image_gen`), in een aparte scratch-map,
   met een volledige from-scratch prompt. Bekijk het resultaat zelf voordat het de repo in gaat.
   De regels staan in de globale CLAUDE.md van Mathijs.
 - **Alles blijft gratis.** Cloudflare gratis plan, GitHub Pages, GitHub Actions op een publieke repo.
@@ -23,7 +24,8 @@ Eigenaar: Mathijs (GitHub `SirSquirell`). Zijn personage heet Adwa. Antwoord in 
 | `/` (root) | De site. GitHub Pages serveert de root rechtstreeks. Geen build, geen deploy-workflow |
 | `mod/` | De Bannerlord-mod (C#, net472). Bouwt in GitHub Actions tegen publieke referentiebestanden |
 | `worker/` | De opslagdienst: Cloudflare Worker + D1 |
-| `docs/` | Plan en veiligheidsontwerp |
+| `docs/` | Start, team, plan, ontwerp en veiligheid |
+| `.claude/agents/` | De agents van het projectteam |
 
 Deze repo is publiek. Er hoort **nooit** een geheim in: geen uploadsleutel, geen wachtwoord, geen
 `TOKEN_SECRET`, geen Cloudflare-token. De enige echte geheimen zijn `TOKEN_SECRET` (als Worker-secret)
@@ -34,11 +36,12 @@ en per speler `config.json` op hun eigen pc.
 Getest:
 - `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
   tussen spelers, opruimen). Nog niet uitgerold bij Cloudflare.
-- Site: bekeken met voorbeelddata via `/?demo=1`. Nog niet tegen de echte dienst.
+- Site: bekeken met voorbeelddata via `/?demo=1`. Nog niet tegen de echte dienst. Staat nog in
+  de oude prulwerk-stijl en moet om naar het ontwerp in `docs/ontwerp.md`.
 
 Niet getest:
-- **De mod is nog nooit in het spel gestart.** Of hij compileert staat in de laatste run van de
-  workflow `build-mod`. De code is geschreven tegen de API zoals die tot en met 1.2 bekend was;
+- **De mod compileert nog niet en is nooit in het spel gestart.** De eerste run van de workflow
+  `build mod` gaf drie fouten; ze staan in `docs/start.md`. De code is geschreven tegen de API zoals die tot en met 1.2 bekend was;
   1.5.7 heeft dingen hernoemd (zie de bannerlord-mod-fix-skill voor voorbeelden). Verwacht
   compileerfouten op eventnamen en -signaturen in `TrackerBehavior.RegisterEvents` en op losse
   eigenschappen in `SnapshotBuilder`. Runtime is elk veld apart afgeschermd, dus één fout veld
@@ -46,7 +49,7 @@ Niet getest:
 
 ## Volgorde om het werkend te krijgen
 
-1. **Mod laten compileren.** `gh run list --workflow build-mod` en de log lezen. Fouten laten
+1. **Mod laten compileren.** `gh run list --workflow "build mod"` en de log lezen. Fouten laten
    oplossen door een subagent, opnieuw pushen, tot de build groen is. Controleer bij twijfel de
    echte signatuur in de game-DLL's op de game-pc (`find_callers.ps1` uit de mod-fix-skill).
 2. **Lokaal testen zonder dienst.** Artefact `BannerSnort-module` downloaden, de map `BannerSnort`
@@ -86,5 +89,8 @@ Niet getest:
 
 ## Naslag
 
+- `docs/start.md`: hoe je begint en welke werkpakketten klaarliggen. **Begin hier.**
+- `docs/team.md`: rollen, modellen en hoe werk van hand tot hand gaat.
+- `docs/ontwerp.md`: de middeleeuwse stijl van de site, met referentiebeelden in `docs/ontwerp/`.
 - `docs/plan.md`: fasering en wat er nog moet komen.
 - `docs/veiligheid.md`: dreigingen, maatregelen, gratis limieten, wat er voor de Workshop nog moet.

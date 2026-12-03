@@ -1,7 +1,8 @@
 dist/
 bin/
 obj/
-.claude/
+.claude/settings.local.json
+.claude/launch.json
 node_modules/
 .wrangler/
 .dev.vars

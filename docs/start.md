@@ -1,0 +1,93 @@
+# Start
+
+Hoe het echte project begint in Claude Code, en welke werkpakketten klaarliggen.
+
+## Openen
+
+```bash
+gh repo clone SirSquirell/bannersnort.prulwerk.nl
+```
+
+Open die map in Claude Code. `CLAUDE.md` en de agents in `.claude/agents/` worden vanzelf geladen.
+Begin de sessie met:
+
+> Je bent de regisseur van BannerSnort. Lees CLAUDE.md, docs/team.md, docs/start.md en docs/plan.md.
+> Je bouwt niet zelf: je schrijft briefs voor de agents, leest hun diffs en draait de checks.
+> Begin met werkpakket 1 en vertel me per pakket wat er klaar is en wat ik moet testen.
+
+## Wat er al staat
+
+Een eerste opzet van mod, dienst en pagina, geschreven vóór het team bestond. Behandel die als
+een voorzet die nog door de review moet, niet als af werk.
+
+| Onderdeel | Stand |
+|---|---|
+| Dienst | Tests slagen lokaal (`node worker/test.mjs`). Niet uitgerold |
+| Pagina | Werkt met voorbeelddata, maar nog in de oude prulwerk-stijl. Moet om |
+| Mod | **Compileert niet.** Nog nooit in het spel gestart |
+| Beelden | Embleem, dashboardreferentie en Workshop-beeld staan in `docs/ontwerp/` |
+| Subdomein | Nog niet aangemaakt. `CNAME` staat klaar, Pages staat uit |
+
+## Werkpakketten
+
+Pakket 1 en 2 kunnen naast elkaar. Voor vanavond telt alleen 1, dan 3, dan 4 tot 6.
+
+### 1. Mod compileert — mod-bouwer
+
+De eerste build (3 december) gaf drie fouten. Na het oplossen kunnen er nieuwe bovenkomen.
+
+```
+src\SnapshotBuilder.cs(91,23):  CS0103  The name 'Skills' does not exist in the current context
+src\SnapshotBuilder.cs(111,42): CS1061  'Clan' does not contain a definition for 'CommanderLimit'
+src\TrackerBehavior.cs(260,36): CS1061  'MapEventSide' does not contain a definition for 'Casualties'
+```
+
+Klaar als: de workflow `build mod` groen is en het artefact `BannerSnort-module` een
+`SubModule.xml` en `BannerSnort.dll` bevat. Controleur leest de run uit, regisseur leest de diff.
+
+### 2. Pagina in middeleeuwse stijl — site-bouwer
+
+Volgens `docs/ontwerp.md` en de beelden in `docs/ontwerp/`. Favicons opnieuw vanuit het embleem
+(beeldmaker levert zo nodig een vereenvoudigde versie die op 32 pixels leesbaar is).
+Neem mee: de grafieklabels zijn op een telefoon onleesbaar.
+
+Klaar als: alle vier de tabs kloppen met de richting op 375, 800 en 1280 pixels, contrast is
+nagerekend, en er staat geen prulwerk-lime of -wordmark meer.
+
+### 3. Eerste keer in het spel — Mathijs, daarna controleur
+
+Artefact downloaden, de map `BannerSnort` in `Modules` zetten, aanvinken, een campagne laden.
+Het `Endpoint` is nog leeg, dus de mod schrijft alleen lokaal.
+
+Klaar als: het spel start, `last-upload.json` klopt met wat het spel toont, en
+`bannersnort.log` geen weggevallen velden meldt. Wat wegvalt gaat terug naar de mod-bouwer.
+Vóór de eerste start: kopie van `Game Saves` maken.
+
+### 4. Dienst uitrollen — regisseur met Mathijs, na veiligheidsreview
+
+Eerst de veiligheidsreviewer over `worker/` en het uploaddeel van de mod. Daarna de stappen uit
+`CLAUDE.md`. Mathijs logt zelf in bij Cloudflare en keurt elke stap goed.
+
+Klaar als: `GET /v1` op het workers.dev-adres `{"service":"bannersnort","ok":true}` geeft.
+
+### 5. Adressen koppelen — dienst-, site- en mod-bouwer (drie kleine wijzigingen)
+
+Het adres van de dienst in `config.js`, in `Config.DefaultEndpoint` en in de CSP van `index.html`.
+Daarna bouwt de mod opnieuw.
+
+### 6. Subdomein live — regisseur met Mathijs
+
+Volgens de skill `prulwerk-admin`: CNAME `bannersnort`, proxy uit, Pages aan op `main` / root.
+
+Klaar als: `https://bannersnort.prulwerk.nl/?demo=1` de voorbeeldpagina toont met geldig certificaat.
+
+### 7. Echte speeltest — Mathijs
+
+Spelen, ja zeggen op de vraag, inloggen op de site met de code en het wachtwoord uit `config.json`.
+
+Klaar als: de stand binnen een minuut op de site staat en de sessie na afloop klopt.
+
+### Daarna
+
+Fase 5 (kaart, prijzen, betere waarschuwingen) en fase 6 (Workshop) uit `docs/plan.md`, met de
+lijst uit `docs/veiligheid.md`.
