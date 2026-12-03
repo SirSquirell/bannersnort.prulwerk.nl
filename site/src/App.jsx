@@ -1,0 +1,378 @@
+// De app: inloggen, laden, campagnes, look en de zes tabs.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ThemeProvider } from '@mui/material/styles';
+import CssBaseline from '@mui/material/CssBaseline';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Fade from '@mui/material/Fade';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { AppCtx } from './context.js';
+import {
+  DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, putNotes, deletePage,
+} from './api.js';
+import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/index.js';
+import { loadDisplayFont } from './theme/fonts.js';
+import { T } from './text.js';
+import { obj, arr, txt, n, shortDate } from './format.js';
+import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
+import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer } from './components/Shell.jsx';
+import DeletePageDialog from './components/DeletePageDialog.jsx';
+import { displaySx } from './components/bits.jsx';
+import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
+import { RetryIcon } from './components/icons.js';
+import Login from './views/Login.jsx';
+import Now, { cultureLine, kingdomLine } from './views/Now.jsx';
+import Sessions from './views/Sessions.jsx';
+import Realm from './views/Realm.jsx';
+import Family from './views/Family.jsx';
+import Plans from './views/Plans.jsx';
+import History from './views/History.jsx';
+
+const params = new URLSearchParams(window.location.search);
+const GENERIC = { kit: KITS.generic, key: 'generic', via: 'generic' };
+
+// Alleen in de demo: ?look=<sleutel>, ?seed=RRGGBB (&seed2=RRGGBB) en ?mode=light|dark.
+function demoLook() {
+  if (!DEMO) return null;
+  const look = params.get('look');
+  if (look && Object.hasOwn(KITS, look)) return { kit: KITS[look], key: look, via: 'param' };
+  const hex = (v) => safeHex('#' + String(v || '').replace(/^#/, ''));
+  const seed = hex(params.get('seed'));
+  if (seed) return { kit: kitFromColors(seed, hex(params.get('seed2'))), key: 'unknown', via: 'param' };
+  return null;
+}
+const OVERRIDE = demoLook();
+
+function initialMode() {
+  const q = params.get('mode');
+  if (DEMO && (q === 'light' || q === 'dark')) return q;
+  const saved = store.get('bs.mode');
+  return saved === 'light' || saved === 'dark' ? saved : 'dark';
+}
+
+const campaignStoreKey = () => 'bs.campaign.' + (DEMO ? 'demo' : store.get('bs.page') || 'page');
+
+function campaignLabel(c) {
+  const s = obj(c.latest);
+  const who = [txt(s.clan, ''), txt(s.character, '')].filter(Boolean).join(' · ');
+  const when = T.campaign.lastPlayed(shortDate(c.lastPlayed));
+  if (c.key === EARLIER) return { primary: T.campaign.earlier, secondary: [who, when].filter(Boolean).join(' · ') };
+  return { primary: who || T.campaign.label, secondary: when };
+}
+
+const TABS = { now: Now, sessions: Sessions, realm: Realm, family: Family, plans: Plans, history: History };
+
+// Laadscherm dat pas na 250 ms iets toont: een snelle lading geeft dan geen flits.
+function DelayedSpinner() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 250);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <Stack alignItems="center" justifyContent="center" spacing={2} sx={{ minHeight: '100vh' }} role="status" aria-live="polite">
+      {show ? (
+        <>
+          <CircularProgress size={32} />
+          <Typography variant="body2" color="text.secondary">{T.loading}</Typography>
+        </>
+      ) : null}
+    </Stack>
+  );
+}
+
+export default function App() {
+  const [mode, setModeState] = useState(initialMode);
+  const setMode = (m) => { setModeState(m); store.set('bs.mode', m); };
+  const [phase, setPhase] = useState(() => (DEMO || store.get('bs.token') ? 'loading' : 'login'));
+  const [loginMessage, setLoginMessage] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Telt elke (her)start; de vangnetten beginnen dan opnieuw.
+  const [attempt, setAttempt] = useState(0);
+  const [look, setLook] = useState(OVERRIDE || GENERIC);
+  const [page, setPage] = useState('now');
+  const [sessions, setSessions] = useState([]);
+  const [campKey, setCampKey] = useState(null);
+  const [camp, setCamp] = useState({ data: null, lastUploadAt: 0 });
+  const [sessionData, setSessionData] = useState({});
+  const [notes, setNotes] = useState('');
+  const [loadingAll, setLoadingAll] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  // Campagne wisselen: de shell blijft staan, alleen de inhoud wacht (switching) en komt daarna
+  // zacht in beeld (switched). Bij de eerste lading en bij tabwissels beweegt er niets.
+  const [switching, setSwitching] = useState(false);
+  const [switched, setSwitched] = useState(false);
+  const switchingRef = useRef(false);
+  const latestRef = useRef(null); // antwoord van /v1/state zonder campagne
+  const dataRef = useRef({});
+  dataRef.current = sessionData;
+
+  const campaigns = useMemo(() => groupCampaigns(sessions), [sessions]);
+  const current = campaigns.find((c) => c.key === campKey) || null;
+  const campSessions = current ? current.sessions : [];
+
+  const applyLook = useCallback((l) => setLook(OVERRIDE || l), []);
+  const remember = (id, data) => setSessionData((prev) => (prev[id] ? prev : { ...prev, [id]: data }));
+
+  // Volledige upload van een campagne: uit de allerlaatste upload als die erbij hoort, anders apart.
+  const fetchCampaign = useCallback(async (c) => {
+    const latest = latestRef.current;
+    const latestData = latest && !latest.empty ? obj(latest.data) : null;
+    if (!c) return { data: latestData, lastUploadAt: latest ? latest.lastUploadAt : 0 };
+    if (latestData && campaignKey(obj(latestData.session).campaignId) === c.key) return { data: latestData, lastUploadAt: latest.lastUploadAt };
+    if (c.key === EARLIER) {
+      const r = await getSession(c.latest.id);
+      return { data: obj(r.data), lastUploadAt: c.lastPlayed };
+    }
+    const r = await getCampaignState(c.key);
+    if (r.empty) return null;
+    return { data: obj(r.data), lastUploadAt: c.lastPlayed || r.lastUploadAt };
+  }, []);
+
+  // De look wisselt pas als de data er is, samen met de inhoud. start() zet zelf vooraf al een look.
+  const showCampaign = useCallback(async (c) => {
+    let got = await fetchCampaign(c);
+    let chosen = c;
+    if (!got) {
+      // Campagne bestaat niet (meer): terug naar de laatste upload.
+      got = await fetchCampaign(null);
+      chosen = null;
+    }
+    const data = got.data;
+    if (!data || !data.snapshot) { setCamp({ data: null, lastUploadAt: 0 }); setPhase('empty'); return; }
+    const sid = obj(data.session).id;
+    if (typeof sid === 'string') remember(sid, data);
+    const snap = obj(data.snapshot);
+    applyLook(pickLook(obj(snap.clan), obj(snap.hero)));
+    setCampKey(chosen ? chosen.key : campaignKey(obj(data.session).campaignId));
+    setCamp({ data, lastUploadAt: got.lastUploadAt });
+    setPhase('ready');
+  }, [fetchCampaign, applyLook]);
+
+  const fail = (e) => {
+    if (e instanceof AuthError) return; // onExpired zet het inlogscherm al neer
+    setPhase('error');
+  };
+
+  const start = useCallback(async () => {
+    setPhase('loading');
+    setAttempt((a) => a + 1);
+    setSessionData({});
+    setLoadError('');
+    setSwitched(false);
+    const pState = getState();
+    const pSessions = getSessions();
+    const pNotes = getNotes();
+    [pState, pSessions, pNotes].forEach((p) => p.catch(() => {}));
+    try {
+      // Alleen sessies met een echte id: die id is een sleutel voor het laden en voor React.
+      const list = arr((await pSessions).sessions).filter((s) => typeof s.id === 'string' && s.id);
+      const groups = groupCampaigns(list);
+      const saved = store.get(campaignStoreKey());
+      const chosen = groups.find((g) => g.key === saved) || groups[0] || null;
+      if (chosen) {
+        const early = pickLook(chosen.latest, null);
+        if (early.via === 'cultureId') applyLook(early);
+      }
+      setSessions(list);
+      latestRef.current = obj(await pState);
+      const nt = await pNotes;
+      setNotes(typeof nt.notes === 'string' ? nt.notes : '');
+      await showCampaign(chosen);
+    } catch (e) {
+      fail(e);
+    }
+  }, [showCampaign, applyLook]);
+
+  useEffect(() => {
+    setOnExpired(() => {
+      setLoginMessage(T.home.expired);
+      setLoginNotice('');
+      setDeleteOpen(false);
+      setLook(GENERIC);
+      setPhase('login');
+    });
+    if (phase === 'loading') start();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickCampaign = async (key) => {
+    const c = campaigns.find((x) => x.key === key);
+    if (!c || key === campKey) return;
+    if (switchingRef.current) return;
+    switchingRef.current = true;
+    store.set(campaignStoreKey(), key);
+    setLoadError('');
+    setSwitched(true); // vóór de nieuwe inhoud er is, anders mist de Fade zijn begin
+    setSwitching(true);
+    try {
+      await showCampaign(c);
+    } catch (e) {
+      fail(e);
+    } finally {
+      switchingRef.current = false;
+      setSwitching(false);
+    }
+  };
+
+  const loadSession = useCallback(async (id) => {
+    if (dataRef.current[id]) return dataRef.current[id];
+    const r = await getSession(id);
+    const data = obj(r.data);
+    remember(id, data);
+    return data;
+  }, []);
+
+  // Haalt de sessies op die nog niet geladen zijn, één voor één (zuinig met de dienst).
+  const loadAll = useCallback(async () => {
+    if (loadingAll) return;
+    setLoadingAll(true);
+    setLoadError('');
+    try {
+      for (const s of campSessions) {
+        if (!dataRef.current[s.id]) {
+          // eslint-disable-next-line no-await-in-loop
+          const data = await loadSession(s.id);
+          dataRef.current = { ...dataRef.current, [s.id]: data };
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof AuthError)) setLoadError(messageOf(e));
+    }
+    setLoadingAll(false);
+  }, [campSessions, loadSession, loadingAll]);
+
+  const saveNotes = async (text) => { await putNotes(text); setNotes(text); };
+
+  const signOut = (notice = '') => {
+    store.del('bs.token');
+    setLoginMessage('');
+    setLoginNotice(notice);
+    setDeleteOpen(false);
+    setLook(GENERIC);
+    setSessions([]);
+    setCamp({ data: null, lastUploadAt: 0 });
+    setPhase('login');
+  };
+
+  // Na het wissen: token en campagnekeuze weg, terug naar inloggen met een korte melding.
+  const removePage = async () => {
+    await deletePage();
+    store.del(campaignStoreKey());
+    signOut(T.deletePage.done);
+  };
+
+  const go = (p) => { setPage(p); window.scrollTo(0, 0); };
+  const crashOut = DEMO ? null : () => signOut();
+  const crashDelete = DEMO ? null : () => setDeleteOpen(true);
+
+  // Inloggen en lege of mislukte stand: altijd de algemene look.
+  const activeKit = phase === 'login' || phase === 'empty' || phase === 'error' ? KITS.generic : look.kit;
+  // Vraagt het systeem om meer contrast, dan worden scheidingslijnen stevige lijnen (zie tokens.js).
+  const moreContrast = useMediaQuery('(prefers-contrast: more)', { noSsr: true });
+  const theme = useMemo(() => buildTheme(activeKit, mode, { moreContrast }), [activeKit, mode, moreContrast]);
+  const mobile = useMediaQuery(theme.breakpoints.down('md'), { noSsr: true });
+
+  useEffect(() => { loadDisplayFont(activeKit); }, [activeKit]);
+  useEffect(() => {
+    document.documentElement.lang = T.lang;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
+    meta.setAttribute('content', mode === 'dark' ? theme.palette.background.paper : theme.palette.background.default);
+  }, [theme, mode]);
+
+  const snap = obj(obj(camp.data).snapshot);
+  const clanName = txt(obj(snap.clan).name, '');
+  useEffect(() => {
+    document.title = phase === 'ready' && clanName ? `${clanName} · ${T.home.title}` : T.home.title;
+  }, [phase, clanName]);
+
+  let content;
+  if (phase === 'login') {
+    content = <Login message={loginMessage} notice={loginNotice} onLoggedIn={() => { setLoginMessage(''); setLoginNotice(''); start(); }} />;
+  } else if (phase === 'loading') {
+    content = <DelayedSpinner />;
+  } else if (phase === 'empty' || phase === 'error') {
+    content = (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
+        <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, maxWidth: 480, border: 1, borderColor: 'divider' }}>
+          {DEMO ? <DemoNote /> : null}
+          <Typography component="h1" sx={displaySx({ fontSize: '1.5rem', mb: 1 })}>{phase === 'empty' ? T.empty.title : T.home.title}</Typography>
+          <Typography variant="body2" color={phase === 'error' ? 'error.main' : 'text.secondary'} role={phase === 'error' ? 'alert' : undefined}>
+            {phase === 'empty' ? T.empty.text : T.loadingFailed}
+          </Typography>
+          {phase === 'error' || !DEMO ? (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 3, flexWrap: 'wrap' }}>
+              {phase === 'error' ? (
+                <Button variant="contained" onClick={() => start()} startIcon={<RetryIcon />} disableElevation>{T.tryAgain}</Button>
+              ) : null}
+              {!DEMO ? <Button variant="outlined" color="inherit" onClick={() => signOut()} sx={{ borderColor: 'border.main' }}>{T.logOut}</Button> : null}
+              {!DEMO ? <Button color="inherit" onClick={() => setDeleteOpen(true)} aria-haspopup="dialog" sx={{ color: 'text.secondary' }}>{T.deletePage.menu}</Button> : null}
+            </Stack>
+          ) : null}
+        </Paper>
+      </Box>
+    );
+  } else {
+    const c = obj(snap.clan);
+    const key = obj(snap.key);
+    const tier = tierInfo(snap);
+    const dayBit = Number.isFinite(key.day) ? T.dayUpper(n(Math.floor(key.day))) + (typeof key.date === 'string' && key.date ? ', ' + key.date : '') : null;
+    const sub = [clanName || null, txt(c.kingdom, '') || null, dayBit].filter(Boolean).join(' · ');
+    const mobileSub = [page === 'now' ? cultureLine(snap, look) || kingdomLine(c) : clanName, typeof key.date === 'string' ? key.date : null].filter(Boolean).join(' · ');
+    const Tab = TABS[page];
+    const ctx = {
+      snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
+      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id,
+    };
+    const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
+    content = (
+      <AppCtx.Provider value={ctx}>
+        <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+          {mobile ? null : <NavDrawer page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} />}
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <TopBar mobile={mobile} page={page} mode={mode} setMode={setMode} snap={snap} tier={tier} sub={sub} mobileSub={mobileSub} campaignMenu={menu} />
+            <Box
+              component="main"
+              aria-busy={switching || undefined}
+              sx={{
+                p: { xs: 2, md: 3 }, pb: { xs: 11, md: 4 }, maxWidth: 1440, width: '100%', mx: 'auto',
+                opacity: switching ? 0.4 : 1,
+                pointerEvents: switching ? 'none' : undefined,
+                transition: (t) => t.transitions.create('opacity', { duration: t.transitions.duration.leavingScreen, easing: t.transitions.easing.easeOut }),
+              }}
+            >
+              {DEMO ? <DemoNote /> : null}
+              {/* Alleen na een campagnewissel komt de nieuwe inhoud zacht in beeld; tabs wisselen direct. */}
+              <Fade key={campKey} in appear={switched} timeout={theme.transitions.duration.enteringScreen} easing={theme.transitions.easing.easeOut}>
+                <div>
+                  {/* Vangnet per tab: valt een tab om, dan blijven navigatie, Log out en Delete my page werken. */}
+                  <ErrorBoundary key={`${page}|${attempt}`} fallback={<CrashPanel onRetry={() => start()} onSignOut={crashOut} onDelete={crashDelete} />}>
+                    <Tab mobile={mobile} />
+                  </ErrorBoundary>
+                </div>
+              </Fade>
+              <Footer />
+            </Box>
+          </Box>
+        </Box>
+        {mobile ? <PhoneNav page={page} go={go} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
+      </AppCtx.Provider>
+    );
+  }
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {/* Vangnet om alle inhoud. Uitloggen en de wisdialoog staan erbuiten en werken dus altijd. */}
+      <ErrorBoundary key={`${phase}|${attempt}`} fallback={<CrashPanel full onRetry={() => start()} onSignOut={crashOut} onDelete={crashDelete} />}>
+        {content}
+      </ErrorBoundary>
+      {phase !== 'login' ? <DeletePageDialog open={deleteOpen} demo={DEMO} onClose={() => setDeleteOpen(false)} onConfirm={removePage} /> : null}
+    </ThemeProvider>
+  );
+}

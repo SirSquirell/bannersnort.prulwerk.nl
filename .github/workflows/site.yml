@@ -1,0 +1,84 @@
+name: site
+
+# Bouwt en controleert de site in site/ bij elke wijziging. Alleen vanaf main gaat hij naar
+# GitHub Pages (bron "GitHub Actions" in de Pages-instellingen).
+on:
+  push:
+    paths:
+      - 'site/**'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # De build heeft geen git-toegang nodig; het token blijft niet in .git/config staan.
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: install
+        # Geen install-scripts van pakketten: de build heeft ze niet nodig.
+        run: npm ci --ignore-scripts
+
+      - name: build
+        run: npm run build
+
+      - name: check
+        run: npm run check
+
+      - name: check output
+        env:
+          # De verwachte CSP, letterlijk. Wijkt de gebouwde CSP af (ook een verzwakking in
+          # vite.config.js), dan faalt de build. Bij de uitrol komt het adres van de dienst in
+          # connect-src, hier en in vite.config.js.
+          EXPECTED_CSP: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+        run: |
+          test -f dist/index.html
+          test -f dist/CNAME
+          test -f dist/demo.json
+          test -f dist/demo-bad.json
+          node scripts/check-dist.mjs
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,557 @@
+{
+ "_comment": "Testdata voor ?demo=bad: verkeerde types overal. De site moet alles tonen of netjes terugvallen.",
+ "lastUploadAt": "x",
+ "notes": {
+  "not": "text"
+ },
+ "oldExample": null,
+ "sessions": [
+  {
+   "id": "20261202-120000-bad01",
+   "campaignId": "bad",
+   "startedAt": "x",
+   "updatedAt": {},
+   "start": "x",
+   "end": {
+    "day": "x",
+    "gold": {}
+   },
+   "won": "x",
+   "lost": null,
+   "battles": "3",
+   "cultureId": {}
+  },
+  {
+   "id": {},
+   "campaignId": "bad",
+   "startedAt": 1
+  },
+  {
+   "id": "",
+   "campaignId": "bad"
+  },
+  {
+   "id": "20261201-120000-bad00",
+   "campaignId": {},
+   "startedAt": 1796100000,
+   "updatedAt": 1796103600,
+   "start": {
+    "day": 1,
+    "gold": 5
+   },
+   "end": {
+    "day": 3,
+    "gold": 1
+   },
+   "battles": 1,
+   "won": 1,
+   "lost": 0
+  },
+  null,
+  7,
+  "x"
+ ],
+ "data": {
+  "schema": 1,
+  "receivedAt": "x",
+  "session": {
+   "id": "20261202-120000-bad01",
+   "campaignId": "bad",
+   "startedAt": "x",
+   "start": {
+    "day": {},
+    "gold": "x"
+   },
+   "series": [
+    null,
+    {
+     "day": "1"
+    },
+    {
+     "day": 1,
+     "gold": "x",
+     "extra": {
+      "__proto__": {
+       "day": 5
+      },
+      "mod value": "x",
+      "Ok value": 5
+     }
+    },
+    {
+     "day": 2,
+     "gold": 10,
+     "troops": 1e+308,
+     "extra": {
+      "Ok value": 7
+     },
+     "fiefStats": [
+      {
+       "name": {},
+       "prosperity": 1
+      },
+      {
+       "name": "F",
+       "prosperity": "x"
+      },
+      null
+     ]
+    },
+    {
+     "day": 1e+308,
+     "gold": 12
+    },
+    {
+     "day": 3,
+     "gold": 11,
+     "fiefStats": "x",
+     "extra": []
+    }
+   ],
+   "events": [
+    null,
+    5,
+    "x",
+    [],
+    {
+     "type": {},
+     "text": {}
+    },
+    {
+     "type": "battle",
+     "text": 5,
+     "result": {},
+     "kind": [],
+     "settlement": {},
+     "own": "x",
+     "enemy": {
+      "leader": {},
+      "remaining": "1",
+      "casualties": -5,
+      "parties": "x",
+      "shipCasualties": "2"
+     },
+     "naval": "true",
+     "date": {},
+     "day": "x",
+     "renown": "x",
+     "plunder": {}
+    },
+    {
+     "type": "battle",
+     "result": "won",
+     "kind": "Unknown",
+     "own": {
+      "remaining": -100,
+      "casualties": 10,
+      "leader": []
+     },
+     "enemy": {
+      "remaining": 5,
+      "casualties": 5,
+      "shipCasualties": 1e+308
+     },
+     "day": 2,
+     "died": "x",
+     "woundedInBattle": {}
+    },
+    {
+     "type": "battle",
+     "result": "lost",
+     "naval": true,
+     "own": {},
+     "enemy": {},
+     "day": 1e+308
+    },
+    {
+     "type": "trade",
+     "sold": [
+      {
+       "count": "x",
+       "item": {}
+      },
+      null
+     ],
+     "bought": "x",
+     "earned": "x",
+     "spent": {}
+    },
+    {
+     "type": "birth",
+     "hero": {},
+     "mother": 5,
+     "father": {},
+     "day": 3
+    },
+    {
+     "type": "marriage",
+     "a": [],
+     "b": null,
+     "date": 5
+    },
+    {
+     "type": "death",
+     "hero": 7
+    },
+    {
+     "type": "tournament",
+     "town": {},
+     "won": false,
+     "winner": {},
+     "prize": []
+    },
+    {
+     "type": "tournament",
+     "data": {
+      "town": 3,
+      "prize": {}
+     }
+    },
+    {
+     "type": "shipGained",
+     "ship": {},
+     "hull": 5
+    },
+    {
+     "type": "shipLost",
+     "ship": null,
+     "data": {
+      "hull": {}
+     }
+    },
+    {
+     "type": "captured",
+     "by": {}
+    },
+    {
+     "type": "skill",
+     "hero": {},
+     "skill": [],
+     "value": "x"
+    },
+    {
+     "type": "crafted",
+     "item": {},
+     "value": "x"
+    },
+    {
+     "type": "fiefGained",
+     "text": ""
+    }
+   ]
+  },
+  "snapshot": {
+   "clan": {
+    "name": {
+     "x": 1
+    },
+    "tier": "4",
+    "renown": [
+     1
+    ],
+    "influence": null,
+    "kingdom": 5,
+    "cultureId": {},
+    "kingdomId": [],
+    "color": "#GGGGGG",
+    "color2": 123,
+    "cultureColor": {
+     "r": 1
+    },
+    "isMercenary": "yes",
+    "parties": "2",
+    "partyLimit": 0,
+    "companions": 3,
+    "companionLimit": 0
+   },
+   "hero": {
+    "name": {
+     "first": "Adwa"
+    },
+    "level": "24",
+    "gold": "lots",
+    "hp": 50,
+    "maxHp": 0,
+    "culture": [
+     "Empire"
+    ],
+    "skills": "many"
+   },
+   "party": {
+    "troops": {
+     "n": 1
+    },
+    "sizeLimit": "142",
+    "healthy": null,
+    "wounded": [],
+    "food": -5,
+    "foodChange": "x",
+    "foodDays": -2,
+    "morale": 1e+308,
+    "inSettlement": {
+     "name": "Lycaron"
+    },
+    "lastSettlement": 7,
+    "roster": [
+     null,
+     5,
+     "x",
+     [],
+     {
+      "name": 12,
+      "tier": "3",
+      "count": {},
+      "mounted": "no",
+      "wounded": {
+       "x": 1
+      }
+     }
+    ],
+    "army": {
+     "name": {}
+    },
+    "wage": "1",
+    "speed": null,
+    "prisoners": [],
+    "sizeLimit2": {
+     "x": 1
+    }
+   },
+   "members": [
+    null,
+    "x",
+    5,
+    [],
+    {
+     "name": {},
+     "isMain": true,
+     "hp": 10,
+     "maxHp": -1,
+     "governorOf": {},
+     "settlement": 9,
+     "party": [],
+     "level": {
+      "x": 1
+     },
+     "age": [],
+     "skills": [
+      {
+       "name": {},
+       "value": "5"
+      },
+      {
+       "name": "Riding",
+       "value": 1e+308
+      },
+      null
+     ],
+     "focus": "no"
+    },
+    {
+     "name": 42,
+     "isChild": "yes",
+     "age": "old",
+     "prisoner": 1,
+     "settlement": {
+      "x": 1
+     }
+    },
+    {
+     "name": [
+      "A",
+      "B"
+     ],
+     "isCompanion": true,
+     "leadsParty": true,
+     "hp": 1e+308,
+     "maxHp": 1e+308,
+     "focus": [
+      {
+       "name": {},
+       "value": "2"
+      },
+      null
+     ]
+    },
+    {
+     "name": "Ira",
+     "isChild": true,
+     "age": 3
+    }
+   ],
+   "fiefs": [
+    {
+     "name": {},
+     "type": 5,
+     "loyalty": "low",
+     "loyaltyChange": {},
+     "security": null,
+     "prosperity": [],
+     "governor": {
+      "name": "x"
+     },
+     "building": 3,
+     "garrison": "x",
+     "militia": {
+      "x": 1
+     },
+     "villages": [
+      null,
+      {
+       "name": {},
+       "state": [],
+       "hearth": "x"
+      }
+     ],
+     "underSiege": "maybe",
+     "food": 1,
+     "foodChange": 0,
+     "prosperityChange": 1e+308
+    },
+    {
+     "name": "Broken Keep",
+     "type": "castle",
+     "loyalty": -10,
+     "loyaltyChange": -1,
+     "security": 500,
+     "food": 10,
+     "foodChange": -2,
+     "governor": null,
+     "building": ""
+    },
+    null,
+    "fief"
+   ],
+   "workshops": [
+    {
+     "type": {},
+     "town": 5,
+     "profit": "x"
+    },
+    3,
+    null
+   ],
+   "caravans": [
+    {
+     "name": [],
+     "target": {},
+     "gold": null
+    }
+   ],
+   "quests": [
+    {
+     "title": {},
+     "giver": 4,
+     "daysLeft": "2"
+    },
+    {
+     "title": "A quest with odd values",
+     "giver": {},
+     "daysLeft": -1
+    }
+   ],
+   "kingdom": {
+    "name": {},
+    "ruler": 3,
+    "rulingClan": [],
+    "clans": "x",
+    "fiefs": null,
+    "strength": "big",
+    "armies": {},
+    "isRuler": "yes"
+   },
+   "wars": [
+    {
+     "name": {}
+    },
+    {
+     "name": "Real Foe",
+     "strength": "x"
+    },
+    null,
+    {
+     "name": ""
+    }
+   ],
+   "warPairs": [
+    {
+     "a": {},
+     "b": "x"
+    },
+    {
+     "a": "A",
+     "b": "B"
+    },
+    5
+   ],
+   "relations": {
+    "friends": [
+     {
+      "name": {},
+      "faction": 3,
+      "value": "x"
+     },
+     null
+    ],
+    "enemies": "none"
+   },
+   "policies": [
+    {},
+    "Real policy",
+    5,
+    null
+   ],
+   "decisions": "none",
+   "prisonerHeroes": {},
+   "fleet": {
+    "count": "3",
+    "crewCapacity": {},
+    "cargoCapacity": null,
+    "ships": [
+     null,
+     {
+      "name": {},
+      "hull": 5,
+      "class": [],
+      "health": "x",
+      "crew": {},
+      "cargo": "x",
+      "flagship": "yes"
+     },
+     {
+      "name": "Real ship",
+      "class": "unknownclass",
+      "health": 1e+308,
+      "flagship": true
+     },
+     {
+      "name": "",
+      "hull": "",
+      "class": "",
+      "health": -40
+     }
+    ]
+   },
+   "key": {
+    "day": "631",
+    "date": {},
+    "gold": [],
+    "renown": null,
+    "tier": "x",
+    "influence": {
+     "x": 1
+    }
+   }
+  }
+ },
+ "sessionData": {
+  "20261201-120000-bad00": {
+   "session": {
+    "id": "20261201-120000-bad00",
+    "events": "none",
+    "series": {}
+   },
+   "snapshot": "broken"
+  }
+ }
+}

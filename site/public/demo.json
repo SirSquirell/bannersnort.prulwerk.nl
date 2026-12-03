@@ -1,0 +1,4718 @@
+{
+ "lastUploadAt": 1796285223,
+ "data": {
+  "receivedAt": 1796285223,
+  "mod": "0.1.0",
+  "session": {
+   "id": "20261203-190500-demo01",
+   "campaignId": "demo",
+   "startedAt": 1796276223,
+   "start": {
+    "day": 612,
+    "date": "Summer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "events": [
+    {
+     "type": "trade",
+     "text": "Trade in Vostrum: +9840 / -3120",
+     "day": 613.4,
+     "date": "Summer 2, 1091",
+     "at": 1796276823,
+     "settlement": "Vostrum",
+     "earned": 9840,
+     "spent": 3120,
+     "sold": [
+      {
+       "item": "Silk",
+       "count": 24,
+       "gold": 5280
+      },
+      {
+       "item": "Jewelry",
+       "count": 6,
+       "gold": 3300
+      }
+     ],
+     "bought": [
+      {
+       "item": "Grain",
+       "count": 60,
+       "gold": 1140
+      }
+     ]
+    },
+    {
+     "type": "skill",
+     "text": "Adwa: Trade reached 126",
+     "day": 614.2,
+     "date": "Summer 3, 1091",
+     "at": 1796277023,
+     "hero": "Adwa",
+     "skill": "Trade",
+     "value": 126
+    },
+    {
+     "type": "marriage",
+     "text": "Adwa married Elys",
+     "day": 615.0,
+     "date": "Summer 4, 1091",
+     "at": 1796277323,
+     "a": "Adwa",
+     "b": "Elys"
+    },
+    {
+     "type": "battle",
+     "text": "Won against Sein Buyuruk",
+     "day": 616.1,
+     "date": "Summer 5, 1091",
+     "at": 1796277623,
+     "result": "won",
+     "kind": "FieldBattle",
+     "playerAttacked": true,
+     "own": {
+      "leader": "Party of Adwa",
+      "remaining": 119,
+      "casualties": 12,
+      "parties": [
+       "Party of Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Sein Buyuruk",
+      "remaining": 0,
+      "casualties": 84,
+      "parties": [
+       "Sein Buyuruk"
+      ]
+     },
+     "renown": 6.4,
+     "influence": 3.1,
+     "plunder": 2210,
+     "died": 4,
+     "woundedInBattle": 8
+    },
+    {
+     "type": "level",
+     "text": "Adwa reached level 24",
+     "day": 616.2,
+     "date": "Summer 5, 1091",
+     "at": 1796277723,
+     "hero": "Adwa",
+     "level": 24
+    },
+    {
+     "type": "battle",
+     "text": "Won against Sea Raiders",
+     "day": 617.3,
+     "date": "Summer 6, 1091",
+     "at": 1796277873,
+     "result": "won",
+     "kind": "FieldBattle",
+     "naval": true,
+     "playerAttacked": true,
+     "own": {
+      "leader": "Party of Adwa",
+      "remaining": 109,
+      "casualties": 10,
+      "parties": [
+       "Party of Adwa"
+      ],
+      "shipCasualties": 1
+     },
+     "enemy": {
+      "leader": "Sea Raiders",
+      "remaining": 0,
+      "casualties": 34,
+      "parties": [
+       "Sea Raiders"
+      ],
+      "shipCasualties": 2
+     },
+     "renown": 3.2,
+     "influence": 0.5,
+     "plunder": 1250,
+     "died": 3,
+     "woundedInBattle": 7
+    },
+    {
+     "type": "shipLost",
+     "text": "Ship lost: Salt Piglet",
+     "day": 617.3,
+     "date": "Summer 6, 1091",
+     "at": 1796277880,
+     "ship": "Salt Piglet",
+     "hullId": "coastal_light_ship",
+     "hull": "Coastal Skiff"
+    },
+    {
+     "type": "shipGained",
+     "text": "Captured ship: Tusk of Lycaron",
+     "day": 617.4,
+     "date": "Summer 6, 1091",
+     "at": 1796277923,
+     "ship": "Tusk of Lycaron",
+     "hullId": "empire_heavy_ship",
+     "hull": "Imperial Dromon"
+    },
+    {
+     "type": "war",
+     "text": "War with Khuzait Khanate",
+     "day": 619.0,
+     "date": "Summer 8, 1091",
+     "at": 1796278823,
+     "faction": "Khuzait Khanate"
+    },
+    {
+     "type": "tournament",
+     "text": "Tournament in Vostrum won by Garios",
+     "day": 620.5,
+     "date": "Summer 9, 1091",
+     "at": 1796279223,
+     "town": "Vostrum",
+     "won": false,
+     "winner": "Garios"
+    },
+    {
+     "type": "crafted",
+     "text": "Crafted: Two-handed sword",
+     "day": 622.3,
+     "date": "Summer 11, 1091",
+     "at": 1796279923,
+     "item": "Two-handed sword",
+     "value": 8400
+    },
+    {
+     "type": "battle",
+     "text": "Won against the garrison of Usek Castle",
+     "day": 624.6,
+     "date": "Summer 13, 1091",
+     "at": 1796280623,
+     "result": "won",
+     "kind": "Siege",
+     "playerAttacked": true,
+     "settlement": "Usek Castle",
+     "own": {
+      "leader": "Army of Garios",
+      "remaining": 612,
+      "casualties": 188,
+      "parties": [
+       "Army of Garios",
+       "Party of Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Garrison of Usek Castle",
+      "remaining": 0,
+      "casualties": 241,
+      "parties": [
+       "Garrison of Usek Castle"
+      ]
+     },
+     "renown": 18.2,
+     "influence": 22.0,
+     "plunder": 0,
+     "died": 11,
+     "woundedInBattle": 19
+    },
+    {
+     "type": "fiefGained",
+     "text": "Gained: Usek Castle",
+     "day": 625.3,
+     "date": "Summer 14, 1091",
+     "at": 1796280823,
+     "settlement": "Usek Castle",
+     "detail": "ByKingDecision"
+    },
+    {
+     "type": "birth",
+     "text": "Lucon was born",
+     "day": 627.4,
+     "date": "Summer 16, 1091",
+     "at": 1796282423,
+     "hero": "Lucon",
+     "mother": "Elys",
+     "father": "Adwa"
+    },
+    {
+     "type": "tournament",
+     "text": "Tournament won in Lycaron",
+     "day": 628.0,
+     "date": "Summer 17, 1091",
+     "at": 1796282823,
+     "town": "Lycaron",
+     "prize": "Noble Long Bow",
+     "won": true,
+     "winner": "Adwa"
+    },
+    {
+     "type": "skill",
+     "text": "Odval Coalbiter: Steward reached 165",
+     "day": 629.1,
+     "date": "Summer 18, 1091",
+     "at": 1796283623,
+     "hero": "Odval Coalbiter",
+     "skill": "Steward",
+     "value": 165
+    },
+    {
+     "type": "battle",
+     "text": "Lost against Monchug",
+     "day": 630.2,
+     "date": "Summer 19, 1091",
+     "at": 1796284323,
+     "result": "lost",
+     "kind": "FieldBattle",
+     "playerAttacked": false,
+     "own": {
+      "leader": "Party of Adwa",
+      "remaining": 96,
+      "casualties": 22,
+      "parties": [
+       "Party of Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Monchug",
+      "remaining": 141,
+      "casualties": 37,
+      "parties": [
+       "Monchug",
+       "Ilatha"
+      ]
+     },
+     "renown": 0,
+     "influence": 0,
+     "plunder": 0,
+     "died": 13,
+     "woundedInBattle": 9
+    }
+   ],
+   "series": [
+    {
+     "day": 613,
+     "date": "Summer 2, 1091",
+     "gold": 150250,
+     "level": 24,
+     "renown": 1844.7,
+     "influence": 414.3,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1380,
+     "food": 70.0,
+     "morale": 68.0,
+     "prosperity": 4120,
+     "workshopIncome": 4700,
+     "caravanGold": 15200,
+     "bank": 20000,
+     "netWorth": 214650
+    },
+    {
+     "day": 614,
+     "date": "Summer 3, 1091",
+     "gold": 152300,
+     "level": 24,
+     "renown": 1848.9,
+     "influence": 416.6,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1392,
+     "food": 68.2,
+     "morale": 66.5,
+     "prosperity": 4126,
+     "workshopIncome": 4737,
+     "caravanGold": 15390,
+     "bank": 20140,
+     "netWorth": 217030
+    },
+    {
+     "day": 615,
+     "date": "Summer 4, 1091",
+     "gold": 154350,
+     "level": 24,
+     "renown": 1853.1,
+     "influence": 418.9,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1404,
+     "food": 66.4,
+     "morale": 65.0,
+     "prosperity": 4132,
+     "workshopIncome": 4774,
+     "caravanGold": 15580,
+     "bank": 20280,
+     "netWorth": 219410,
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4132,
+       "loyalty": 51.0
+      }
+     ]
+    },
+    {
+     "day": 616,
+     "date": "Summer 5, 1091",
+     "gold": 152800,
+     "level": 24,
+     "renown": 1857.3,
+     "influence": 421.2,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1416,
+     "food": 64.6,
+     "morale": 69.5,
+     "prosperity": 4139,
+     "workshopIncome": 4811,
+     "caravanGold": 15770,
+     "bank": 20420,
+     "netWorth": 218190
+    },
+    {
+     "day": 617,
+     "date": "Summer 6, 1091",
+     "gold": 154850,
+     "level": 24,
+     "renown": 1861.5,
+     "influence": 423.5,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1380,
+     "food": 62.8,
+     "morale": 68.0,
+     "prosperity": 4145,
+     "workshopIncome": 4848,
+     "caravanGold": 15960,
+     "bank": 20560,
+     "netWorth": 220570
+    },
+    {
+     "day": 618,
+     "date": "Summer 7, 1091",
+     "gold": 156900,
+     "level": 24,
+     "renown": 1865.7,
+     "influence": 425.8,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1392,
+     "food": 61.0,
+     "morale": 66.5,
+     "prosperity": 4151,
+     "workshopIncome": 4885,
+     "caravanGold": 16150,
+     "bank": 20700,
+     "netWorth": 222950,
+     "extra": {
+      "Smithing stamina": 45,
+      "Bandit hideouts cleared": 3
+     },
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4151,
+       "loyalty": 49.5
+      }
+     ]
+    },
+    {
+     "day": 619,
+     "date": "Summer 8, 1091",
+     "gold": 158950,
+     "level": 24,
+     "renown": 1869.9,
+     "influence": 428.1,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1404,
+     "food": 59.2,
+     "morale": 74.0,
+     "prosperity": 4157,
+     "workshopIncome": 4922,
+     "caravanGold": 16340,
+     "bank": 20840,
+     "netWorth": 225330,
+     "extra": {
+      "Smithing stamina": 58,
+      "Bandit hideouts cleared": 3
+     }
+    },
+    {
+     "day": 620,
+     "date": "Summer 9, 1091",
+     "gold": 157400,
+     "level": 24,
+     "renown": 1874.1,
+     "influence": 430.4,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1416,
+     "food": 69.4,
+     "morale": 66.5,
+     "prosperity": 4163,
+     "workshopIncome": 4959,
+     "caravanGold": 16530,
+     "bank": 20980,
+     "netWorth": 224110,
+     "extra": {
+      "Smithing stamina": 71,
+      "Bandit hideouts cleared": 3
+     }
+    },
+    {
+     "day": 621,
+     "date": "Summer 10, 1091",
+     "gold": 155250,
+     "level": 24,
+     "renown": 1878.3,
+     "influence": 432.7,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1380,
+     "food": 55.6,
+     "morale": 65.0,
+     "prosperity": 4170,
+     "workshopIncome": 4996,
+     "caravanGold": 16720,
+     "bank": 21120,
+     "netWorth": 222290,
+     "extra": {
+      "Smithing stamina": 84,
+      "Bandit hideouts cleared": 3
+     },
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4170,
+       "loyalty": 48.0
+      }
+     ]
+    },
+    {
+     "day": 622,
+     "date": "Summer 11, 1091",
+     "gold": 161500,
+     "level": 24,
+     "renown": 1882.5,
+     "influence": 435.0,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1392,
+     "food": 53.8,
+     "morale": 63.5,
+     "prosperity": 4176,
+     "workshopIncome": 5033,
+     "caravanGold": 16910,
+     "bank": 21260,
+     "netWorth": 228870,
+     "extra": {
+      "Smithing stamina": 97,
+      "Bandit hideouts cleared": 4
+     }
+    },
+    {
+     "day": 623,
+     "date": "Summer 12, 1091",
+     "gold": 163550,
+     "level": 24,
+     "renown": 1886.7,
+     "influence": 437.3,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1404,
+     "food": 52.0,
+     "morale": 62.0,
+     "prosperity": 4182,
+     "workshopIncome": 5070,
+     "caravanGold": 17100,
+     "bank": 21400,
+     "netWorth": 231250,
+     "extra": {
+      "Smithing stamina": 50,
+      "Bandit hideouts cleared": 4
+     }
+    },
+    {
+     "day": 624,
+     "date": "Summer 13, 1091",
+     "gold": 162000,
+     "level": 24,
+     "renown": 1890.9,
+     "influence": 439.6,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 123,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1416,
+     "food": 50.2,
+     "morale": 60.5,
+     "prosperity": 4188,
+     "workshopIncome": 5107,
+     "caravanGold": 14690,
+     "bank": 21540,
+     "netWorth": 227430,
+     "extra": {
+      "Smithing stamina": 63,
+      "Bandit hideouts cleared": 4
+     },
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4188,
+       "loyalty": 46.5
+      }
+     ]
+    },
+    {
+     "day": 625,
+     "date": "Summer 14, 1091",
+     "gold": 164050,
+     "level": 24,
+     "renown": 1895.1,
+     "influence": 441.9,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 114,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1380,
+     "food": 48.4,
+     "morale": 68.0,
+     "prosperity": 5014,
+     "workshopIncome": 4724,
+     "caravanGold": 17480,
+     "bank": 21680,
+     "netWorth": 292410,
+     "extra": {
+      "Smithing stamina": 76,
+      "Bandit hideouts cleared": 4
+     }
+    },
+    {
+     "day": 626,
+     "date": "Summer 15, 1091",
+     "gold": 166100,
+     "level": 24,
+     "renown": 1899.3,
+     "influence": 444.2,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 114,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1384,
+     "food": 58.6,
+     "morale": 66.5,
+     "prosperity": 5021,
+     "workshopIncome": 4761,
+     "caravanGold": 17670,
+     "bank": 21820,
+     "netWorth": 294790,
+     "extra": {
+      "Smithing stamina": 89,
+      "Bandit hideouts cleared": 5
+     }
+    },
+    {
+     "day": 627,
+     "date": "Summer 16, 1091",
+     "gold": 168150,
+     "level": 24,
+     "renown": 1903.5,
+     "influence": 446.5,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 112,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1396,
+     "food": 44.8,
+     "morale": 65.0,
+     "prosperity": 5027,
+     "workshopIncome": 4798,
+     "caravanGold": 17860,
+     "bank": 21960,
+     "netWorth": 297170,
+     "extra": {
+      "Smithing stamina": 42,
+      "Bandit hideouts cleared": 5
+     },
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4207,
+       "loyalty": 45.0
+      },
+      {
+       "name": "Usek Castle",
+       "prosperity": 807,
+       "loyalty": 25.2
+      }
+     ]
+    },
+    {
+     "day": 628,
+     "date": "Summer 17, 1091",
+     "gold": 166600,
+     "level": 24,
+     "renown": 1907.7,
+     "influence": 448.8,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 112,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1408,
+     "food": 43.0,
+     "morale": 63.5,
+     "prosperity": 5033,
+     "workshopIncome": 4835,
+     "caravanGold": 18050,
+     "bank": 22100,
+     "netWorth": 295950,
+     "extra": {
+      "Smithing stamina": 55,
+      "Bandit hideouts cleared": 5
+     }
+    },
+    {
+     "day": 629,
+     "date": "Summer 18, 1091",
+     "gold": 168650,
+     "level": 24,
+     "renown": 1911.9,
+     "influence": 451.1,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 118,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1372,
+     "food": 41.2,
+     "morale": 62.0,
+     "prosperity": 5039,
+     "workshopIncome": 4872,
+     "caravanGold": 18240,
+     "bank": 22240,
+     "netWorth": 298330,
+     "extra": {
+      "Smithing stamina": 68,
+      "Bandit hideouts cleared": 5
+     }
+    },
+    {
+     "day": 630,
+     "date": "Summer 19, 1091",
+     "gold": 170700,
+     "level": 24,
+     "renown": 1916.1,
+     "influence": 453.4,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 116,
+     "wounded": 6,
+     "prisoners": 9,
+     "wage": 1384,
+     "food": 39.4,
+     "morale": 51.5,
+     "prosperity": 5045,
+     "workshopIncome": 4909,
+     "caravanGold": 18430,
+     "bank": 22380,
+     "netWorth": 300710,
+     "extra": {
+      "Smithing stamina": 81,
+      "Bandit hideouts cleared": 6
+     },
+     "fiefStats": [
+      {
+       "name": "Lycaron",
+       "prosperity": 4225,
+       "loyalty": 43.5
+      },
+      {
+       "name": "Usek Castle",
+       "prosperity": 810,
+       "loyalty": 21.0
+      }
+     ]
+    }
+   ]
+  },
+  "snapshot": {
+   "key": {
+    "day": 631,
+    "date": "Summer 20, 1091",
+    "gold": 171650,
+    "level": 24,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "tier": 4,
+    "fiefs": 2,
+    "troops": 118,
+    "wounded": 14,
+    "prisoners": 9
+   },
+   "hero": {
+    "name": "Adwa",
+    "level": 24,
+    "age": 31,
+    "gold": 171650,
+    "hp": 82,
+    "maxHp": 120,
+    "culture": "Empire",
+    "skills": [
+     {
+      "name": "One Handed",
+      "value": 212
+     },
+     {
+      "name": "Riding",
+      "value": 188
+     },
+     {
+      "name": "Leadership",
+      "value": 141
+     },
+     {
+      "name": "Trade",
+      "value": 126
+     }
+    ]
+   },
+   "clan": {
+    "name": "dey Adwa (example)",
+    "tier": 4,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "kingdom": "Southern Empire",
+    "isMercenary": false,
+    "parties": 2,
+    "partyLimit": 3,
+    "companions": 4,
+    "companionLimit": 6,
+    "cultureId": "empire",
+    "kingdomId": "empire_s",
+    "color": "#7a2e6b",
+    "color2": "#e2c27d",
+    "kingdomColor": "#6f2a63",
+    "kingdomColor2": "#d8b26a",
+    "cultureColor": "#4e2f7f",
+    "cultureColor2": "#c9a45c"
+   },
+   "party": {
+    "troops": 118,
+    "healthy": 104,
+    "wounded": 14,
+    "prisoners": 9,
+    "sizeLimit": 142,
+    "morale": 61.5,
+    "food": 38.0,
+    "foodChange": -6.2,
+    "foodDays": 6,
+    "wage": 1420,
+    "speed": 5.1,
+    "army": null,
+    "inSettlement": "Lycaron",
+    "lastSettlement": "Lycaron",
+    "roster": [
+     {
+      "name": "Imperial Elite Cataphract",
+      "tier": 6,
+      "count": 18,
+      "wounded": 3,
+      "mounted": true,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Legionary",
+      "tier": 5,
+      "count": 34,
+      "wounded": 5,
+      "mounted": false,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Palatine Guard",
+      "tier": 5,
+      "count": 22,
+      "wounded": 2,
+      "mounted": false,
+      "ranged": true
+     },
+     {
+      "name": "Imperial Trained Infantryman",
+      "tier": 3,
+      "count": 27,
+      "wounded": 4,
+      "mounted": false,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Recruit",
+      "tier": 1,
+      "count": 12,
+      "wounded": 0,
+      "mounted": false,
+      "ranged": false
+     }
+    ]
+   },
+   "members": [
+    {
+     "name": "Adwa",
+     "age": 31,
+     "level": 24,
+     "isMain": true,
+     "isChild": false,
+     "isCompanion": false,
+     "hp": 82,
+     "maxHp": 120,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "party": "Party of Adwa",
+     "leadsParty": true,
+     "skills": [
+      {
+       "name": "One Handed",
+       "value": 212
+      },
+      {
+       "name": "Riding",
+       "value": 188
+      },
+      {
+       "name": "Leadership",
+       "value": 141
+      },
+      {
+       "name": "Trade",
+       "value": 126
+      },
+      {
+       "name": "Tactics",
+       "value": 96
+      },
+      {
+       "name": "Charm",
+       "value": 88
+      },
+      {
+       "name": "Athletics",
+       "value": 74
+      },
+      {
+       "name": "Steward",
+       "value": 61
+      }
+     ],
+     "focus": [
+      {
+       "name": "One Handed",
+       "value": 5
+      },
+      {
+       "name": "Riding",
+       "value": 4
+      },
+      {
+       "name": "Leadership",
+       "value": 3
+      },
+      {
+       "name": "Trade",
+       "value": 3
+      },
+      {
+       "name": "Tactics",
+       "value": 2
+      },
+      {
+       "name": "Charm",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "Hasra the Swift",
+     "age": 28,
+     "level": 17,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "party": "Party of Hasra",
+     "leadsParty": true,
+     "skills": [
+      {
+       "name": "Scouting",
+       "value": 140
+      },
+      {
+       "name": "Riding",
+       "value": 120
+      },
+      {
+       "name": "Bow",
+       "value": 104
+      },
+      {
+       "name": "Tactics",
+       "value": 66
+      },
+      {
+       "name": "Athletics",
+       "value": 58
+      }
+     ],
+     "focus": [
+      {
+       "name": "Scouting",
+       "value": 4
+      },
+      {
+       "name": "Riding",
+       "value": 3
+      },
+      {
+       "name": "Bow",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "name": "Odval Coalbiter",
+     "age": 44,
+     "level": 19,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 100,
+     "maxHp": 110,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "governorOf": "Lycaron",
+     "skills": [
+      {
+       "name": "Steward",
+       "value": 165
+      },
+      {
+       "name": "Engineering",
+       "value": 98
+      },
+      {
+       "name": "Trade",
+       "value": 71
+      },
+      {
+       "name": "Leadership",
+       "value": 52
+      }
+     ],
+     "focus": [
+      {
+       "name": "Steward",
+       "value": 5
+      },
+      {
+       "name": "Engineering",
+       "value": 3
+      },
+      {
+       "name": "Trade",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "Tessa of the Wastes",
+     "age": 25,
+     "level": 14,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 0,
+     "maxHp": 100,
+     "prisoner": true,
+     "skills": [
+      {
+       "name": "Medicine",
+       "value": 110
+      },
+      {
+       "name": "Polearm",
+       "value": 82
+      },
+      {
+       "name": "Athletics",
+       "value": 40
+      }
+     ],
+     "focus": [
+      {
+       "name": "Medicine",
+       "value": 4
+      },
+      {
+       "name": "Polearm",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "Ira",
+     "age": 29,
+     "level": 12,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": false,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "skills": [
+      {
+       "name": "Charm",
+       "value": 90
+      },
+      {
+       "name": "Steward",
+       "value": 45
+      }
+     ],
+     "focus": [
+      {
+       "name": "Charm",
+       "value": 3
+      },
+      {
+       "name": "Steward",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "Elys",
+     "age": 26,
+     "level": 9,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": false,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "skills": [
+      {
+       "name": "Charm",
+       "value": 72
+      },
+      {
+       "name": "Medicine",
+       "value": 40
+      }
+     ],
+     "focus": [
+      {
+       "name": "Charm",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "name": "Lucon",
+     "age": 0,
+     "level": 0,
+     "isMain": false,
+     "isChild": true,
+     "isCompanion": false,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "skills": [],
+     "focus": []
+    }
+   ],
+   "fiefs": [
+    {
+     "name": "Lycaron",
+     "type": "town",
+     "prosperity": 4210.0,
+     "prosperityChange": 3.1,
+     "loyalty": 44.0,
+     "loyaltyChange": -0.8,
+     "security": 52.0,
+     "securityChange": 0.4,
+     "food": 62.0,
+     "foodChange": -9.0,
+     "militia": 310.0,
+     "garrison": 184,
+     "governor": "Odval Coalbiter",
+     "building": "Fairgrounds",
+     "underSiege": false,
+     "villages": [
+      {
+       "name": "Canoros",
+       "hearth": 412,
+       "state": "Normal"
+      }
+     ]
+    },
+    {
+     "name": "Usek Castle",
+     "type": "castle",
+     "prosperity": 820.0,
+     "prosperityChange": 0.6,
+     "loyalty": 21.0,
+     "loyaltyChange": -1.9,
+     "security": 28.0,
+     "securityChange": -0.5,
+     "food": 140.0,
+     "foodChange": 4.0,
+     "militia": 64.0,
+     "garrison": 41,
+     "governor": null,
+     "building": null,
+     "underSiege": false,
+     "villages": []
+    }
+   ],
+   "workshops": [
+    {
+     "type": "Wool Weavery",
+     "town": "Vostrum",
+     "profit": 3120,
+     "capital": 14000
+    },
+    {
+     "type": "Smithy",
+     "town": "Lycaron",
+     "profit": 1890,
+     "capital": 15200
+    }
+   ],
+   "caravans": [
+    {
+     "name": "Caravan of dey Adwa",
+     "leader": "Sora",
+     "gold": 18400,
+     "troops": 30,
+     "target": "Ortysia"
+    }
+   ],
+   "kingdom": {
+    "name": "Southern Empire",
+    "ruler": "Rhagaea",
+    "rulingClan": "Pethros",
+    "isRuler": false,
+    "clans": 11,
+    "fiefs": 19,
+    "strength": 14200,
+    "armies": 2
+   },
+   "wars": [
+    {
+     "name": "Khuzait Khanate",
+     "ruler": "Monchug",
+     "clans": 9,
+     "fiefs": 16,
+     "strength": 18900,
+     "armies": 3
+    },
+    {
+     "name": "Aserai",
+     "ruler": "Unqid",
+     "clans": 8,
+     "fiefs": 14,
+     "strength": 11800,
+     "armies": 1
+    }
+   ],
+   "quests": [
+    {
+     "title": "Family Feud",
+     "giver": "Phadon",
+     "daysLeft": 3.5
+    },
+    {
+     "title": "Lycaron needs grain",
+     "giver": "Odval Coalbiter",
+     "daysLeft": 18.0
+    }
+   ],
+   "warPairs": [
+    {
+     "a": "Southern Empire",
+     "b": "Khuzait Khanate"
+    },
+    {
+     "a": "Southern Empire",
+     "b": "Aserai"
+    },
+    {
+     "a": "Vlandia",
+     "b": "Battania"
+    },
+    {
+     "a": "Sturgia",
+     "b": "Khuzait Khanate"
+    },
+    {
+     "a": "Northern Empire",
+     "b": "Western Empire"
+    }
+   ],
+   "prisonerHeroes": [
+    {
+     "name": "Sein Buyuruk",
+     "faction": "Khuzait Khanate"
+    },
+    {
+     "name": "Hamezan",
+     "faction": "Aserai"
+    }
+   ],
+   "relations": {
+    "friends": [
+     {
+      "name": "Garios",
+      "faction": "Southern Empire",
+      "value": 64
+     },
+     {
+      "name": "Phadon",
+      "faction": "Southern Empire",
+      "value": 41
+     },
+     {
+      "name": "Rhagaea",
+      "faction": "Southern Empire",
+      "value": 33
+     },
+     {
+      "name": "Unqid",
+      "faction": "Aserai",
+      "value": 12
+     }
+    ],
+    "enemies": [
+     {
+      "name": "Monchug",
+      "faction": "Khuzait Khanate",
+      "value": -48
+     },
+     {
+      "name": "Sein Buyuruk",
+      "faction": "Khuzait Khanate",
+      "value": -31
+     },
+     {
+      "name": "Mesui",
+      "faction": "Khuzait Khanate",
+      "value": -9
+     }
+    ]
+   },
+   "policies": [
+    "Senate",
+    "Land Tax",
+    "Castle Charters",
+    "Imperial Towns"
+   ],
+   "decisions": [
+    "Who should receive Ortysia?",
+    "Make peace with Aserai"
+   ],
+   "fleet": {
+    "count": 3,
+    "crewCapacity": 230,
+    "cargoCapacity": 1080,
+    "ships": [
+     {
+      "name": "Grey Sow",
+      "hullId": "nord_medium_ship",
+      "hull": "Nordic Longship",
+      "class": "medium",
+      "health": 87,
+      "crew": 80,
+      "cargo": 400,
+      "flagship": true
+     },
+     {
+      "name": "Tusk of Lycaron",
+      "hullId": "empire_heavy_ship",
+      "hull": "Imperial Dromon",
+      "class": "heavy",
+      "health": 38,
+      "crew": 120,
+      "cargo": 560,
+      "flagship": false
+     },
+     {
+      "name": "Little Truffle",
+      "hullId": "coastal_light_ship",
+      "hull": "Coastal Skiff",
+      "class": "light",
+      "health": 100,
+      "crew": 30,
+      "cargo": 120,
+      "flagship": false
+     }
+    ]
+   }
+  }
+ },
+ "sessions": [
+  {
+   "id": "20261203-190500-demo01",
+   "campaignId": "demo",
+   "startedAt": 1796276223,
+   "updatedAt": 1796285223,
+   "character": "Adwa",
+   "clan": "dey Adwa (example)",
+   "start": {
+    "day": 612,
+    "date": "Summer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "end": {
+    "day": 631,
+    "date": "Summer 20, 1091",
+    "gold": 171650,
+    "level": 24,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "tier": 4,
+    "fiefs": 2,
+    "troops": 118,
+    "wounded": 14,
+    "prisoners": 9
+   },
+   "battles": 4,
+   "won": 3,
+   "lost": 1,
+   "trades": 1,
+   "tradeBalance": 6720,
+   "events": 17,
+   "cultureId": "empire",
+   "kingdomId": "empire_s"
+  },
+  {
+   "id": "20261130-201000-demo00",
+   "campaignId": "demo",
+   "startedAt": 1796015823,
+   "updatedAt": 1796023823,
+   "character": "Adwa",
+   "clan": "dey Adwa (example)",
+   "start": {
+    "day": 590,
+    "date": "Summer 12, 1091",
+    "gold": 121400,
+    "level": 24,
+    "renown": 1790.0,
+    "influence": 380.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 122,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "end": {
+    "day": 612,
+    "date": "Summer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "battles": 5,
+   "won": 4,
+   "lost": 1,
+   "trades": 3,
+   "tradeBalance": 13100,
+   "events": 10
+  },
+  {
+   "id": "20261125-200500-sahra3",
+   "campaignId": "demo-aserai",
+   "startedAt": 1795723500,
+   "updatedAt": 1795729800,
+   "character": "Nadira",
+   "clan": "Banu Sahra (example)",
+   "cultureId": "aserai",
+   "start": {
+    "day": 375,
+    "date": "Summer 19, 1088",
+    "gold": 31900,
+    "level": 14,
+    "renown": 468.0,
+    "influence": 52.5,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 62,
+    "wounded": 7,
+    "prisoners": 3
+   },
+   "end": {
+    "day": 389,
+    "date": "Autumn 12, 1088",
+    "gold": 38650,
+    "level": 14,
+    "renown": 502.5,
+    "influence": 58.0,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 68,
+    "wounded": 9,
+    "prisoners": 3
+   },
+   "battles": 2,
+   "won": 1,
+   "lost": 1,
+   "trades": 0,
+   "tradeBalance": 0,
+   "events": 3
+  },
+  {
+   "id": "20261121-193000-sahra2",
+   "campaignId": "demo-aserai",
+   "startedAt": 1795375800,
+   "updatedAt": 1795383000,
+   "character": "Nadira",
+   "clan": "Banu Sahra (example)",
+   "cultureId": "aserai",
+   "start": {
+    "day": 361,
+    "date": "Summer 5, 1088",
+    "gold": 25400,
+    "level": 14,
+    "renown": 431.5,
+    "influence": 46.0,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 55,
+    "wounded": 4,
+    "prisoners": 3
+   },
+   "end": {
+    "day": 375,
+    "date": "Summer 19, 1088",
+    "gold": 31900,
+    "level": 14,
+    "renown": 468.0,
+    "influence": 52.5,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 62,
+    "wounded": 7,
+    "prisoners": 3
+   },
+   "battles": 2,
+   "won": 2,
+   "lost": 0,
+   "trades": 0,
+   "tradeBalance": 0,
+   "events": 3
+  },
+  {
+   "id": "20261118-201000-sahra1",
+   "campaignId": "demo-aserai",
+   "startedAt": 1795119000,
+   "updatedAt": 1795124400,
+   "character": "Nadira",
+   "clan": "Banu Sahra (example)",
+   "cultureId": "aserai",
+   "start": {
+    "day": 350,
+    "date": "Spring 15, 1088",
+    "gold": 21200,
+    "level": 14,
+    "renown": 412.0,
+    "influence": 40.0,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 48,
+    "wounded": 2,
+    "prisoners": 3
+   },
+   "end": {
+    "day": 361,
+    "date": "Summer 5, 1088",
+    "gold": 25400,
+    "level": 14,
+    "renown": 431.5,
+    "influence": 46.0,
+    "tier": 3,
+    "fiefs": 0,
+    "troops": 55,
+    "wounded": 4,
+    "prisoners": 3
+   },
+   "battles": 1,
+   "won": 1,
+   "lost": 0,
+   "trades": 1,
+   "tradeBalance": 1750,
+   "events": 3
+  },
+  {
+   "id": "20261110-194500-early1",
+   "startedAt": 1794426300,
+   "updatedAt": 1794430500,
+   "character": "Adwa",
+   "clan": "dey Adwa (example)",
+   "start": {
+    "day": 530,
+    "date": "Summer 6, 1090",
+    "gold": 121400,
+    "level": 24,
+    "renown": 1790.0,
+    "influence": 380.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 122,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "end": {
+    "day": 539,
+    "date": "Summer 15, 1090",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "battles": 2,
+   "won": 2,
+   "lost": 0,
+   "trades": 1,
+   "tradeBalance": 0,
+   "events": 4
+  }
+ ],
+ "notes": "- Usek Castle: appoint a governor and start a project\n- Ransom Tessa\n- Buy grain for Lycaron",
+ "sessionData": {
+  "20261130-201000-demo00": {
+   "receivedAt": 1796023823,
+   "mod": "0.1.0",
+   "session": {
+    "id": "20261130-201000-demo00",
+    "campaignId": "demo",
+    "startedAt": 1796015823,
+    "start": {
+     "day": 590,
+     "date": "Summer 12, 1091",
+     "gold": 121400,
+     "level": 24,
+     "renown": 1790.0,
+     "influence": 380.0,
+     "tier": 4,
+     "fiefs": 1,
+     "troops": 122,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    "events": [
+     {
+      "type": "battle",
+      "text": "Won against Steppe Bandits",
+      "day": 592.3,
+      "date": "Summer 13, 1091",
+      "at": 1796016423,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 3,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Steppe Bandits",
+       "remaining": 0,
+       "casualties": 41,
+       "parties": [
+        "Steppe Bandits"
+       ]
+      },
+      "renown": 1.2,
+      "influence": 0.0,
+      "plunder": 380,
+      "died": 1,
+      "woundedInBattle": 2
+     },
+     {
+      "type": "trade",
+      "text": "Trade in Ortysia: +4200 / -900",
+      "day": 594.0,
+      "date": "Summer 15, 1091",
+      "at": 1796017023,
+      "settlement": "Ortysia",
+      "earned": 4200,
+      "spent": 900,
+      "sold": [
+       {
+        "item": "Wool",
+        "count": 30,
+        "gold": 1800
+       }
+      ],
+      "bought": [
+       {
+        "item": "Grain",
+        "count": 40,
+        "gold": 760
+       }
+      ]
+     },
+     {
+      "type": "battle",
+      "text": "Won against Bulut",
+      "day": 596.6,
+      "date": "Summer 17, 1091",
+      "at": 1796017823,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 9,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Bulut",
+       "remaining": 0,
+       "casualties": 63,
+       "parties": [
+        "Bulut"
+       ]
+      },
+      "renown": 5.1,
+      "influence": 2.0,
+      "plunder": 1450,
+      "died": 3,
+      "woundedInBattle": 6
+     },
+     {
+      "type": "death",
+      "text": "Arenicos has died",
+      "day": 598.2,
+      "date": "Summer 19, 1091",
+      "at": 1796018423,
+      "hero": "Arenicos",
+      "detail": "DiedOfOldAge"
+     },
+     {
+      "type": "tournament",
+      "text": "Tournament won in Ortysia",
+      "day": 600.0,
+      "date": "Summer 1, 1091",
+      "at": 1796019023,
+      "town": "Ortysia",
+      "prize": "Imperial Scale Armor"
+     },
+     {
+      "type": "battle",
+      "text": "Lost against Chagun",
+      "day": 602.4,
+      "date": "Summer 3, 1091",
+      "at": 1796019823,
+      "result": "lost",
+      "kind": "FieldBattle",
+      "playerAttacked": false,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 31,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Chagun",
+       "remaining": 90,
+       "casualties": 22,
+       "parties": [
+        "Chagun"
+       ]
+      },
+      "renown": 0,
+      "influence": 0,
+      "plunder": 0,
+      "died": 14,
+      "woundedInBattle": 17
+     },
+     {
+      "type": "trade",
+      "text": "Trade in Lycaron: +6900 / -1200",
+      "day": 604.1,
+      "date": "Summer 5, 1091",
+      "at": 1796020423,
+      "settlement": "Lycaron",
+      "earned": 6900,
+      "spent": 1200,
+      "sold": [],
+      "bought": []
+     },
+     {
+      "type": "battle",
+      "text": "Won against Hill Bandits",
+      "day": 606.8,
+      "date": "Summer 7, 1091",
+      "at": 1796021223,
+      "result": "won",
+      "kind": "Hideout",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 2,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Hill Bandits",
+       "remaining": 0,
+       "casualties": 30,
+       "parties": [
+        "Hill Bandits"
+       ]
+      },
+      "renown": 0.8,
+      "influence": 0.0,
+      "plunder": 210,
+      "died": 0,
+      "woundedInBattle": 2
+     },
+     {
+      "type": "trade",
+      "text": "Trade in Vostrum: +4400 / -300",
+      "day": 608.0,
+      "date": "Summer 9, 1091",
+      "at": 1796022023,
+      "settlement": "Vostrum",
+      "earned": 4400,
+      "spent": 300,
+      "sold": [],
+      "bought": []
+     },
+     {
+      "type": "battle",
+      "text": "Won against Tolun",
+      "day": 610.5,
+      "date": "Summer 11, 1091",
+      "at": 1796023223,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 11,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Tolun",
+       "remaining": 0,
+       "casualties": 58,
+       "parties": [
+        "Tolun"
+       ]
+      },
+      "renown": 4.6,
+      "influence": 3.3,
+      "plunder": 1980,
+      "died": 4,
+      "woundedInBattle": 7
+     }
+    ],
+    "series": [
+     {
+      "day": 591,
+      "date": "Summer 12, 1091",
+      "gold": 120500,
+      "level": 24,
+      "renown": 1790.0,
+      "influence": 380.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 592,
+      "date": "Summer 13, 1091",
+      "gold": 121800,
+      "level": 24,
+      "renown": 1792.4,
+      "influence": 381.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 593,
+      "date": "Summer 14, 1091",
+      "gold": 123100,
+      "level": 24,
+      "renown": 1794.8,
+      "influence": 383.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 594,
+      "date": "Summer 15, 1091",
+      "gold": 124400,
+      "level": 24,
+      "renown": 1797.2,
+      "influence": 384.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 595,
+      "date": "Summer 16, 1091",
+      "gold": 125700,
+      "level": 24,
+      "renown": 1799.6,
+      "influence": 386.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 596,
+      "date": "Summer 17, 1091",
+      "gold": 124800,
+      "level": 24,
+      "renown": 1802.0,
+      "influence": 387.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 597,
+      "date": "Summer 18, 1091",
+      "gold": 126100,
+      "level": 24,
+      "renown": 1804.4,
+      "influence": 389.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 124,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 598,
+      "date": "Summer 19, 1091",
+      "gold": 127400,
+      "level": 24,
+      "renown": 1806.8,
+      "influence": 390.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 124,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 599,
+      "date": "Summer 20, 1091",
+      "gold": 128700,
+      "level": 24,
+      "renown": 1809.2,
+      "influence": 392.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 124,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 600,
+      "date": "Summer 1, 1091",
+      "gold": 130000,
+      "level": 24,
+      "renown": 1811.6,
+      "influence": 393.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 125,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 601,
+      "date": "Summer 2, 1091",
+      "gold": 129100,
+      "level": 24,
+      "renown": 1814.0,
+      "influence": 395.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 125,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 602,
+      "date": "Summer 3, 1091",
+      "gold": 130400,
+      "level": 24,
+      "renown": 1816.4,
+      "influence": 396.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 125,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 603,
+      "date": "Summer 4, 1091",
+      "gold": 131700,
+      "level": 24,
+      "renown": 1818.8,
+      "influence": 398.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 126,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 604,
+      "date": "Summer 5, 1091",
+      "gold": 133000,
+      "level": 24,
+      "renown": 1821.2,
+      "influence": 399.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 126,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 605,
+      "date": "Summer 6, 1091",
+      "gold": 134300,
+      "level": 24,
+      "renown": 1823.6,
+      "influence": 401.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 126,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 606,
+      "date": "Summer 7, 1091",
+      "gold": 133400,
+      "level": 24,
+      "renown": 1826.0,
+      "influence": 402.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 127,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 607,
+      "date": "Summer 8, 1091",
+      "gold": 134700,
+      "level": 24,
+      "renown": 1828.4,
+      "influence": 404.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 127,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 608,
+      "date": "Summer 9, 1091",
+      "gold": 136000,
+      "level": 24,
+      "renown": 1830.8,
+      "influence": 405.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 127,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 609,
+      "date": "Summer 10, 1091",
+      "gold": 137300,
+      "level": 24,
+      "renown": 1833.2,
+      "influence": 407.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 128,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 610,
+      "date": "Summer 11, 1091",
+      "gold": 138600,
+      "level": 24,
+      "renown": 1835.6,
+      "influence": 408.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 128,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 611,
+      "date": "Summer 12, 1091",
+      "gold": 137700,
+      "level": 24,
+      "renown": 1838.0,
+      "influence": 410.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 128,
+      "wounded": 6,
+      "prisoners": 9
+     }
+    ]
+   },
+   "snapshot": {
+    "key": {
+     "day": 612,
+     "date": "Summer 1, 1091",
+     "gold": 148200,
+     "level": 24,
+     "renown": 1840.5,
+     "influence": 412.0,
+     "tier": 4,
+     "fiefs": 1,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    "hero": {
+     "name": "Adwa",
+     "level": 24,
+     "age": 31,
+     "gold": 148200,
+     "hp": 82,
+     "maxHp": 120,
+     "culture": "Empire",
+     "skills": [
+      {
+       "name": "One Handed",
+       "value": 212
+      },
+      {
+       "name": "Riding",
+       "value": 188
+      },
+      {
+       "name": "Leadership",
+       "value": 141
+      },
+      {
+       "name": "Trade",
+       "value": 126
+      }
+     ]
+    },
+    "clan": {
+     "name": "dey Adwa (example)",
+     "tier": 4,
+     "renown": 1840.5,
+     "influence": 412.0,
+     "kingdom": "Southern Empire",
+     "isMercenary": false,
+     "parties": 2,
+     "partyLimit": 3,
+     "companions": 4,
+     "companionLimit": 6
+    },
+    "party": {
+     "troops": 131,
+     "healthy": 125,
+     "wounded": 6,
+     "prisoners": 9,
+     "sizeLimit": 142,
+     "morale": 72.0,
+     "food": 66.0,
+     "foodChange": -6.2,
+     "foodDays": 11,
+     "wage": 1420,
+     "speed": 5.1,
+     "army": null,
+     "inSettlement": "Lycaron",
+     "lastSettlement": "Lycaron",
+     "roster": [
+      {
+       "name": "Imperial Elite Cataphract",
+       "tier": 6,
+       "count": 18,
+       "wounded": 3,
+       "mounted": true,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Legionary",
+       "tier": 5,
+       "count": 34,
+       "wounded": 5,
+       "mounted": false,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Palatine Guard",
+       "tier": 5,
+       "count": 22,
+       "wounded": 2,
+       "mounted": false,
+       "ranged": true
+      },
+      {
+       "name": "Imperial Trained Infantryman",
+       "tier": 3,
+       "count": 27,
+       "wounded": 4,
+       "mounted": false,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Recruit",
+       "tier": 1,
+       "count": 12,
+       "wounded": 0,
+       "mounted": false,
+       "ranged": false
+      }
+     ]
+    },
+    "members": [
+     {
+      "name": "Adwa",
+      "age": 31,
+      "level": 24,
+      "isMain": true,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 82,
+      "maxHp": 120,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "party": "Party of Adwa",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "One Handed",
+        "value": 212
+       }
+      ]
+     },
+     {
+      "name": "Hasra the Swift",
+      "age": 28,
+      "level": 17,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 100,
+      "maxHp": 100,
+      "prisoner": false,
+      "party": "Party of Hasra",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "Scouting",
+        "value": 140
+       },
+       {
+        "name": "Riding",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "name": "Odval Coalbiter",
+      "age": 44,
+      "level": 19,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 100,
+      "maxHp": 110,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "governorOf": "Lycaron",
+      "skills": [
+       {
+        "name": "Steward",
+        "value": 165
+       },
+       {
+        "name": "Engineering",
+        "value": 98
+       }
+      ]
+     },
+     {
+      "name": "Tessa of the Wastes",
+      "age": 25,
+      "level": 14,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 0,
+      "maxHp": 100,
+      "prisoner": true,
+      "skills": [
+       {
+        "name": "Medicine",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "name": "Ira",
+      "age": 29,
+      "level": 12,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 100,
+      "maxHp": 100,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "skills": [
+       {
+        "name": "Charm",
+        "value": 90
+       }
+      ]
+     }
+    ],
+    "fiefs": [
+     {
+      "name": "Lycaron",
+      "type": "town",
+      "prosperity": 4210.0,
+      "prosperityChange": 3.1,
+      "loyalty": 44.0,
+      "loyaltyChange": -0.8,
+      "security": 52.0,
+      "securityChange": 0.4,
+      "food": 62.0,
+      "foodChange": -9.0,
+      "militia": 310.0,
+      "garrison": 184,
+      "governor": "Odval Coalbiter",
+      "building": "Fairgrounds",
+      "underSiege": false,
+      "villages": [
+       {
+        "name": "Canoros",
+        "hearth": 412,
+        "state": "Normal"
+       }
+      ]
+     }
+    ],
+    "workshops": [
+     {
+      "type": "Wool Weavery",
+      "town": "Vostrum",
+      "profit": 3120,
+      "capital": 14000
+     },
+     {
+      "type": "Smithy",
+      "town": "Lycaron",
+      "profit": 1890,
+      "capital": 15200
+     }
+    ],
+    "caravans": [
+     {
+      "name": "Caravan of dey Adwa",
+      "leader": "Sora",
+      "gold": 18400,
+      "troops": 30,
+      "target": "Ortysia"
+     }
+    ],
+    "kingdom": {
+     "name": "Southern Empire",
+     "ruler": "Rhagaea",
+     "rulingClan": "Pethros",
+     "isRuler": false,
+     "clans": 11,
+     "fiefs": 19,
+     "strength": 14200,
+     "armies": 2
+    },
+    "wars": [
+     {
+      "name": "Khuzait Khanate",
+      "ruler": "Monchug",
+      "clans": 9,
+      "fiefs": 16,
+      "strength": 18900,
+      "armies": 3
+     },
+     {
+      "name": "Aserai",
+      "ruler": "Unqid",
+      "clans": 8,
+      "fiefs": 14,
+      "strength": 11800,
+      "armies": 1
+     }
+    ],
+    "quests": [
+     {
+      "title": "Family Feud",
+      "giver": "Phadon",
+      "daysLeft": 3.5
+     },
+     {
+      "title": "Lycaron needs grain",
+      "giver": "Odval Coalbiter",
+      "daysLeft": 18.0
+     }
+    ]
+   }
+  },
+  "20261118-201000-sahra1": {
+   "receivedAt": 1795124400,
+   "mod": "0.1.0",
+   "session": {
+    "id": "20261118-201000-sahra1",
+    "campaignId": "demo-aserai",
+    "startedAt": 1795119000,
+    "start": {
+     "day": 350,
+     "date": "Spring 15, 1088",
+     "gold": 21200,
+     "level": 14,
+     "renown": 412.0,
+     "influence": 40.0,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 48,
+     "wounded": 2,
+     "prisoners": 3
+    },
+    "events": [
+     {
+      "type": "battle",
+      "text": "Won against Desert Bandits",
+      "day": 352.3,
+      "date": "Spring 17, 1088",
+      "at": 1795119900,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Nadira",
+       "remaining": 47,
+       "casualties": 3,
+       "parties": [
+        "Party of Nadira"
+       ]
+      },
+      "enemy": {
+       "leader": "Desert Bandits",
+       "remaining": 0,
+       "casualties": 21,
+       "parties": [
+        "Desert Bandits"
+       ]
+      },
+      "renown": 2.1,
+      "influence": 0,
+      "plunder": 640,
+      "died": 1,
+      "woundedInBattle": 2
+     },
+     {
+      "type": "trade",
+      "text": "Trade in Quyaz: +3200 / -1450",
+      "day": 355.1,
+      "date": "Spring 20, 1088",
+      "at": 1795121400,
+      "settlement": "Quyaz",
+      "earned": 3200,
+      "spent": 1450,
+      "sold": [
+       {
+        "item": "Dates",
+        "count": 40,
+        "gold": 1800
+       }
+      ],
+      "bought": [
+       {
+        "item": "Salt",
+        "count": 30,
+        "gold": 1450
+       }
+      ]
+     },
+     {
+      "type": "skill",
+      "text": "Nadira: Bow reached 151",
+      "day": 358.0,
+      "date": "Summer 2, 1088",
+      "at": 1795122800,
+      "hero": "Nadira",
+      "skill": "Bow",
+      "value": 151
+     }
+    ],
+    "series": [
+     {
+      "day": 351,
+      "date": "Spring 16, 1088",
+      "gold": 21582,
+      "level": 14,
+      "renown": 413.8,
+      "influence": 40.5,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 49,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 292,
+      "food": 40.9,
+      "morale": 67.5,
+      "workshopIncome": 904,
+      "bank": 0,
+      "netWorth": 30582
+     },
+     {
+      "day": 352,
+      "date": "Spring 17, 1088",
+      "gold": 21964,
+      "level": 14,
+      "renown": 415.5,
+      "influence": 41.1,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 49,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 294,
+      "food": 37.8,
+      "morale": 65.0,
+      "workshopIncome": 908,
+      "bank": 0,
+      "netWorth": 30964
+     },
+     {
+      "day": 353,
+      "date": "Spring 18, 1088",
+      "gold": 22345,
+      "level": 14,
+      "renown": 417.3,
+      "influence": 41.6,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 50,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 296,
+      "food": 34.7,
+      "morale": 62.5,
+      "workshopIncome": 912,
+      "bank": 0,
+      "netWorth": 31345
+     },
+     {
+      "day": 354,
+      "date": "Spring 19, 1088",
+      "gold": 22727,
+      "level": 14,
+      "renown": 419.1,
+      "influence": 42.2,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 51,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 298,
+      "food": 31.6,
+      "morale": 60.0,
+      "workshopIncome": 916,
+      "bank": 0,
+      "netWorth": 31727
+     },
+     {
+      "day": 355,
+      "date": "Spring 20, 1088",
+      "gold": 23109,
+      "level": 14,
+      "renown": 420.9,
+      "influence": 42.7,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 51,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 300,
+      "food": 28.5,
+      "morale": 70.0,
+      "workshopIncome": 920,
+      "bank": 0,
+      "netWorth": 32109
+     },
+     {
+      "day": 356,
+      "date": "Spring 21, 1088",
+      "gold": 23491,
+      "level": 14,
+      "renown": 422.6,
+      "influence": 43.3,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 52,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 302,
+      "food": 44.0,
+      "morale": 67.5,
+      "workshopIncome": 924,
+      "bank": 0,
+      "netWorth": 32491
+     },
+     {
+      "day": 357,
+      "date": "Summer 1, 1088",
+      "gold": 23873,
+      "level": 14,
+      "renown": 424.4,
+      "influence": 43.8,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 52,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 304,
+      "food": 40.9,
+      "morale": 65.0,
+      "workshopIncome": 928,
+      "bank": 0,
+      "netWorth": 32873
+     },
+     {
+      "day": 358,
+      "date": "Summer 2, 1088",
+      "gold": 24255,
+      "level": 14,
+      "renown": 426.2,
+      "influence": 44.4,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 53,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 306,
+      "food": 37.8,
+      "morale": 62.5,
+      "workshopIncome": 932,
+      "bank": 0,
+      "netWorth": 33255
+     },
+     {
+      "day": 359,
+      "date": "Summer 3, 1088",
+      "gold": 24636,
+      "level": 14,
+      "renown": 428.0,
+      "influence": 44.9,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 54,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 308,
+      "food": 34.7,
+      "morale": 60.0,
+      "workshopIncome": 936,
+      "bank": 0,
+      "netWorth": 33636
+     },
+     {
+      "day": 360,
+      "date": "Summer 4, 1088",
+      "gold": 25018,
+      "level": 14,
+      "renown": 429.7,
+      "influence": 45.5,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 54,
+      "wounded": 2,
+      "prisoners": 3,
+      "wage": 310,
+      "food": 31.6,
+      "morale": 70.0,
+      "workshopIncome": 940,
+      "bank": 0,
+      "netWorth": 34018
+     }
+    ]
+   },
+   "snapshot": {
+    "key": {
+     "day": 361,
+     "date": "Summer 5, 1088",
+     "gold": 25400,
+     "level": 14,
+     "renown": 431.5,
+     "influence": 46.0,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 55,
+     "wounded": 4,
+     "prisoners": 3
+    },
+    "hero": {
+     "name": "Nadira",
+     "level": 14,
+     "age": 24,
+     "gold": 25400,
+     "hp": 104,
+     "maxHp": 104,
+     "culture": "Aserai",
+     "skills": [
+      {
+       "name": "Bow",
+       "value": 151
+      },
+      {
+       "name": "Riding",
+       "value": 132
+      },
+      {
+       "name": "Trade",
+       "value": 97
+      },
+      {
+       "name": "Scouting",
+       "value": 71
+      }
+     ]
+    },
+    "clan": {
+     "name": "Banu Sahra (example)",
+     "tier": 3,
+     "renown": 431.5,
+     "influence": 46.0,
+     "kingdom": null,
+     "isMercenary": false,
+     "parties": 1,
+     "partyLimit": 2,
+     "companions": 1,
+     "companionLimit": 3,
+     "cultureId": "aserai",
+     "kingdomId": null,
+     "color": "#b5652d",
+     "color2": "#f0d9a8",
+     "cultureColor": "#c27a2c",
+     "cultureColor2": "#f2e2b8"
+    },
+    "party": {
+     "troops": 55,
+     "healthy": 51,
+     "wounded": 4,
+     "prisoners": 3,
+     "sizeLimit": 74,
+     "morale": 71.0,
+     "food": 41.0,
+     "foodChange": -3.4,
+     "foodDays": 12,
+     "wage": 310,
+     "speed": 6.2,
+     "army": null,
+     "inSettlement": null,
+     "lastSettlement": "Quyaz",
+     "roster": [
+      {
+       "name": "Aserai Mameluke Cavalry",
+       "tier": 4,
+       "count": 14,
+       "wounded": 2,
+       "mounted": true,
+       "ranged": false
+      },
+      {
+       "name": "Aserai Archer",
+       "tier": 3,
+       "count": 22,
+       "wounded": 1,
+       "mounted": false,
+       "ranged": true
+      },
+      {
+       "name": "Aserai Infantry",
+       "tier": 2,
+       "count": 19,
+       "wounded": 1,
+       "mounted": false,
+       "ranged": false
+      }
+     ]
+    },
+    "members": [
+     {
+      "name": "Nadira",
+      "age": 24,
+      "level": 14,
+      "isMain": true,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 104,
+      "maxHp": 104,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "Bow",
+        "value": 151
+       },
+       {
+        "name": "Riding",
+        "value": 132
+       },
+       {
+        "name": "Trade",
+        "value": 97
+       },
+       {
+        "name": "Scouting",
+        "value": 71
+       }
+      ],
+      "focus": [
+       {
+        "name": "Bow",
+        "value": 4
+       },
+       {
+        "name": "Riding",
+        "value": 3
+       },
+       {
+        "name": "Trade",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "name": "Jamila of the Dunes",
+      "age": 30,
+      "level": 11,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 92,
+      "maxHp": 92,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Medicine",
+        "value": 118
+       },
+       {
+        "name": "Steward",
+        "value": 64
+       }
+      ],
+      "focus": [
+       {
+        "name": "Medicine",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "name": "Faris",
+      "age": 52,
+      "level": 9,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 70,
+      "maxHp": 80,
+      "prisoner": false,
+      "settlement": "Quyaz",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Trade",
+        "value": 88
+       }
+      ]
+     }
+    ],
+    "fiefs": [],
+    "workshops": [
+     {
+      "type": "Olive Press",
+      "town": "Quyaz",
+      "profit": 940,
+      "capital": 9000
+     }
+    ],
+    "caravans": [],
+    "kingdom": null,
+    "wars": [],
+    "quests": [
+     {
+      "title": "Bandit Lair Near Hubyar",
+      "giver": "Hamezan",
+      "daysLeft": 9.0
+     }
+    ],
+    "warPairs": [
+     {
+      "a": "Aserai",
+      "b": "Southern Empire"
+     },
+     {
+      "a": "Vlandia",
+      "b": "Battania"
+     }
+    ],
+    "prisonerHeroes": [],
+    "relations": {
+     "friends": [
+      {
+       "name": "Hamezan",
+       "faction": "Aserai",
+       "value": 22
+      }
+     ],
+     "enemies": [
+      {
+       "name": "Lord of the Desert Bandits",
+       "faction": "Bandits",
+       "value": -15
+      }
+     ]
+    },
+    "policies": [],
+    "decisions": []
+   }
+  },
+  "20261121-193000-sahra2": {
+   "receivedAt": 1795383000,
+   "mod": "0.1.0",
+   "session": {
+    "id": "20261121-193000-sahra2",
+    "campaignId": "demo-aserai",
+    "startedAt": 1795375800,
+    "start": {
+     "day": 361,
+     "date": "Summer 5, 1088",
+     "gold": 25400,
+     "level": 14,
+     "renown": 431.5,
+     "influence": 46.0,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 55,
+     "wounded": 4,
+     "prisoners": 3
+    },
+    "events": [
+     {
+      "type": "battle",
+      "text": "Won against Sea Raiders",
+      "day": 364.4,
+      "date": "Summer 8, 1088",
+      "at": 1795377000,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Nadira",
+       "remaining": 52,
+       "casualties": 6,
+       "parties": [
+        "Party of Nadira"
+       ]
+      },
+      "enemy": {
+       "leader": "Sea Raiders",
+       "remaining": 0,
+       "casualties": 30,
+       "parties": [
+        "Sea Raiders"
+       ]
+      },
+      "renown": 3.4,
+      "influence": 0,
+      "plunder": 910,
+      "died": 2,
+      "woundedInBattle": 4
+     },
+     {
+      "type": "tournament",
+      "text": "Tournament won in Husn Fulq",
+      "day": 368.2,
+      "date": "Summer 12, 1088",
+      "at": 1795378800,
+      "town": "Husn Fulq",
+      "won": true,
+      "prize": "Desert Scale Armor"
+     },
+     {
+      "type": "battle",
+      "text": "Won against Mountain Bandits",
+      "day": 372.6,
+      "date": "Summer 16, 1088",
+      "at": 1795381200,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Nadira",
+       "remaining": 56,
+       "casualties": 4,
+       "parties": [
+        "Party of Nadira"
+       ]
+      },
+      "enemy": {
+       "leader": "Mountain Bandits",
+       "remaining": 0,
+       "casualties": 19,
+       "parties": [
+        "Mountain Bandits"
+       ]
+      },
+      "renown": 1.8,
+      "influence": 0,
+      "plunder": 420,
+      "died": 1,
+      "woundedInBattle": 3
+     }
+    ],
+    "series": [
+     {
+      "day": 362,
+      "date": "Summer 6, 1088",
+      "gold": 25864,
+      "level": 14,
+      "renown": 434.1,
+      "influence": 46.5,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 56,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 292,
+      "food": 40.9,
+      "morale": 67.5,
+      "workshopIncome": 904,
+      "bank": 0,
+      "netWorth": 34864
+     },
+     {
+      "day": 363,
+      "date": "Summer 7, 1088",
+      "gold": 26329,
+      "level": 14,
+      "renown": 436.7,
+      "influence": 46.9,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 56,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 294,
+      "food": 37.8,
+      "morale": 65.0,
+      "workshopIncome": 908,
+      "bank": 0,
+      "netWorth": 35329
+     },
+     {
+      "day": 364,
+      "date": "Summer 8, 1088",
+      "gold": 26793,
+      "level": 14,
+      "renown": 439.3,
+      "influence": 47.4,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 56,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 296,
+      "food": 34.7,
+      "morale": 62.5,
+      "workshopIncome": 912,
+      "bank": 0,
+      "netWorth": 35793
+     },
+     {
+      "day": 365,
+      "date": "Summer 9, 1088",
+      "gold": 27257,
+      "level": 14,
+      "renown": 441.9,
+      "influence": 47.9,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 57,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 298,
+      "food": 31.6,
+      "morale": 60.0,
+      "workshopIncome": 916,
+      "bank": 0,
+      "netWorth": 36257
+     },
+     {
+      "day": 366,
+      "date": "Summer 10, 1088",
+      "gold": 27721,
+      "level": 14,
+      "renown": 444.5,
+      "influence": 48.3,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 58,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 300,
+      "food": 28.5,
+      "morale": 70.0,
+      "workshopIncome": 920,
+      "bank": 0,
+      "netWorth": 36721
+     },
+     {
+      "day": 367,
+      "date": "Summer 11, 1088",
+      "gold": 28186,
+      "level": 14,
+      "renown": 447.1,
+      "influence": 48.8,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 58,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 302,
+      "food": 44.0,
+      "morale": 67.5,
+      "workshopIncome": 924,
+      "bank": 0,
+      "netWorth": 37186
+     },
+     {
+      "day": 368,
+      "date": "Summer 12, 1088",
+      "gold": 28650,
+      "level": 14,
+      "renown": 449.8,
+      "influence": 49.2,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 58,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 304,
+      "food": 40.9,
+      "morale": 65.0,
+      "workshopIncome": 928,
+      "bank": 0,
+      "netWorth": 37650
+     },
+     {
+      "day": 369,
+      "date": "Summer 13, 1088",
+      "gold": 29114,
+      "level": 14,
+      "renown": 452.4,
+      "influence": 49.7,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 59,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 306,
+      "food": 37.8,
+      "morale": 62.5,
+      "workshopIncome": 932,
+      "bank": 0,
+      "netWorth": 38114
+     },
+     {
+      "day": 370,
+      "date": "Summer 14, 1088",
+      "gold": 29579,
+      "level": 14,
+      "renown": 455.0,
+      "influence": 50.2,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 60,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 308,
+      "food": 34.7,
+      "morale": 60.0,
+      "workshopIncome": 936,
+      "bank": 0,
+      "netWorth": 38579
+     },
+     {
+      "day": 371,
+      "date": "Summer 15, 1088",
+      "gold": 30043,
+      "level": 14,
+      "renown": 457.6,
+      "influence": 50.6,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 60,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 310,
+      "food": 31.6,
+      "morale": 70.0,
+      "workshopIncome": 940,
+      "bank": 0,
+      "netWorth": 39043
+     },
+     {
+      "day": 372,
+      "date": "Summer 16, 1088",
+      "gold": 30507,
+      "level": 14,
+      "renown": 460.2,
+      "influence": 51.1,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 60,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 312,
+      "food": 28.5,
+      "morale": 67.5,
+      "workshopIncome": 944,
+      "bank": 0,
+      "netWorth": 39507
+     },
+     {
+      "day": 373,
+      "date": "Summer 17, 1088",
+      "gold": 30971,
+      "level": 14,
+      "renown": 462.8,
+      "influence": 51.6,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 61,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 314,
+      "food": 44.0,
+      "morale": 65.0,
+      "workshopIncome": 948,
+      "bank": 0,
+      "netWorth": 39971
+     },
+     {
+      "day": 374,
+      "date": "Summer 18, 1088",
+      "gold": 31436,
+      "level": 14,
+      "renown": 465.4,
+      "influence": 52.0,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 62,
+      "wounded": 4,
+      "prisoners": 3,
+      "wage": 316,
+      "food": 40.9,
+      "morale": 62.5,
+      "workshopIncome": 952,
+      "bank": 0,
+      "netWorth": 40436
+     }
+    ]
+   },
+   "snapshot": {
+    "key": {
+     "day": 375,
+     "date": "Summer 19, 1088",
+     "gold": 31900,
+     "level": 14,
+     "renown": 468.0,
+     "influence": 52.5,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 62,
+     "wounded": 7,
+     "prisoners": 3
+    },
+    "hero": {
+     "name": "Nadira",
+     "level": 14,
+     "age": 24,
+     "gold": 31900,
+     "hp": 104,
+     "maxHp": 104,
+     "culture": "Aserai",
+     "skills": [
+      {
+       "name": "Bow",
+       "value": 151
+      },
+      {
+       "name": "Riding",
+       "value": 132
+      },
+      {
+       "name": "Trade",
+       "value": 97
+      },
+      {
+       "name": "Scouting",
+       "value": 71
+      }
+     ]
+    },
+    "clan": {
+     "name": "Banu Sahra (example)",
+     "tier": 3,
+     "renown": 468.0,
+     "influence": 52.5,
+     "kingdom": null,
+     "isMercenary": false,
+     "parties": 1,
+     "partyLimit": 2,
+     "companions": 1,
+     "companionLimit": 3,
+     "cultureId": "aserai",
+     "kingdomId": null,
+     "color": "#b5652d",
+     "color2": "#f0d9a8",
+     "cultureColor": "#c27a2c",
+     "cultureColor2": "#f2e2b8"
+    },
+    "party": {
+     "troops": 62,
+     "healthy": 55,
+     "wounded": 7,
+     "prisoners": 3,
+     "sizeLimit": 74,
+     "morale": 71.0,
+     "food": 41.0,
+     "foodChange": -3.4,
+     "foodDays": 12,
+     "wage": 310,
+     "speed": 6.2,
+     "army": null,
+     "inSettlement": null,
+     "lastSettlement": "Quyaz",
+     "roster": [
+      {
+       "name": "Aserai Mameluke Cavalry",
+       "tier": 4,
+       "count": 14,
+       "wounded": 2,
+       "mounted": true,
+       "ranged": false
+      },
+      {
+       "name": "Aserai Archer",
+       "tier": 3,
+       "count": 22,
+       "wounded": 1,
+       "mounted": false,
+       "ranged": true
+      },
+      {
+       "name": "Aserai Infantry",
+       "tier": 2,
+       "count": 26,
+       "wounded": 4,
+       "mounted": false,
+       "ranged": false
+      }
+     ]
+    },
+    "members": [
+     {
+      "name": "Nadira",
+      "age": 24,
+      "level": 14,
+      "isMain": true,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 104,
+      "maxHp": 104,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "Bow",
+        "value": 151
+       },
+       {
+        "name": "Riding",
+        "value": 132
+       },
+       {
+        "name": "Trade",
+        "value": 97
+       },
+       {
+        "name": "Scouting",
+        "value": 71
+       }
+      ],
+      "focus": [
+       {
+        "name": "Bow",
+        "value": 4
+       },
+       {
+        "name": "Riding",
+        "value": 3
+       },
+       {
+        "name": "Trade",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "name": "Jamila of the Dunes",
+      "age": 30,
+      "level": 11,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 92,
+      "maxHp": 92,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Medicine",
+        "value": 118
+       },
+       {
+        "name": "Steward",
+        "value": 64
+       }
+      ],
+      "focus": [
+       {
+        "name": "Medicine",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "name": "Faris",
+      "age": 52,
+      "level": 9,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 70,
+      "maxHp": 80,
+      "prisoner": false,
+      "settlement": "Quyaz",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Trade",
+        "value": 88
+       }
+      ]
+     }
+    ],
+    "fiefs": [],
+    "workshops": [
+     {
+      "type": "Olive Press",
+      "town": "Quyaz",
+      "profit": 940,
+      "capital": 9000
+     }
+    ],
+    "caravans": [],
+    "kingdom": null,
+    "wars": [],
+    "quests": [
+     {
+      "title": "Bandit Lair Near Hubyar",
+      "giver": "Hamezan",
+      "daysLeft": 9.0
+     }
+    ],
+    "warPairs": [
+     {
+      "a": "Aserai",
+      "b": "Southern Empire"
+     },
+     {
+      "a": "Vlandia",
+      "b": "Battania"
+     }
+    ],
+    "prisonerHeroes": [],
+    "relations": {
+     "friends": [
+      {
+       "name": "Hamezan",
+       "faction": "Aserai",
+       "value": 22
+      }
+     ],
+     "enemies": [
+      {
+       "name": "Lord of the Desert Bandits",
+       "faction": "Bandits",
+       "value": -15
+      }
+     ]
+    },
+    "policies": [],
+    "decisions": []
+   }
+  },
+  "20261125-200500-sahra3": {
+   "receivedAt": 1795729800,
+   "mod": "0.1.0",
+   "session": {
+    "id": "20261125-200500-sahra3",
+    "campaignId": "demo-aserai",
+    "startedAt": 1795723500,
+    "start": {
+     "day": 375,
+     "date": "Summer 19, 1088",
+     "gold": 31900,
+     "level": 14,
+     "renown": 468.0,
+     "influence": 52.5,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 62,
+     "wounded": 7,
+     "prisoners": 3
+    },
+    "events": [
+     {
+      "type": "level",
+      "text": "Nadira reached level 14",
+      "day": 377.5,
+      "date": "Summer 21, 1088",
+      "at": 1795724100,
+      "hero": "Nadira",
+      "level": 14
+     },
+     {
+      "type": "battle",
+      "text": "Won against Desert Bandits",
+      "day": 381.0,
+      "date": "Autumn 4, 1088",
+      "at": 1795725600,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Nadira",
+       "remaining": 61,
+       "casualties": 5,
+       "parties": [
+        "Party of Nadira"
+       ]
+      },
+      "enemy": {
+       "leader": "Desert Bandits",
+       "remaining": 0,
+       "casualties": 26,
+       "parties": [
+        "Desert Bandits"
+       ]
+      },
+      "renown": 2.6,
+      "influence": 0,
+      "plunder": 770,
+      "died": 1,
+      "woundedInBattle": 4
+     },
+     {
+      "type": "battle",
+      "text": "Lost against Khuzait Raiders",
+      "day": 386.2,
+      "date": "Autumn 9, 1088",
+      "at": 1795728300,
+      "result": "lost",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Nadira",
+       "remaining": 40,
+       "casualties": 28,
+       "parties": [
+        "Party of Nadira"
+       ]
+      },
+      "enemy": {
+       "leader": "Khuzait Raiders",
+       "remaining": 30,
+       "casualties": 14,
+       "parties": [
+        "Khuzait Raiders"
+       ]
+      },
+      "renown": 0,
+      "influence": 0,
+      "plunder": 0,
+      "died": 9,
+      "woundedInBattle": 19
+     }
+    ],
+    "series": [
+     {
+      "day": 376,
+      "date": "Summer 20, 1088",
+      "gold": 32382,
+      "level": 14,
+      "renown": 470.5,
+      "influence": 52.9,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 62,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 292,
+      "food": 40.9,
+      "morale": 67.5,
+      "workshopIncome": 904,
+      "bank": 0,
+      "netWorth": 41382
+     },
+     {
+      "day": 377,
+      "date": "Summer 21, 1088",
+      "gold": 32864,
+      "level": 14,
+      "renown": 472.9,
+      "influence": 53.3,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 63,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 294,
+      "food": 37.8,
+      "morale": 65.0,
+      "workshopIncome": 908,
+      "bank": 0,
+      "netWorth": 41864
+     },
+     {
+      "day": 378,
+      "date": "Autumn 1, 1088",
+      "gold": 33346,
+      "level": 14,
+      "renown": 475.4,
+      "influence": 53.7,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 63,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 296,
+      "food": 34.7,
+      "morale": 62.5,
+      "workshopIncome": 912,
+      "bank": 0,
+      "netWorth": 42346
+     },
+     {
+      "day": 379,
+      "date": "Autumn 2, 1088",
+      "gold": 33829,
+      "level": 14,
+      "renown": 477.9,
+      "influence": 54.1,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 64,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 298,
+      "food": 31.6,
+      "morale": 60.0,
+      "workshopIncome": 916,
+      "bank": 0,
+      "netWorth": 42829
+     },
+     {
+      "day": 380,
+      "date": "Autumn 3, 1088",
+      "gold": 34311,
+      "level": 14,
+      "renown": 480.3,
+      "influence": 54.5,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 64,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 300,
+      "food": 28.5,
+      "morale": 70.0,
+      "workshopIncome": 920,
+      "bank": 0,
+      "netWorth": 43311
+     },
+     {
+      "day": 381,
+      "date": "Autumn 4, 1088",
+      "gold": 34793,
+      "level": 14,
+      "renown": 482.8,
+      "influence": 54.9,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 65,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 302,
+      "food": 44.0,
+      "morale": 67.5,
+      "workshopIncome": 924,
+      "bank": 0,
+      "netWorth": 43793
+     },
+     {
+      "day": 382,
+      "date": "Autumn 5, 1088",
+      "gold": 35275,
+      "level": 14,
+      "renown": 485.2,
+      "influence": 55.2,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 65,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 304,
+      "food": 40.9,
+      "morale": 65.0,
+      "workshopIncome": 928,
+      "bank": 0,
+      "netWorth": 44275
+     },
+     {
+      "day": 383,
+      "date": "Autumn 6, 1088",
+      "gold": 35757,
+      "level": 14,
+      "renown": 487.7,
+      "influence": 55.6,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 65,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 306,
+      "food": 37.8,
+      "morale": 62.5,
+      "workshopIncome": 932,
+      "bank": 0,
+      "netWorth": 44757
+     },
+     {
+      "day": 384,
+      "date": "Autumn 7, 1088",
+      "gold": 36239,
+      "level": 14,
+      "renown": 490.2,
+      "influence": 56.0,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 66,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 308,
+      "food": 34.7,
+      "morale": 60.0,
+      "workshopIncome": 936,
+      "bank": 0,
+      "netWorth": 45239
+     },
+     {
+      "day": 385,
+      "date": "Autumn 8, 1088",
+      "gold": 36721,
+      "level": 14,
+      "renown": 492.6,
+      "influence": 56.4,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 66,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 310,
+      "food": 31.6,
+      "morale": 70.0,
+      "workshopIncome": 940,
+      "bank": 0,
+      "netWorth": 45721
+     },
+     {
+      "day": 386,
+      "date": "Autumn 9, 1088",
+      "gold": 37204,
+      "level": 14,
+      "renown": 495.1,
+      "influence": 56.8,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 67,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 312,
+      "food": 28.5,
+      "morale": 67.5,
+      "workshopIncome": 944,
+      "bank": 0,
+      "netWorth": 46204
+     },
+     {
+      "day": 387,
+      "date": "Autumn 10, 1088",
+      "gold": 37686,
+      "level": 14,
+      "renown": 497.6,
+      "influence": 57.2,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 67,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 314,
+      "food": 44.0,
+      "morale": 65.0,
+      "workshopIncome": 948,
+      "bank": 0,
+      "netWorth": 46686
+     },
+     {
+      "day": 388,
+      "date": "Autumn 11, 1088",
+      "gold": 38168,
+      "level": 14,
+      "renown": 500.0,
+      "influence": 57.6,
+      "tier": 3,
+      "fiefs": 0,
+      "troops": 68,
+      "wounded": 7,
+      "prisoners": 3,
+      "wage": 316,
+      "food": 40.9,
+      "morale": 62.5,
+      "workshopIncome": 952,
+      "bank": 0,
+      "netWorth": 47168
+     }
+    ]
+   },
+   "snapshot": {
+    "key": {
+     "day": 389,
+     "date": "Autumn 12, 1088",
+     "gold": 38650,
+     "level": 14,
+     "renown": 502.5,
+     "influence": 58.0,
+     "tier": 3,
+     "fiefs": 0,
+     "troops": 68,
+     "wounded": 9,
+     "prisoners": 3
+    },
+    "hero": {
+     "name": "Nadira",
+     "level": 14,
+     "age": 24,
+     "gold": 38650,
+     "hp": 88,
+     "maxHp": 104,
+     "culture": "Aserai",
+     "skills": [
+      {
+       "name": "Bow",
+       "value": 151
+      },
+      {
+       "name": "Riding",
+       "value": 132
+      },
+      {
+       "name": "Trade",
+       "value": 97
+      },
+      {
+       "name": "Scouting",
+       "value": 71
+      }
+     ]
+    },
+    "clan": {
+     "name": "Banu Sahra (example)",
+     "tier": 3,
+     "renown": 502.5,
+     "influence": 58.0,
+     "kingdom": null,
+     "isMercenary": false,
+     "parties": 1,
+     "partyLimit": 2,
+     "companions": 1,
+     "companionLimit": 3,
+     "cultureId": "aserai",
+     "kingdomId": null,
+     "color": "#b5652d",
+     "color2": "#f0d9a8",
+     "cultureColor": "#c27a2c",
+     "cultureColor2": "#f2e2b8"
+    },
+    "party": {
+     "troops": 68,
+     "healthy": 59,
+     "wounded": 9,
+     "prisoners": 3,
+     "sizeLimit": 74,
+     "morale": 64.0,
+     "food": 33.5,
+     "foodChange": -3.4,
+     "foodDays": 9,
+     "wage": 310,
+     "speed": 6.2,
+     "army": null,
+     "inSettlement": null,
+     "lastSettlement": "Quyaz",
+     "roster": [
+      {
+       "name": "Aserai Mameluke Cavalry",
+       "tier": 4,
+       "count": 14,
+       "wounded": 2,
+       "mounted": true,
+       "ranged": false
+      },
+      {
+       "name": "Aserai Archer",
+       "tier": 3,
+       "count": 22,
+       "wounded": 1,
+       "mounted": false,
+       "ranged": true
+      },
+      {
+       "name": "Aserai Infantry",
+       "tier": 2,
+       "count": 32,
+       "wounded": 6,
+       "mounted": false,
+       "ranged": false
+      }
+     ]
+    },
+    "members": [
+     {
+      "name": "Nadira",
+      "age": 24,
+      "level": 14,
+      "isMain": true,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 88,
+      "maxHp": 104,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "Bow",
+        "value": 151
+       },
+       {
+        "name": "Riding",
+        "value": 132
+       },
+       {
+        "name": "Trade",
+        "value": 97
+       },
+       {
+        "name": "Scouting",
+        "value": 71
+       }
+      ],
+      "focus": [
+       {
+        "name": "Bow",
+        "value": 4
+       },
+       {
+        "name": "Riding",
+        "value": 3
+       },
+       {
+        "name": "Trade",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "name": "Jamila of the Dunes",
+      "age": 30,
+      "level": 11,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 92,
+      "maxHp": 92,
+      "prisoner": false,
+      "party": "Party of Nadira",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Medicine",
+        "value": 118
+       },
+       {
+        "name": "Steward",
+        "value": 64
+       }
+      ],
+      "focus": [
+       {
+        "name": "Medicine",
+        "value": 4
+       }
+      ]
+     },
+     {
+      "name": "Faris",
+      "age": 52,
+      "level": 9,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 70,
+      "maxHp": 80,
+      "prisoner": false,
+      "settlement": "Quyaz",
+      "leadsParty": false,
+      "skills": [
+       {
+        "name": "Trade",
+        "value": 88
+       }
+      ]
+     }
+    ],
+    "fiefs": [],
+    "workshops": [
+     {
+      "type": "Olive Press",
+      "town": "Quyaz",
+      "profit": 940,
+      "capital": 9000
+     }
+    ],
+    "caravans": [],
+    "kingdom": null,
+    "wars": [],
+    "quests": [
+     {
+      "title": "Bandit Lair Near Hubyar",
+      "giver": "Hamezan",
+      "daysLeft": 9.0
+     }
+    ],
+    "warPairs": [
+     {
+      "a": "Aserai",
+      "b": "Southern Empire"
+     },
+     {
+      "a": "Vlandia",
+      "b": "Battania"
+     }
+    ],
+    "prisonerHeroes": [],
+    "relations": {
+     "friends": [
+      {
+       "name": "Hamezan",
+       "faction": "Aserai",
+       "value": 22
+      }
+     ],
+     "enemies": [
+      {
+       "name": "Lord of the Desert Bandits",
+       "faction": "Bandits",
+       "value": -15
+      }
+     ]
+    },
+    "policies": [],
+    "decisions": []
+   }
+  },
+  "20261110-194500-early1": {
+   "receivedAt": 1794430500,
+   "mod": "0.1.0",
+   "session": {
+    "id": "20261110-194500-early1",
+    "startedAt": 1794426300,
+    "start": {
+     "day": 530,
+     "date": "Summer 6, 1090",
+     "gold": 121400,
+     "level": 24,
+     "renown": 1790.0,
+     "influence": 380.0,
+     "tier": 4,
+     "fiefs": 1,
+     "troops": 122,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    "events": [
+     {
+      "type": "battle",
+      "text": "Won against Steppe Bandits",
+      "day": 532.3,
+      "date": "Summer 8, 1090",
+      "at": 1794426300,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 3,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Steppe Bandits",
+       "remaining": 0,
+       "casualties": 41,
+       "parties": [
+        "Steppe Bandits"
+       ]
+      },
+      "renown": 1.2,
+      "influence": 0.0,
+      "plunder": 380,
+      "died": 1,
+      "woundedInBattle": 2
+     },
+     {
+      "type": "trade",
+      "text": "Trade in Ortysia: +4200 / -900",
+      "day": 534.0,
+      "date": "Summer 10, 1090",
+      "at": 1794426600,
+      "settlement": "Ortysia",
+      "earned": 4200,
+      "spent": 900,
+      "sold": [
+       {
+        "item": "Wool",
+        "count": 30,
+        "gold": 1800
+       }
+      ],
+      "bought": [
+       {
+        "item": "Grain",
+        "count": 40,
+        "gold": 760
+       }
+      ]
+     },
+     {
+      "type": "battle",
+      "text": "Won against Bulut",
+      "day": 536.6,
+      "date": "Summer 12, 1090",
+      "at": 1794426900,
+      "result": "won",
+      "kind": "FieldBattle",
+      "playerAttacked": true,
+      "own": {
+       "leader": "Party of Adwa",
+       "remaining": 120,
+       "casualties": 9,
+       "parties": [
+        "Party of Adwa"
+       ]
+      },
+      "enemy": {
+       "leader": "Bulut",
+       "remaining": 0,
+       "casualties": 63,
+       "parties": [
+        "Bulut"
+       ]
+      },
+      "renown": 5.1,
+      "influence": 2.0,
+      "plunder": 1450,
+      "died": 3,
+      "woundedInBattle": 6
+     },
+     {
+      "type": "death",
+      "text": "Arenicos has died",
+      "day": 538.2,
+      "date": "Summer 14, 1090",
+      "at": 1794427200,
+      "hero": "Arenicos",
+      "detail": "DiedOfOldAge"
+     }
+    ],
+    "series": [
+     {
+      "day": 531,
+      "date": "Summer 7, 1090",
+      "gold": 120500,
+      "level": 24,
+      "renown": 1790.0,
+      "influence": 380.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 532,
+      "date": "Summer 8, 1090",
+      "gold": 121800,
+      "level": 24,
+      "renown": 1792.4,
+      "influence": 381.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 533,
+      "date": "Summer 9, 1090",
+      "gold": 123100,
+      "level": 24,
+      "renown": 1794.8,
+      "influence": 383.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 122,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 534,
+      "date": "Summer 10, 1090",
+      "gold": 124400,
+      "level": 24,
+      "renown": 1797.2,
+      "influence": 384.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 535,
+      "date": "Summer 11, 1090",
+      "gold": 125700,
+      "level": 24,
+      "renown": 1799.6,
+      "influence": 386.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 536,
+      "date": "Summer 12, 1090",
+      "gold": 124800,
+      "level": 24,
+      "renown": 1802.0,
+      "influence": 387.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 123,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 537,
+      "date": "Summer 13, 1090",
+      "gold": 126100,
+      "level": 24,
+      "renown": 1804.4,
+      "influence": 389.0,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 124,
+      "wounded": 6,
+      "prisoners": 9
+     },
+     {
+      "day": 538,
+      "date": "Summer 14, 1090",
+      "gold": 127400,
+      "level": 24,
+      "renown": 1806.8,
+      "influence": 390.5,
+      "tier": 4,
+      "fiefs": 1,
+      "troops": 124,
+      "wounded": 6,
+      "prisoners": 9
+     }
+    ]
+   },
+   "snapshot": {
+    "key": {
+     "day": 539,
+     "date": "Summer 15, 1090",
+     "gold": 148200,
+     "level": 24,
+     "renown": 1840.5,
+     "influence": 412.0,
+     "tier": 4,
+     "fiefs": 1,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    "hero": {
+     "name": "Adwa",
+     "level": 24,
+     "age": 31,
+     "gold": 148200,
+     "hp": 82,
+     "maxHp": 120,
+     "culture": "Empire",
+     "skills": [
+      {
+       "name": "One Handed",
+       "value": 212
+      },
+      {
+       "name": "Riding",
+       "value": 188
+      },
+      {
+       "name": "Leadership",
+       "value": 141
+      },
+      {
+       "name": "Trade",
+       "value": 126
+      }
+     ]
+    },
+    "clan": {
+     "name": "dey Adwa (example)",
+     "tier": 4,
+     "renown": 1840.5,
+     "influence": 412.0,
+     "kingdom": "Southern Empire",
+     "isMercenary": false,
+     "parties": 2,
+     "partyLimit": 3,
+     "companions": 4,
+     "companionLimit": 6
+    },
+    "party": {
+     "troops": 131,
+     "healthy": 125,
+     "wounded": 6,
+     "prisoners": 9,
+     "sizeLimit": 142,
+     "morale": 72.0,
+     "food": 66.0,
+     "foodChange": -6.2,
+     "foodDays": 11,
+     "wage": 1420,
+     "speed": 5.1,
+     "army": null,
+     "inSettlement": "Lycaron",
+     "lastSettlement": "Lycaron",
+     "roster": [
+      {
+       "name": "Imperial Elite Cataphract",
+       "tier": 6,
+       "count": 18,
+       "wounded": 3,
+       "mounted": true,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Legionary",
+       "tier": 5,
+       "count": 34,
+       "wounded": 5,
+       "mounted": false,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Palatine Guard",
+       "tier": 5,
+       "count": 22,
+       "wounded": 2,
+       "mounted": false,
+       "ranged": true
+      },
+      {
+       "name": "Imperial Trained Infantryman",
+       "tier": 3,
+       "count": 27,
+       "wounded": 4,
+       "mounted": false,
+       "ranged": false
+      },
+      {
+       "name": "Imperial Recruit",
+       "tier": 1,
+       "count": 12,
+       "wounded": 0,
+       "mounted": false,
+       "ranged": false
+      }
+     ]
+    },
+    "members": [
+     {
+      "name": "Adwa",
+      "age": 31,
+      "level": 24,
+      "isMain": true,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 82,
+      "maxHp": 120,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "party": "Party of Adwa",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "One Handed",
+        "value": 212
+       }
+      ]
+     },
+     {
+      "name": "Hasra the Swift",
+      "age": 28,
+      "level": 17,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 100,
+      "maxHp": 100,
+      "prisoner": false,
+      "party": "Party of Hasra",
+      "leadsParty": true,
+      "skills": [
+       {
+        "name": "Scouting",
+        "value": 140
+       },
+       {
+        "name": "Riding",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "name": "Odval Coalbiter",
+      "age": 44,
+      "level": 19,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 100,
+      "maxHp": 110,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "governorOf": "Lycaron",
+      "skills": [
+       {
+        "name": "Steward",
+        "value": 165
+       },
+       {
+        "name": "Engineering",
+        "value": 98
+       }
+      ]
+     },
+     {
+      "name": "Tessa of the Wastes",
+      "age": 25,
+      "level": 14,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": true,
+      "hp": 0,
+      "maxHp": 100,
+      "prisoner": true,
+      "skills": [
+       {
+        "name": "Medicine",
+        "value": 110
+       }
+      ]
+     },
+     {
+      "name": "Ira",
+      "age": 29,
+      "level": 12,
+      "isMain": false,
+      "isChild": false,
+      "isCompanion": false,
+      "hp": 100,
+      "maxHp": 100,
+      "prisoner": false,
+      "settlement": "Lycaron",
+      "skills": [
+       {
+        "name": "Charm",
+        "value": 90
+       }
+      ]
+     }
+    ],
+    "fiefs": [
+     {
+      "name": "Lycaron",
+      "type": "town",
+      "prosperity": 4210.0,
+      "prosperityChange": 3.1,
+      "loyalty": 44.0,
+      "loyaltyChange": -0.8,
+      "security": 52.0,
+      "securityChange": 0.4,
+      "food": 62.0,
+      "foodChange": -9.0,
+      "militia": 310.0,
+      "garrison": 184,
+      "governor": "Odval Coalbiter",
+      "building": "Fairgrounds",
+      "underSiege": false,
+      "villages": [
+       {
+        "name": "Canoros",
+        "hearth": 412,
+        "state": "Normal"
+       }
+      ]
+     }
+    ],
+    "workshops": [
+     {
+      "type": "Wool Weavery",
+      "town": "Vostrum",
+      "profit": 3120,
+      "capital": 14000
+     },
+     {
+      "type": "Smithy",
+      "town": "Lycaron",
+      "profit": 1890,
+      "capital": 15200
+     }
+    ],
+    "caravans": [
+     {
+      "name": "Caravan of dey Adwa",
+      "leader": "Sora",
+      "gold": 18400,
+      "troops": 30,
+      "target": "Ortysia"
+     }
+    ],
+    "kingdom": {
+     "name": "Southern Empire",
+     "ruler": "Rhagaea",
+     "rulingClan": "Pethros",
+     "isRuler": false,
+     "clans": 11,
+     "fiefs": 19,
+     "strength": 14200,
+     "armies": 2
+    },
+    "wars": [
+     {
+      "name": "Khuzait Khanate",
+      "ruler": "Monchug",
+      "clans": 9,
+      "fiefs": 16,
+      "strength": 18900,
+      "armies": 3
+     },
+     {
+      "name": "Aserai",
+      "ruler": "Unqid",
+      "clans": 8,
+      "fiefs": 14,
+      "strength": 11800,
+      "armies": 1
+     }
+    ],
+    "quests": [
+     {
+      "title": "Family Feud",
+      "giver": "Phadon",
+      "daysLeft": 3.5
+     },
+     {
+      "title": "Lycaron needs grain",
+      "giver": "Odval Coalbiter",
+      "daysLeft": 18.0
+     }
+    ]
+   }
+  }
+ },
+ "oldExample": "20261130-201000-demo00"
+}
