@@ -31,14 +31,41 @@ Deze repo is publiek. Er hoort **nooit** een geheim in: geen uploadsleutel, geen
 `TOKEN_SECRET`, geen Cloudflare-token. De enige echte geheimen zijn `TOKEN_SECRET` (als Worker-secret)
 en per speler `config.json` op hun eigen pc.
 
+## Eerst doen: migratie en uitrol op herman (3 december)
+
+De Cloudflare-connector gaf in de cloudsessie geen tools (vraagt om inloggen), dus de migratie
+voor het portret en de nieuwe uitrol staan nog open. Daarom staat `ombouw-material` nog niet op
+`main` en is de site nog niet live. Op de Mac, vanuit de repo:
+
+```bash
+git fetch origin && git checkout ombouw-material && git pull
+cd worker
+npx wrangler whoami
+npx wrangler d1 execute bannersnort --remote --command "SELECT name FROM pragma_table_info('pages')"
+npx wrangler d1 execute bannersnort --remote --file migrations/0001_portrait.sql
+npx wrangler deploy
+curl -s -X PUT https://bannersnort-api.prijswacht-worker.workers.dev/v1/portrait
+```
+
+- De migratie alleen als `portrait` nog niet in de lijst van de regel ervoor staat. Een tweede
+  keer faalt op "duplicate column". Eerst de migratie, dan pas `deploy`: de nieuwe code leest de
+  kolommen al.
+- De laatste regel moet `{"error":"geen geldige uploadsleutel"}` geven. De oude Worker antwoordt
+  `{"error":"niet ingelogd"}`.
+- Daarna mag een sessie `ombouw-material` naar `main` mergen en pushen. De workflow `site.yml`
+  zet de site dan op Pages. Enforce HTTPS volgt zodra GitHub het certificaat heeft; op
+  3 december serveerde GitHub voor `bannersnort.prulwerk.nl` nog geen eigen certificaat.
+
 ## Stand van zaken (3 december 2026)
 
 Getest:
 - `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
   tussen spelers, opruimen). Uitgerold op 3 december op
   `https://bannersnort-api.prijswacht-worker.workers.dev` (D1 `bannersnort` in WEUR, `TOKEN_SECRET`
-  gezet). `GET /v1` en een foute login geven het juiste antwoord. Het adres staat nog niet op de
-  vier plekken uit stap 4. Een latere schemawijziging moet als `ALTER TABLE` op de live database.
+  gezet). `GET /v1` en een foute login geven het juiste antwoord. Het adres staat sinds 3 december
+  op de vier plekken uit stap 4. CORS-preflight en een foute login met `Origin:
+  https://bannersnort.prulwerk.nl` geven de juiste headers. Een latere schemawijziging moet als
+  `ALTER TABLE` op de live database. De live Worker is nog de versie zonder portret (zie hierboven).
 - `worker/` (3 december, later op de dag): ook de clanvelden voor de look, campagnes
   (`/v1/state?campaign=`) en deellinks (`/v1/share`, `/v1/shared/<token>/…`). De
   veiligheidsreview is verwerkt en de tests slagen.
@@ -46,7 +73,8 @@ Getest:
   drie Empire-rijken, algemeen) plus een look uit de kleuren voor onbekende culturen. Verder
   campagnekeuze, startpagina met privacytekst en de knop "Delete my page". `npm run build` en
   `npm run check` (contrast van elke look in licht en donker) slagen. Bekeken met `?demo=1`,
-  `?demo=old` en `?demo=1&look=<sleutel>`, 0 consolefouten. Nog niet tegen de echte dienst. De
+  `?demo=old` en `?demo=1&look=<sleutel>`, 0 consolefouten. Het adres van de dienst staat erin;
+  nog niet in de browser ingelogd met een echte pagina (die bestaat pas na de eerste upload). De
   workflow `site.yml` is groen op `ombouw-material`, inclusief de controle van de CSP. Delen staat
   alleen in de dienst, nog niet in de site.
 - Mod: compileert tegen 1.5.7.125802 (workflow `build mod` groen, 0 warnings). Alle game-API's zijn
@@ -67,10 +95,12 @@ Niet getest:
 - **Het portret is nooit in het spel gerenderd.** `Portrait` staat standaard op `false` in
   `config.json`: een native render kan het spel laten crashen buiten try/catch om. Na een
   geslaagde test door Mathijs gaat de standaard naar `true`; de stappen staan in `docs/start.md`.
-- **De live dienst heeft het portret nog niet.** Bij de volgende uitrol eerst
-  `npx wrangler d1 execute bannersnort --remote --file migrations/0001_portrait.sql` (één keer,
-  een tweede keer faalt op "duplicate column"), daarna pas `npx wrangler deploy`. De nieuwe code
-  leest de kolommen al; de oude Worker werkt ook met de kolommen erbij.
+- **De live dienst heeft het portret nog niet.** De migratie en de uitrol staan bovenaan, onder
+  "Eerst doen". De oude Worker werkt ook met de kolommen erbij.
+- **Een bestaande `config.json` met `"Endpoint": ""`** houdt dat lege adres; de nieuwe standaard
+  geldt alleen voor een nieuw bestand. Er is nog niemand met zo'n bestand, want de mod is nooit
+  gestart. Heb je hem toch lokaal gestart, zet dan het adres in je `config.json` of haal die
+  regel weg.
 - Het portret via een deellink is alleen in de dienst getest: de site heeft nog geen weergave voor
   deellinks.
 - De dienst neemt in de sessiesamenvatting (`pickKey`) alleen de oude sleutels mee. Grafieken van de
@@ -93,7 +123,7 @@ blijven Nederlands.
    `cd worker && npx wrangler login`, `npx wrangler d1 create bannersnort`, het `database_id` in
    `wrangler.toml` zetten, `npx wrangler d1 execute bannersnort --remote --file schema.sql`,
    `npx wrangler secret put TOKEN_SECRET` (minstens 32 willekeurige tekens), `npx wrangler deploy`.
-4. **Adres invullen** op vier plekken:
+4. **Adres invullen (gedaan op 3 december)** op vier plekken:
    - `site/src/config.js` (`API`);
    - `Config.DefaultEndpoint` in `mod/src/Config.cs`;
    - `connect-src` in de CSP in `site/vite.config.js`: die staat op `'self'`, zet er het exacte
@@ -180,7 +210,9 @@ blijven Nederlands.
 
 ## Cloudflare-beheer
 
-- **Connector:** Mathijs heeft op 3 december een Cloudflare-connector gekoppeld. Test hem aan het
+- **Connector:** Mathijs heeft op 3 december een Cloudflare-connector gekoppeld. In de cloudsessie
+  van 3 december gaf hij geen tools: hij moet opnieuw worden ingelogd in de connector-instellingen
+  van claude.ai. Test hem aan het
   begin van een sessie met een aanroep die alleen leest, bijvoorbeeld de zone `prulwerk.nl`
   opvragen. Werkt hij, gebruik hem dan voor alle beheertaken: Worker, D1, secrets en DNS.
 - **Zonder connector:**
