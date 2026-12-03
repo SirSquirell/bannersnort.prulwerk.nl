@@ -36,20 +36,26 @@ en per speler `config.json` op hun eigen pc.
 Getest:
 - `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
   tussen spelers, opruimen). Nog niet uitgerold bij Cloudflare.
-- Site: bekeken met voorbeelddata via `/?demo=1`. Nog niet tegen de echte dienst. Staat nog in
-  de oude prulwerk-stijl en moet om naar het ontwerp in `docs/ontwerp.md`.
+- Site: staat in het ontwerp uit `docs/ontwerp.md`, Engelstalig, zes tabs (Now, Sessions, Realm,
+  Family, Plans, History). Bekeken met voorbeelddata via `/?demo=1` en `/?demo=old` (upload van een
+  oudere mod zonder de nieuwe velden), 0 consolefouten. Nog niet tegen de echte dienst. Embleem en
+  favicons zijn nog tijdelijk; die moet de beeldmaker leveren.
+- Mod: compileert tegen 1.5.7.125802 (workflow `build mod` groen, 0 warnings). Alle game-API's zijn
+  nagekeken tegen de referentiebestanden.
 
 Niet getest:
-- **De mod compileert nog niet en is nooit in het spel gestart.** De eerste run van de workflow
-  `build mod` gaf drie fouten; ze staan in `docs/start.md`. De code is geschreven tegen de API zoals die tot en met 1.2 bekend was;
-  1.5.7 heeft dingen hernoemd (zie de bannerlord-mod-fix-skill voor voorbeelden). Verwacht
-  compileerfouten op eventnamen en -signaturen in `TrackerBehavior.RegisterEvents` en op losse
-  eigenschappen in `SnapshotBuilder`. Runtime is elk veld apart afgeschermd, dus één fout veld
-  haalt de rest niet onderuit.
+- **De mod is nog nooit in het spel gestart.** Dat geldt voor alles, ook voor de velden en events
+  die er op 3 december bij kwamen (zie `docs/plan.md`). Runtime is elk veld apart afgeschermd, dus
+  één fout veld haalt de rest niet onderuit; weggevallen velden staan in `bannersnort.log`.
+- De dienst neemt in de sessiesamenvatting (`pickKey`) alleen de oude sleutels mee. Grafieken van de
+  nieuwe reeksen komen daardoor alleen uit volledig geladen sessies.
+
+Alle tekst die een speler ziet (site, spel, events, log) is Engels. Docs, commentaar en overleg
+blijven Nederlands.
 
 ## Volgorde om het werkend te krijgen
 
-1. **Mod laten compileren.** `gh run list --workflow "build mod"` en de log lezen. Fouten laten
+1. **Mod laten compileren (gedaan).** `gh run list --workflow "build mod"` en de log lezen. Fouten laten
    oplossen door een subagent, opnieuw pushen, tot de build groen is. Controleer bij twijfel de
    echte signatuur in de game-DLL's op de game-pc (`find_callers.ps1` uit de mod-fix-skill).
 2. **Lokaal testen zonder dienst.** Artefact `BannerSnort-module` downloaden, de map `BannerSnort`
