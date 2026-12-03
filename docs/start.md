@@ -103,6 +103,13 @@ reflectie, zonder harde verwijzing naar die mod en zonder Harmony. Is de mod nie
 veld hernoemd, dan blijft `bank` weg en komt er één regel in `bannersnort.log`. De site toont `bank`
 als eigen lijn naast goud zodra het veld er is.
 
+Voor de Workshop mag dit niet aan één pc of één bankmod hangen. De mod kijkt zelf bij het starten
+welke modules geladen zijn en vergelijkt die met een lijstje bekende bankmods (per mod: module-id,
+klasse, veld). Herman is alleen de plek waar we de eerste uitzoeken, geen controle in de code. De
+speler regelt het in `config.json`: `Bank` op `auto` (standaard: gebruik wat gevonden wordt), `uit`,
+of een eigen module-id met klasse en veld voor een bankmod die wij niet kennen. Een instelscherm in
+het spel kan later, als het zonder extra afhankelijkheid lukt.
+
 Klaar als: `bank` in `last-upload.json` gelijk is aan het saldo dat de bankmod in het spel toont.
 
 ### Daarna
