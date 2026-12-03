@@ -89,7 +89,7 @@ blijven Nederlands.
   look en feel van Bannerlord: bijna zwart, olijfgrijs en bruin, effen rijen, één ornament per
   scherm. Het mag er niet "AI-middeleeuws" uitzien; `docs/ontwerp.md` is leidend. Niet futuristisch, wel gewoon goed bruikbaar.
   Eigen ontwerp in die sfeer; geen logo's, lettertypes of beelden van TaleWorlds overnemen.
-  Het embleem is een everzwijnkop (de "snort") op een rood schild.
+  Het embleem is een everzwijnkop (de "snort") met een dikke volle snor, op een rood schild.
 - **Schema:** de payload heeft `schema: 1`. Een wijziging die oude mods breekt krijgt een nieuw
   nummer, en de Worker blijft het oude accepteren zolang er spelers op zitten.
 

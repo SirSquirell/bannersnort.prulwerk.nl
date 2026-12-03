@@ -73,20 +73,33 @@ Ook één beeld op telefoonformaat van de gekozen richting, 780×1690, tab Now, 
 
 Klaar als: Mathijs één richting kiest of zegt wat er anders moet.
 
-## 2. Embleem, vrijstaand
+## 2. Embleem, opnieuw
 
-Het bestaande `docs/ontwerp/embleem.png` is goed (everzwijnkop in goud, naar links, op een rood
-schild met gouden rand) maar heeft een zwarte achtergrond en veel fijne arcering die op klein
-formaat dichtloopt. Nodig:
+Het embleem mag helemaal opnieuw. Wat blijft: een everzwijnkop in goud, naar links kijkend, op een
+rood schild met gouden rand. Wat erbij moet, op verzoek van Mathijs: **het zwijn heeft een grote,
+dikke, volle snor**, het type borstelsnor dat breed over de bovenlip ligt en aan de uiteinden iets
+omhoog krult (denk aan Stalin). De snor zit tussen de snuit en de slagtanden en is het eerste wat
+je ziet, ook op klein formaat. Het is een grap, maar strak getekend: het zwijn kijkt er streng bij.
 
-- `embleem-512.png`, `embleem-128.png`, `embleem-64.png`: hetzelfde schild, transparante
-  achtergrond, strak uitgesneden langs de rand. Elk onder 60 kB.
+Beschrijf in de prompt voor Codex de vorm van de snor en noem geen bestaande persoon; een
+beeldgenerator kan daarop weigeren of er een portret van maken. Geen pet, uniform, ster of andere
+verwijzing: alleen de snor.
+
+Minder fijne arcering dan in het huidige `docs/ontwerp/embleem.png`; die loopt op klein formaat
+dicht. Geef het huidige embleem mee als uitgangspunt voor houding en kleuren. Maak drie varianten
+en laat Mathijs kiezen.
+
+Nodig van de gekozen variant:
+
+- `embleem-512.png`, `embleem-128.png`, `embleem-64.png`: transparante achtergrond, strak
+  uitgesneden langs de rand van het schild. Elk onder 60 kB. De oude `docs/ontwerp/embleem.png`
+  vervangen door de nieuwe op 1024×1024.
 - Een vereenvoudigde versie voor klein gebruik: zelfde silhouet, vlakke kleuren, weinig detail,
-  herkenbaar op 32 pixels. Hieruit komen `favicon.svg` (of als een nette svg niet lukt
+  snor nog herkenbaar op 32 pixels. Hieruit komen `favicon.svg` (of als een nette svg niet lukt
   `favicon-32.png`), `favicon-light.svg` voor een lichte browserbalk en `apple-touch-icon.png` op
   180×180 met eigen achtergrondkleur. De huidige favicons zijn nog prulwerk-groen.
 
-Geef Codex het bestaande embleem mee als uitgangspunt, zodat het hetzelfde zwijn blijft.
+Het embleem komt eerst, vóór de mockups van onderdeel 1, zodat het nieuwe zwijn daarin staat.
 
 ## 3. Achtergrond en sfeerbeeld
 
