@@ -47,17 +47,32 @@ Getest:
   campagnekeuze, startpagina met privacytekst en de knop "Delete my page". `npm run build` en
   `npm run check` (contrast van elke look in licht en donker) slagen. Bekeken met `?demo=1`,
   `?demo=old` en `?demo=1&look=<sleutel>`, 0 consolefouten. Nog niet tegen de echte dienst. De
-  workflow `site.yml` heeft nog nooit gedraaid. Delen staat alleen in de dienst, nog niet in de
-  site.
+  workflow `site.yml` is groen op `ombouw-material`, inclusief de controle van de CSP. Delen staat
+  alleen in de dienst, nog niet in de site.
 - Mod: compileert tegen 1.5.7.125802 (workflow `build mod` groen, 0 warnings). Alle game-API's zijn
   nagekeken tegen de referentiebestanden. De clanvelden voor de look en het blok `fleet` (War
-  Sails, uit de kern van het spel) bouwen lokaal zonder fouten. De workflow heeft ze nog niet
-  gebouwd.
+  Sails, uit de kern van het spel) bouwen ook in de workflow.
+- Portret van de hoofdheld (3 december, zie `docs/plan.md`):
+  - mod: compileert, met een extra verwijzing naar `Bannerlord.ReferenceAssemblies.Native` voor
+    de thumbnail-cache van het spel;
+  - dienst: `PUT /v1/portrait` en het veld `portrait` in de state, getest in `test.mjs`, ook tegen
+    het oude schema plus de migratie;
+  - site: het portret in de herokaart, bekeken met een zelfgemaakte JPEG op 1366 en 390, donker en
+    licht. Een kapotte of ontbrekende waarde geeft de badge.
 
 Niet getest:
 - **De mod is nog nooit in het spel gestart.** Dat geldt voor alles, ook voor de velden en events
   die er op 3 december bij kwamen (zie `docs/plan.md`). Runtime is elk veld apart afgeschermd, dus
   één fout veld haalt de rest niet onderuit; weggevallen velden staan in `bannersnort.log`.
+- **Het portret is nooit in het spel gerenderd.** `Portrait` staat standaard op `false` in
+  `config.json`: een native render kan het spel laten crashen buiten try/catch om. Na een
+  geslaagde test door Mathijs gaat de standaard naar `true`; de stappen staan in `docs/start.md`.
+- **De live dienst heeft het portret nog niet.** Bij de volgende uitrol eerst
+  `npx wrangler d1 execute bannersnort --remote --file migrations/0001_portrait.sql` (één keer,
+  een tweede keer faalt op "duplicate column"), daarna pas `npx wrangler deploy`. De nieuwe code
+  leest de kolommen al; de oude Worker werkt ook met de kolommen erbij.
+- Het portret via een deellink is alleen in de dienst getest: de site heeft nog geen weergave voor
+  deellinks.
 - De dienst neemt in de sessiesamenvatting (`pickKey`) alleen de oude sleutels mee. Grafieken van de
   nieuwe reeksen komen daardoor alleen uit volledig geladen sessies.
 

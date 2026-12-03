@@ -140,11 +140,12 @@ Wat alleen in het spel kan blijken:
   - Instelling `Portrait` in `config.json`, standaard `false`. Reden: een native render kan het spel
     laten crashen buiten try/catch om. **Na een geslaagde test in het spel gaat de standaard naar
     `true`.**
-  - Rendert één keer per sessie op de kaart: alleen na het ja van de speler, of lokaal met een leeg
-    `Endpoint`.
+  - Rendert één keer per sessie op de kaart, 5 seconden na aankomst: alleen na het ja van de
+    speler, of lokaal met een leeg `Endpoint`. Verlaat je de kaart tijdens het renderen, dan geeft
+    de mod het verzoek terug en probeert hij het later opnieuw, hooguit 3 keer per sessie.
   - JPEG van hooguit 256 px en 60 kB, altijd ook als `portrait.jpg` naast `last-upload.json`.
-  - Uploadt alleen als de bytes anders zijn dan de vorige geslaagde upload in dit spelproces. Dat
-    staat alleen in het geheugen. Eén poging per sessie, geen herhaling.
+  - Uploadt alleen als campagne en bytes anders zijn dan bij de vorige geslaagde upload in dit
+    spelproces. Dat staat alleen in het geheugen. Eén uploadpoging per sessie, geen herhaling.
   - Alle View-typen staan in één eigen klasse. Breekt een game-update iets, dan valt dat binnen de
     Guard.
   - Staat `Portrait` aan, dan noemt de toestemmingsvraag in het spel ook het portret. Een eigen
