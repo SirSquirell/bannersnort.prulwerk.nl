@@ -47,12 +47,16 @@ Klaar als: de workflow `build mod` groen is en het artefact `BannerSnort-module`
 
 ### 2. Pagina in middeleeuwse stijl — site-bouwer
 
-Volgens `docs/ontwerp.md` en de beelden in `docs/ontwerp/`. Favicons opnieuw vanuit het embleem
+Eerst levert Mathijs echte schermafbeeldingen uit het spel aan (clan, koninkrijk, party,
+encyclopedie) in `docs/ontwerp/spel/`; de regisseur ijkt daar `docs/ontwerp.md` op. Daarna bouwt
+de site-bouwer volgens dat document. Het doel is het clanscherm van het spel, niet de
+Codex-schets: die staat er als voorbeeld van wat te "AI" is. Favicons opnieuw vanuit het embleem
 (beeldmaker levert zo nodig een vereenvoudigde versie die op 32 pixels leesbaar is).
 Neem mee: de grafieklabels zijn op een telefoon onleesbaar.
 
 Klaar als: alle vier de tabs kloppen met de richting op 375, 800 en 1280 pixels, contrast is
-nagerekend, en er staat geen prulwerk-lime of -wordmark meer.
+nagerekend, er staat geen prulwerk-lime of -wordmark meer, en geen van de punten onder "te veel AI"
+in `docs/ontwerp.md` is terug te zien.
 
 ### 3. Eerste keer in het spel — Mathijs, daarna controleur
 

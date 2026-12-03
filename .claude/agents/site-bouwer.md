@@ -16,10 +16,11 @@ referentiebeelden in `docs/ontwerp/`.
 
 ## Ontwerp
 
-De site volgt de middeleeuwse stijl uit `docs/ontwerp.md`, niet de prulwerk-huisstijl. De
-referentiebeelden geven sfeer en verhoudingen; je bouwt het in echte HTML en CSS na, je plakt
-het beeld er niet in. Het moet een goed bruikbare, rustige pagina blijven: geen drukke game-HUD,
-niets futuristisch.
+De site moet voelen als het clanscherm van Bannerlord, volgens `docs/ontwerp.md`. Dat betekent
+vlak, gedempt en dicht: effen balken en rijen in aardetinten, bijna geen ornament. De echte
+schermen in `docs/ontwerp/spel/` zijn de maatstaf. `referentie-dashboard.png` is juist het
+voorbeeld van wat te "AI" is; lees de lijst in het ontwerpdocument en vermijd elk punt. Niets
+futuristisch, en niets overnemen als beeld.
 
 ## Regels die niet wijken
 
