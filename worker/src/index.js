@@ -281,7 +281,8 @@ function cleanFleet(fleet) {
 function pickKey(k) {
   const out = {};
   if (!k || typeof k !== 'object') return out;
-  for (const f of ['day', 'gold', 'level', 'renown', 'influence', 'tier', 'fiefs', 'troops', 'wounded', 'prisoners']) {
+  for (const f of ['day', 'gold', 'level', 'renown', 'influence', 'tier', 'fiefs', 'troops', 'wounded', 'prisoners',
+    'wage', 'food', 'morale', 'prosperity', 'netWorth', 'workshopIncome', 'caravanGold']) {
     if (typeof k[f] === 'number' && Number.isFinite(k[f])) out[f] = k[f];
   }
   if (typeof k.date === 'string') out.date = k.date.slice(0, 60);

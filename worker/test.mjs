@@ -320,6 +320,18 @@ assert.deepEqual(stored.session.events.slice(0, 3).map((e) => e.hullId), ['dromo
 assert.equal(stored.session.events[3].hullId, '<keep>', 'andere eventtypen blijven ongemoeid');
 assert.deepEqual(stored.snapshot.fleet.ships, [{ name: 'a', hullId: 'dromon_hull', class: 'heavy' }, { name: 'b' }, {}, 'raar', null], 'schepen: foute hullId en class weggelaten');
 
+// sessiesamenvatting: nieuwe reeksen in start en end, niet-getallen weggelaten
+forgetThrottle();
+const series = { wage: 1, food: 2.5, morale: 60, prosperity: 3000, netWorth: -50, workshopIncome: 7, caravanGold: 9 };
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({
+  viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'),
+  session: { ...upload().session, start: { day: 1, ...series, food: '2' } },
+  snapshot: { key: { day: 2, ...series, morale: '60', netWorth: null, caravanGold: { x: 1 } } } }) });
+assert.equal(r.status, 200);
+const sm = JSON.parse(sqlite.prepare('SELECT summary FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, '20261203-190500-abc123').summary);
+assert.deepEqual(sm.end, { day: 2, wage: 1, food: 2.5, prosperity: 3000, workshopIncome: 7 }, 'end: nieuwe reeksen mee, niet-getallen weg');
+assert.deepEqual(sm.start, { day: 1, wage: 1, morale: 60, prosperity: 3000, netWorth: -50, workshopIncome: 7, caravanGold: 9 }, 'start: tekst-food weggelaten');
+
 // --- portret van de hoofdheld
 const jpeg = (n = 1000) => { const b = new Uint8Array(n).fill(7); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
 const b64 = (b) => Buffer.from(b).toString('base64');

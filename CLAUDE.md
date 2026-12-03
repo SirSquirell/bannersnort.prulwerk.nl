@@ -68,7 +68,10 @@ Getest:
   `ALTER TABLE` op de live database. De live Worker is nog de versie zonder portret (zie hierboven).
 - `worker/` (3 december, later op de dag): ook de clanvelden voor de look, campagnes
   (`/v1/state?campaign=`) en deellinks (`/v1/share`, `/v1/shared/<token>/…`). De
-  veiligheidsreview is verwerkt en de tests slagen.
+  veiligheidsreview is verwerkt en de tests slagen. Sinds 3 december neemt de sessiesamenvatting
+  (`pickKey`) ook `wage`, `food`, `morale`, `prosperity`, `netWorth`, `workshopIncome` en
+  `caravanGold` mee (hooguit 9 kB extra per pagina bij 40 sessies); dat gaat live met de uitrol
+  hierboven.
 - Site: opnieuw gebouwd in `site/` (Vite, React, MUI, concept Command). Elf looks (zeven culturen,
   drie Empire-rijken, algemeen) plus een look uit de kleuren voor onbekende culturen. Verder
   campagnekeuze, startpagina met privacytekst en de knop "Delete my page". `npm run build` en
@@ -103,8 +106,6 @@ Niet getest:
   regel weg.
 - Het portret via een deellink is alleen in de dienst getest: de site heeft nog geen weergave voor
   deellinks.
-- De dienst neemt in de sessiesamenvatting (`pickKey`) alleen de oude sleutels mee. Grafieken van de
-  nieuwe reeksen komen daardoor alleen uit volledig geladen sessies.
 
 Alle tekst die een speler ziet (site, spel, events, log) is Engels. Docs, commentaar en overleg
 blijven Nederlands.
