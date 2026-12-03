@@ -1,0 +1,23 @@
+name = "bannersnort-api"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+# Alleen op het eigen workers.dev-adres. Geen route op prulwerk.nl: dat zou de proxy vereisen,
+# en die blijft uit op die zone.
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://bannersnort.prulwerk.nl"
+# Noodrem: zet op "1" om alle uploads te weigeren (bijvoorbeeld als de gratis limiet in zicht komt).
+PAUSED = "0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bannersnort"
+database_id = "VUL-IN-NA-wrangler-d1-create"
+
+# Elke nacht opruimen: verlopen tellers en pagina's die 120 dagen niets hebben geüpload.
+[triggers]
+crons = ["17 3 * * *"]
+
+# Geheim, niet in dit bestand:  wrangler secret put TOKEN_SECRET   (lange willekeurige tekst)

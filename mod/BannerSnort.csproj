@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>BannerSnort</AssemblyName>
+    <RootNamespace>BannerSnort</RootNamespace>
+    <Version>0.1.0</Version>
+    <!-- De gameversie waartegen gebouwd wordt. Moet bestaan als versie van het NuGet-pakket
+         Bannerlord.ReferenceAssemblies.Core. Na een game-update: hier ophogen en opnieuw bouwen. -->
+    <GameVersion>1.5.7.125802</GameVersion>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>../dist/BannerSnort/bin/Win64_Shipping_Client/</OutputPath>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Alleen om tegen te compileren. De game levert deze DLL's zelf; er gaat niets mee in de mod. -->
+    <PackageReference Include="Bannerlord.ReferenceAssemblies.Core" Version="$(GameVersion)" PrivateAssets="all" IncludeAssets="compile" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" PrivateAssets="all" IncludeAssets="compile" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="CopySubModule" AfterTargets="Build">
+    <Copy SourceFiles="SubModule.xml" DestinationFolder="../dist/BannerSnort/" />
+  </Target>
+
+</Project>

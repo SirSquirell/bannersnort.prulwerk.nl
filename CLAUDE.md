@@ -1,0 +1,90 @@
+# BannerSnort
+
+Clantracker voor Mount & Blade II: Bannerlord. Een mod stuurt tijdens het spelen de stand van je
+clan door, een kleine dienst bewaart die, en `bannersnort.prulwerk.nl` toont het na inloggen.
+Bedoeld om later op de Steam Workshop te zetten, dus elke speler krijgt een eigen pagina.
+
+Eigenaar: Mathijs (GitHub `SirSquirell`). Zijn personage heet Adwa. Antwoord in het Nederlands.
+
+## Werkverdeling (niet onderhandelbaar)
+
+- **Fable plant, coördineert en reviewt. Fable bouwt niet zelf.** Schrijf een brief, laat een
+  subagent op een ander model of Codex de code schrijven, lees daarna zelf de diff en draai de checks.
+- **Beelden komen van Codex** (`codex exec`, ingebouwde `image_gen`), in een aparte scratch-map,
+  met een volledige from-scratch prompt. Bekijk het resultaat zelf voordat het de repo in gaat.
+  De regels staan in de globale CLAUDE.md van Mathijs.
+- **Alles blijft gratis.** Cloudflare gratis plan, GitHub Pages, GitHub Actions op een publieke repo.
+  Voeg niets toe dat een betaald plan of een creditcard vereist.
+
+## Indeling
+
+| Pad | Wat |
+|---|---|
+| `/` (root) | De site. GitHub Pages serveert de root rechtstreeks. Geen build, geen deploy-workflow |
+| `mod/` | De Bannerlord-mod (C#, net472). Bouwt in GitHub Actions tegen publieke referentiebestanden |
+| `worker/` | De opslagdienst: Cloudflare Worker + D1 |
+| `docs/` | Plan en veiligheidsontwerp |
+
+Deze repo is publiek. Er hoort **nooit** een geheim in: geen uploadsleutel, geen wachtwoord, geen
+`TOKEN_SECRET`, geen Cloudflare-token. De enige echte geheimen zijn `TOKEN_SECRET` (als Worker-secret)
+en per speler `config.json` op hun eigen pc.
+
+## Stand van zaken (3 december 2026)
+
+Getest:
+- `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
+  tussen spelers, opruimen). Nog niet uitgerold bij Cloudflare.
+- Site: bekeken met voorbeelddata via `/?demo=1`. Nog niet tegen de echte dienst.
+
+Niet getest:
+- **De mod is nog nooit in het spel gestart.** Of hij compileert staat in de laatste run van de
+  workflow `build-mod`. De code is geschreven tegen de API zoals die tot en met 1.2 bekend was;
+  1.5.7 heeft dingen hernoemd (zie de bannerlord-mod-fix-skill voor voorbeelden). Verwacht
+  compileerfouten op eventnamen en -signaturen in `TrackerBehavior.RegisterEvents` en op losse
+  eigenschappen in `SnapshotBuilder`. Runtime is elk veld apart afgeschermd, dus één fout veld
+  haalt de rest niet onderuit.
+
+## Volgorde om het werkend te krijgen
+
+1. **Mod laten compileren.** `gh run list --workflow build-mod` en de log lezen. Fouten laten
+   oplossen door een subagent, opnieuw pushen, tot de build groen is. Controleer bij twijfel de
+   echte signatuur in de game-DLL's op de game-pc (`find_callers.ps1` uit de mod-fix-skill).
+2. **Lokaal testen zonder dienst.** Artefact `BannerSnort-module` downloaden, de map `BannerSnort`
+   in `...\Mount & Blade II Bannerlord\Modules\` zetten, aanvinken in de launcher. Met een leeg
+   `Endpoint` schrijft de mod alleen `Documents\Mount and Blade II Bannerlord\Configs\BannerSnort\last-upload.json`.
+   Vergelijk dat bestand met wat het spel toont. Kijk in `bannersnort.log` voor weggevallen velden.
+   Mathijs start het spel, niet Claude.
+3. **Dienst uitrollen** (vraagt eerst akkoord van Mathijs; hij logt zelf in bij Cloudflare):
+   `cd worker && npx wrangler login`, `npx wrangler d1 create bannersnort`, het `database_id` in
+   `wrangler.toml` zetten, `npx wrangler d1 execute bannersnort --remote --file schema.sql`,
+   `npx wrangler secret put TOKEN_SECRET` (minstens 32 willekeurige tekens), `npx wrangler deploy`.
+4. **Adres invullen** op drie plekken: `config.js` (`api`), `Config.DefaultEndpoint` in
+   `mod/src/Config.cs`, en `connect-src` in de CSP van `index.html` (vernauw van `*.workers.dev`
+   naar het echte adres).
+5. **Subdomein aansluiten** volgens de skill `prulwerk-admin`: CNAME `bannersnort` →
+   `sirsquirell.github.io`, `proxied: false`, Pages aanzetten op `main` / root, later Enforce HTTPS.
+   Lees eerst de vier regels in die skill. Werk daarna `references/zone.md` bij.
+6. **Echt testen:** spelen, de vraag in het spel met ja beantwoorden, inloggen op de site met de
+   paginacode en het wachtwoord uit `config.json`.
+
+## Regels bij wijzigingen
+
+- **Mod:** geen Harmony, niets in de save (`SyncData` blijft leeg), nooit iets aan het spel
+  veranderen. Alles wat de game aanroept staat in een `Guard` of `Try`. Netwerk nooit op de
+  game-thread. Uploaden alleen na een ja van de speler in het spel.
+- **Worker:** vertrouw niets uit een upload. Elke nieuwe route krijgt een test in `test.mjs`.
+  Reken bij elke wijziging na wat het met de gratis limieten doet (`docs/veiligheid.md`).
+- **Site:** gamedata alleen via `textContent`. Geen inline script of style (CSP). Kleuren alleen in
+  het `:root`-blok.
+- **Stijl:** deze site volgt **niet** de prulwerk-huisstijl. Mathijs wil dat hij past bij de
+  look en feel van Bannerlord of een vergelijkbare middeleeuwse game: aards, warm donkerbruin,
+  perkament, oud goud, ossenbloedrood, schreefletters. Niet futuristisch, wel gewoon goed bruikbaar.
+  Eigen ontwerp in die sfeer; geen logo's, lettertypes of beelden van TaleWorlds overnemen.
+  Het embleem is een everzwijnkop (de "snort") op een rood schild.
+- **Schema:** de payload heeft `schema: 1`. Een wijziging die oude mods breekt krijgt een nieuw
+  nummer, en de Worker blijft het oude accepteren zolang er spelers op zitten.
+
+## Naslag
+
+- `docs/plan.md`: fasering en wat er nog moet komen.
+- `docs/veiligheid.md`: dreigingen, maatregelen, gratis limieten, wat er voor de Workshop nog moet.

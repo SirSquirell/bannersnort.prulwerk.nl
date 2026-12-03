@@ -1,0 +1,828 @@
+{
+ "lastUploadAt": 1796285223,
+ "data": {
+  "receivedAt": 1796285223,
+  "mod": "0.1.0",
+  "session": {
+   "id": "20261203-190500-demo01",
+   "campaignId": "demo",
+   "startedAt": 1796276223,
+   "start": {
+    "day": 612,
+    "date": "Zomer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "events": [
+    {
+     "type": "trade",
+     "text": "Handel in Vostrum: +9840 / -3120",
+     "day": 613.4,
+     "date": "Zomer 2, 1091",
+     "at": 1796276823,
+     "settlement": "Vostrum",
+     "earned": 9840,
+     "spent": 3120,
+     "sold": [
+      {
+       "item": "Zijde",
+       "count": 24,
+       "gold": 5280
+      },
+      {
+       "item": "Juwelen",
+       "count": 6,
+       "gold": 3300
+      }
+     ],
+     "bought": [
+      {
+       "item": "Graan",
+       "count": 60,
+       "gold": 1140
+      }
+     ]
+    },
+    {
+     "type": "battle",
+     "text": "Gewonnen van Sein Buyuruk",
+     "day": 616.1,
+     "date": "Zomer 5, 1091",
+     "at": 1796277623,
+     "result": "won",
+     "kind": "FieldBattle",
+     "playerAttacked": true,
+     "own": {
+      "leader": "Party van Adwa",
+      "remaining": 119,
+      "casualties": 12,
+      "parties": [
+       "Party van Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Sein Buyuruk",
+      "remaining": 0,
+      "casualties": 84,
+      "parties": [
+       "Sein Buyuruk"
+      ]
+     },
+     "renown": 6.4,
+     "influence": 3.1,
+     "plunder": 2210,
+     "died": 4,
+     "woundedInBattle": 8
+    },
+    {
+     "type": "level",
+     "text": "Adwa is nu level 24",
+     "day": 616.2,
+     "date": "Zomer 5, 1091",
+     "at": 1796277723,
+     "hero": "Adwa",
+     "level": 24
+    },
+    {
+     "type": "war",
+     "text": "Oorlog met Khuzait Khanate",
+     "day": 619.0,
+     "date": "Zomer 8, 1091",
+     "at": 1796278823,
+     "faction": "Khuzait Khanate"
+    },
+    {
+     "type": "battle",
+     "text": "Gewonnen van garnizoen van Usek Castle",
+     "day": 624.6,
+     "date": "Zomer 13, 1091",
+     "at": 1796280623,
+     "result": "won",
+     "kind": "Siege",
+     "playerAttacked": true,
+     "settlement": "Usek Castle",
+     "own": {
+      "leader": "Leger van Garios",
+      "remaining": 612,
+      "casualties": 188,
+      "parties": [
+       "Leger van Garios",
+       "Party van Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Garnizoen van Usek Castle",
+      "remaining": 0,
+      "casualties": 241,
+      "parties": [
+       "Garnizoen van Usek Castle"
+      ]
+     },
+     "renown": 18.2,
+     "influence": 22.0,
+     "plunder": 0,
+     "died": 11,
+     "woundedInBattle": 19
+    },
+    {
+     "type": "fiefGained",
+     "text": "Gekregen: Usek Castle",
+     "day": 625.3,
+     "date": "Zomer 14, 1091",
+     "at": 1796280823,
+     "settlement": "Usek Castle",
+     "detail": "ByKingDecision"
+    },
+    {
+     "type": "tournament",
+     "text": "Toernooi gewonnen in Lycaron",
+     "day": 628.0,
+     "date": "Zomer 17, 1091",
+     "at": 1796282823,
+     "town": "Lycaron",
+     "prize": "Noble Long Bow"
+    },
+    {
+     "type": "battle",
+     "text": "Verloren van Monchug",
+     "day": 630.2,
+     "date": "Zomer 19, 1091",
+     "at": 1796284323,
+     "result": "lost",
+     "kind": "FieldBattle",
+     "playerAttacked": false,
+     "own": {
+      "leader": "Party van Adwa",
+      "remaining": 96,
+      "casualties": 22,
+      "parties": [
+       "Party van Adwa"
+      ]
+     },
+     "enemy": {
+      "leader": "Monchug",
+      "remaining": 141,
+      "casualties": 37,
+      "parties": [
+       "Monchug",
+       "Ilatha"
+      ]
+     },
+     "renown": 0,
+     "influence": 0,
+     "plunder": 0,
+     "died": 13,
+     "woundedInBattle": 9
+    }
+   ],
+   "series": [
+    {
+     "day": 613,
+     "date": "Zomer 2, 1091",
+     "gold": 150250,
+     "level": 24,
+     "renown": 1844.7,
+     "influence": 414.3,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 614,
+     "date": "Zomer 3, 1091",
+     "gold": 152300,
+     "level": 24,
+     "renown": 1848.9,
+     "influence": 416.6,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 131,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 615,
+     "date": "Zomer 4, 1091",
+     "gold": 154350,
+     "level": 24,
+     "renown": 1853.1,
+     "influence": 418.9,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 616,
+     "date": "Zomer 5, 1091",
+     "gold": 152800,
+     "level": 24,
+     "renown": 1857.3,
+     "influence": 421.2,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 617,
+     "date": "Zomer 6, 1091",
+     "gold": 154850,
+     "level": 24,
+     "renown": 1861.5,
+     "influence": 423.5,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 129,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 618,
+     "date": "Zomer 7, 1091",
+     "gold": 156900,
+     "level": 24,
+     "renown": 1865.7,
+     "influence": 425.8,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 619,
+     "date": "Zomer 8, 1091",
+     "gold": 158950,
+     "level": 24,
+     "renown": 1869.9,
+     "influence": 428.1,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 620,
+     "date": "Zomer 9, 1091",
+     "gold": 157400,
+     "level": 24,
+     "renown": 1874.1,
+     "influence": 430.4,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 127,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 621,
+     "date": "Zomer 10, 1091",
+     "gold": 155250,
+     "level": 24,
+     "renown": 1878.3,
+     "influence": 432.7,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 622,
+     "date": "Zomer 11, 1091",
+     "gold": 161500,
+     "level": 24,
+     "renown": 1882.5,
+     "influence": 435.0,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 623,
+     "date": "Zomer 12, 1091",
+     "gold": 163550,
+     "level": 24,
+     "renown": 1886.7,
+     "influence": 437.3,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 125,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 624,
+     "date": "Zomer 13, 1091",
+     "gold": 162000,
+     "level": 24,
+     "renown": 1890.9,
+     "influence": 439.6,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 123,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 625,
+     "date": "Zomer 14, 1091",
+     "gold": 164050,
+     "level": 24,
+     "renown": 1895.1,
+     "influence": 441.9,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 114,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 626,
+     "date": "Zomer 15, 1091",
+     "gold": 166100,
+     "level": 24,
+     "renown": 1899.3,
+     "influence": 444.2,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 114,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 627,
+     "date": "Zomer 16, 1091",
+     "gold": 168150,
+     "level": 24,
+     "renown": 1903.5,
+     "influence": 446.5,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 112,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 628,
+     "date": "Zomer 17, 1091",
+     "gold": 166600,
+     "level": 24,
+     "renown": 1907.7,
+     "influence": 448.8,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 112,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 629,
+     "date": "Zomer 18, 1091",
+     "gold": 168650,
+     "level": 24,
+     "renown": 1911.9,
+     "influence": 451.1,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 118,
+     "wounded": 6,
+     "prisoners": 9
+    },
+    {
+     "day": 630,
+     "date": "Zomer 19, 1091",
+     "gold": 170700,
+     "level": 24,
+     "renown": 1916.1,
+     "influence": 453.4,
+     "tier": 4,
+     "fiefs": 2,
+     "troops": 116,
+     "wounded": 6,
+     "prisoners": 9
+    }
+   ]
+  },
+  "snapshot": {
+   "key": {
+    "day": 631,
+    "date": "Zomer 20, 1091",
+    "gold": 171650,
+    "level": 24,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "tier": 4,
+    "fiefs": 2,
+    "troops": 118,
+    "wounded": 14,
+    "prisoners": 9
+   },
+   "hero": {
+    "name": "Adwa",
+    "level": 24,
+    "age": 31,
+    "gold": 171650,
+    "hp": 82,
+    "maxHp": 120,
+    "culture": "Empire",
+    "skills": [
+     {
+      "name": "One Handed",
+      "value": 212
+     },
+     {
+      "name": "Riding",
+      "value": 188
+     },
+     {
+      "name": "Leadership",
+      "value": 141
+     },
+     {
+      "name": "Trade",
+      "value": 126
+     }
+    ]
+   },
+   "clan": {
+    "name": "dey Adwa (voorbeeld)",
+    "tier": 4,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "kingdom": "Southern Empire",
+    "isMercenary": false,
+    "parties": 2,
+    "partyLimit": 3,
+    "companions": 4,
+    "companionLimit": 6
+   },
+   "party": {
+    "troops": 118,
+    "healthy": 104,
+    "wounded": 14,
+    "prisoners": 9,
+    "sizeLimit": 142,
+    "morale": 61.5,
+    "food": 38.0,
+    "foodChange": -6.2,
+    "foodDays": 6,
+    "wage": 1420,
+    "speed": 5.1,
+    "army": null,
+    "inSettlement": "Lycaron",
+    "lastSettlement": "Lycaron",
+    "roster": [
+     {
+      "name": "Imperial Elite Cataphract",
+      "tier": 6,
+      "count": 18,
+      "wounded": 3,
+      "mounted": true,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Legionary",
+      "tier": 5,
+      "count": 34,
+      "wounded": 5,
+      "mounted": false,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Palatine Guard",
+      "tier": 5,
+      "count": 22,
+      "wounded": 2,
+      "mounted": false,
+      "ranged": true
+     },
+     {
+      "name": "Imperial Trained Infantryman",
+      "tier": 3,
+      "count": 27,
+      "wounded": 4,
+      "mounted": false,
+      "ranged": false
+     },
+     {
+      "name": "Imperial Recruit",
+      "tier": 1,
+      "count": 12,
+      "wounded": 0,
+      "mounted": false,
+      "ranged": false
+     }
+    ]
+   },
+   "members": [
+    {
+     "name": "Adwa",
+     "age": 31,
+     "level": 24,
+     "isMain": true,
+     "isChild": false,
+     "isCompanion": false,
+     "hp": 82,
+     "maxHp": 120,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "party": "Party van Adwa",
+     "leadsParty": true,
+     "skills": [
+      {
+       "name": "One Handed",
+       "value": 212
+      }
+     ]
+    },
+    {
+     "name": "Hasra the Swift",
+     "age": 28,
+     "level": 17,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "party": "Party van Hasra",
+     "leadsParty": true,
+     "skills": [
+      {
+       "name": "Scouting",
+       "value": 140
+      },
+      {
+       "name": "Riding",
+       "value": 120
+      }
+     ]
+    },
+    {
+     "name": "Odval Coalbiter",
+     "age": 44,
+     "level": 19,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 100,
+     "maxHp": 110,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "governorOf": "Lycaron",
+     "skills": [
+      {
+       "name": "Steward",
+       "value": 165
+      },
+      {
+       "name": "Engineering",
+       "value": 98
+      }
+     ]
+    },
+    {
+     "name": "Tessa of the Wastes",
+     "age": 25,
+     "level": 14,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": true,
+     "hp": 0,
+     "maxHp": 100,
+     "prisoner": true,
+     "skills": [
+      {
+       "name": "Medicine",
+       "value": 110
+      }
+     ]
+    },
+    {
+     "name": "Ira",
+     "age": 29,
+     "level": 12,
+     "isMain": false,
+     "isChild": false,
+     "isCompanion": false,
+     "hp": 100,
+     "maxHp": 100,
+     "prisoner": false,
+     "settlement": "Lycaron",
+     "skills": [
+      {
+       "name": "Charm",
+       "value": 90
+      }
+     ]
+    }
+   ],
+   "fiefs": [
+    {
+     "name": "Lycaron",
+     "type": "town",
+     "prosperity": 4210.0,
+     "prosperityChange": 3.1,
+     "loyalty": 44.0,
+     "loyaltyChange": -0.8,
+     "security": 52.0,
+     "securityChange": 0.4,
+     "food": 62.0,
+     "foodChange": -9.0,
+     "militia": 310.0,
+     "garrison": 184,
+     "governor": "Odval Coalbiter",
+     "building": "Fairgrounds",
+     "underSiege": false,
+     "villages": [
+      {
+       "name": "Canoros",
+       "hearth": 412,
+       "state": "Normal"
+      }
+     ]
+    },
+    {
+     "name": "Usek Castle",
+     "type": "castle",
+     "prosperity": 820.0,
+     "prosperityChange": 0.6,
+     "loyalty": 21.0,
+     "loyaltyChange": -1.9,
+     "security": 28.0,
+     "securityChange": -0.5,
+     "food": 140.0,
+     "foodChange": 4.0,
+     "militia": 64.0,
+     "garrison": 41,
+     "governor": null,
+     "building": null,
+     "underSiege": false,
+     "villages": []
+    }
+   ],
+   "workshops": [
+    {
+     "type": "Wool Weavery",
+     "town": "Vostrum",
+     "profit": 3120,
+     "capital": 14000
+    },
+    {
+     "type": "Smithy",
+     "town": "Lycaron",
+     "profit": 1890,
+     "capital": 15200
+    }
+   ],
+   "caravans": [
+    {
+     "name": "Karavaan van dey Adwa",
+     "leader": "Sora",
+     "gold": 18400,
+     "troops": 30,
+     "target": "Ortysia"
+    }
+   ],
+   "kingdom": {
+    "name": "Southern Empire",
+    "ruler": "Rhagaea",
+    "rulingClan": "Pethros",
+    "isRuler": false,
+    "clans": 11,
+    "fiefs": 19,
+    "strength": 14200,
+    "armies": 2
+   },
+   "wars": [
+    {
+     "name": "Khuzait Khanate",
+     "ruler": "Monchug",
+     "clans": 9,
+     "fiefs": 16,
+     "strength": 18900,
+     "armies": 3
+    },
+    {
+     "name": "Aserai",
+     "ruler": "Unqid",
+     "clans": 8,
+     "fiefs": 14,
+     "strength": 11800,
+     "armies": 1
+    }
+   ],
+   "quests": [
+    {
+     "title": "Family Feud",
+     "giver": "Phadon",
+     "daysLeft": 3.5
+    },
+    {
+     "title": "Lycaron heeft graan nodig",
+     "giver": "Odval Coalbiter",
+     "daysLeft": 18.0
+    }
+   ]
+  }
+ },
+ "sessions": [
+  {
+   "id": "20261203-190500-demo01",
+   "campaignId": "demo",
+   "startedAt": 1796276223,
+   "updatedAt": 1796285223,
+   "character": "Adwa",
+   "clan": "dey Adwa (voorbeeld)",
+   "start": {
+    "day": 612,
+    "date": "Zomer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "end": {
+    "day": 631,
+    "date": "Zomer 20, 1091",
+    "gold": 171650,
+    "level": 24,
+    "renown": 1921.0,
+    "influence": 455.5,
+    "tier": 4,
+    "fiefs": 2,
+    "troops": 118,
+    "wounded": 14,
+    "prisoners": 9
+   },
+   "battles": 3,
+   "won": 2,
+   "lost": 1,
+   "trades": 1,
+   "tradeBalance": 6720,
+   "events": 6
+  },
+  {
+   "id": "20261130-201000-demo00",
+   "campaignId": "demo",
+   "startedAt": 1796015823,
+   "updatedAt": 1796023823,
+   "character": "Adwa",
+   "clan": "dey Adwa (voorbeeld)",
+   "start": {
+    "day": 590,
+    "date": "Zomer 12, 1091",
+    "gold": 121400,
+    "level": 24,
+    "renown": 1790.0,
+    "influence": 380.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 122,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "end": {
+    "day": 612,
+    "date": "Zomer 1, 1091",
+    "gold": 148200,
+    "level": 24,
+    "renown": 1840.5,
+    "influence": 412.0,
+    "tier": 4,
+    "fiefs": 1,
+    "troops": 131,
+    "wounded": 6,
+    "prisoners": 9
+   },
+   "battles": 5,
+   "won": 4,
+   "lost": 1,
+   "trades": 3,
+   "tradeBalance": 14100,
+   "events": 10
+  }
+ ],
+ "notes": "- Usek Castle: gouverneur aanstellen en iets laten bouwen\n- Tessa vrijkopen\n- graan inslaan voor Lycaron"
+}

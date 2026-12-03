@@ -1,0 +1,38 @@
+name: build mod
+
+# Bouwt alleen de mod en levert hem als artifact. Deployt niets:
+# GitHub Pages serveert de repo-root zoals hij is.
+on:
+  push:
+    paths:
+      - 'mod/**'
+      - '.github/workflows/build-mod.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: build
+        run: dotnet build mod/BannerSnort.csproj -c Release
+
+      - name: check output
+        shell: pwsh
+        run: |
+          $missing = @('dist/BannerSnort/SubModule.xml', 'dist/BannerSnort/bin/Win64_Shipping_Client/BannerSnort.dll') | Where-Object { -not (Test-Path $_) }
+          if ($missing) { Write-Error "ontbreekt: $($missing -join ', ')"; exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BannerSnort-module
+          path: dist/BannerSnort
+          if-no-files-found: error

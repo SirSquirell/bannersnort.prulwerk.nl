@@ -1,0 +1,365 @@
+// BannerSnort opslagdienst. Cloudflare Worker + D1, zonder afhankelijkheden.
+//
+// Uitgangspunten:
+// - Elke speler heeft een eigen pagina (page) met eigen uploadsleutel en eigen wachtwoord.
+// - De dienst vertrouwt niets wat binnenkomt: grootte, vorm en tempo worden hier afgedwongen.
+// - Alles moet binnen het gratis plan blijven, ook als iemand de dienst probeert te misbruiken.
+
+const MAX_BODY = 400 * 1024;            // bytes per upload
+const MIN_UPLOAD_INTERVAL = 25;         // seconden tussen uploads per pagina
+const MAX_SESSIONS_PER_PAGE = 40;
+const TOKEN_TTL = 30 * 24 * 3600;       // inlogsessie op de site
+const NEW_PAGES_PER_IP_PER_DAY = 5;
+const NEW_PAGES_PER_DAY = 300;
+const LOGIN_FAILS_PER_IP = 8;           // per 15 minuten, per pagina
+const LOGIN_FAILS_PER_PAGE = 60;        // per uur, alle IP's samen
+const INACTIVE_DAYS = 120;
+const MAX_NOTES = 20000;
+
+const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
+const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
+const RE_HASH = /^[0-9a-f]{64}$/;
+
+export default {
+  async fetch(request, env) {
+    const cors = corsHeaders(request, env);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    try {
+      const res = await route(request, env);
+      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      res.headers.set('Cache-Control', 'no-store');
+      res.headers.set('X-Content-Type-Options', 'nosniff');
+      return res;
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, e.status, { ...cors, ...e.headers });
+      console.error(e && e.stack ? e.stack : e);
+      return json({ error: 'interne fout' }, 500, cors);
+    }
+  },
+
+  async scheduled(event, env) {
+    const now = unix();
+    const cutoff = now - INACTIVE_DAYS * 86400;
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM limits WHERE reset_at < ?').bind(now),
+      env.DB.prepare('DELETE FROM sessions WHERE page_id IN (SELECT id FROM pages WHERE last_upload_at < ?)').bind(cutoff),
+      env.DB.prepare('DELETE FROM pages WHERE last_upload_at < ?').bind(cutoff),
+    ]);
+  },
+};
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  const m = request.method;
+
+  if (path === '' || path === '/v1') return json({ service: 'bannersnort', ok: true });
+  if (path === '/v1/ingest' && m === 'POST') return ingest(request, env);
+  if (path === '/v1/login' && m === 'POST') return login(request, env);
+
+  // Alles hieronder vereist een geldige inlogtoken van de site.
+  const page = await requireToken(request, env);
+  if (path === '/v1/state' && m === 'GET') return state(env, page);
+  if (path === '/v1/sessions' && m === 'GET') return sessions(env, page);
+  if (path === '/v1/session' && m === 'GET') return session(env, page, url.searchParams.get('id'));
+  if (path === '/v1/notes' && m === 'GET') return json({ notes: page.notes });
+  if (path === '/v1/notes' && m === 'PUT') return putNotes(request, env, page);
+  if (path === '/v1/page' && m === 'DELETE') return deletePage(env, page);
+  throw new HttpError(404, 'onbekend pad');
+}
+
+// ---------------------------------------------------------------- upload vanuit de mod
+
+async function ingest(request, env) {
+  if (env.PAUSED === '1') throw new HttpError(503, 'uploads staan tijdelijk uit', { 'Retry-After': '3600' });
+
+  const key = bearer(request);
+  if (!key || key.length < 32 || key.length > 128) throw new HttpError(401, 'geen geldige uploadsleutel');
+
+  const body = await readJson(request, MAX_BODY);
+  const pageId = body.page;
+  const s = body.session;
+  if (body.schema !== 1) throw new HttpError(400, 'onbekende schemaversie');
+  if (typeof pageId !== 'string' || !RE_PAGE.test(pageId)) throw new HttpError(400, 'ongeldige paginacode');
+  if (typeof body.viewHash !== 'string' || !RE_HASH.test(body.viewHash)) throw new HttpError(400, 'ongeldige viewHash');
+  if (!s || typeof s.id !== 'string' || !RE_SESSION.test(s.id)) throw new HttpError(400, 'ongeldige sessie');
+  if (!body.snapshot || typeof body.snapshot !== 'object') throw new HttpError(400, 'geen snapshot');
+  if (!Array.isArray(s.events) || s.events.length > 500) throw new HttpError(400, 'ongeldige events');
+  if (s.series !== undefined && (!Array.isArray(s.series) || s.series.length > 500)) throw new HttpError(400, 'ongeldige reeks');
+
+  const now = unix();
+  const uploadHash = await sha256(key);
+  let page = await env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first();
+
+  if (!page) {
+    // Eerste upload van een nieuwe pagina: de sleutel die nu meekomt is voortaan de enige geldige.
+    const ip = await ipKey(request, env);
+    await hit(env, `np:${ip}`, NEW_PAGES_PER_IP_PER_DAY, 86400, 'te veel nieuwe pagina\'s vanaf dit adres');
+    await hit(env, 'np:all', NEW_PAGES_PER_DAY, 86400, 'vandaag kunnen er geen nieuwe pagina\'s meer bij');
+    await env.DB.prepare(
+      'INSERT INTO pages (id, upload_hash, view_hash, created_at, last_upload_at) VALUES (?, ?, ?, ?, 0)'
+    ).bind(pageId, uploadHash, body.viewHash, now).run();
+    page = { id: pageId, upload_hash: uploadHash, view_hash: body.viewHash, last_upload_at: 0 };
+  } else if (!safeEqual(page.upload_hash, uploadHash)) {
+    throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+  }
+
+  const wait = page.last_upload_at + MIN_UPLOAD_INTERVAL - now;
+  if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
+
+  const startedAt = clampInt(s.startedAt, 0, now + 300, now);
+  const data = {
+    receivedAt: now,
+    mod: str(body.mod, 20),
+    session: { id: s.id, campaignId: str(s.campaignId, 80), startedAt, start: s.start || {}, events: s.events, series: s.series || [] },
+    snapshot: body.snapshot,
+  };
+  const summary = summarize(data);
+
+  const existing = await env.DB.prepare('SELECT 1 AS x FROM sessions WHERE page_id = ? AND id = ?').bind(pageId, s.id).first();
+  const stmts = [
+    env.DB.prepare(
+      `INSERT INTO sessions (page_id, id, started_at, updated_at, summary, data) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (page_id, id) DO UPDATE SET updated_at = excluded.updated_at, summary = excluded.summary, data = excluded.data`
+    ).bind(pageId, s.id, startedAt, now, JSON.stringify(summary), JSON.stringify(data)),
+    env.DB.prepare('UPDATE pages SET last_upload_at = ?, latest_session = ?, view_hash = ? WHERE id = ?')
+      .bind(now, s.id, body.viewHash, pageId),
+  ];
+  if (!existing) {
+    stmts.push(env.DB.prepare(
+      `DELETE FROM sessions WHERE page_id = ? AND id NOT IN
+         (SELECT id FROM sessions WHERE page_id = ? ORDER BY started_at DESC LIMIT ?)`
+    ).bind(pageId, pageId, MAX_SESSIONS_PER_PAGE));
+  }
+  await env.DB.batch(stmts);
+  return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL });
+}
+
+function summarize(data) {
+  const ev = data.session.events;
+  const battles = ev.filter((e) => e && e.type === 'battle');
+  const trades = ev.filter((e) => e && e.type === 'trade');
+  const snap = data.snapshot;
+  return {
+    id: data.session.id,
+    campaignId: data.session.campaignId,
+    startedAt: data.session.startedAt,
+    updatedAt: data.receivedAt,
+    character: str(snap.hero && snap.hero.name, 80),
+    clan: str(snap.clan && snap.clan.name, 80),
+    start: pickKey(data.session.start),
+    end: pickKey(snap.key),
+    battles: battles.length,
+    won: battles.filter((b) => b.result === 'won').length,
+    lost: battles.filter((b) => b.result === 'lost').length,
+    trades: trades.length,
+    tradeBalance: trades.reduce((sum, t) => sum + num(t.earned) - num(t.spent), 0),
+    events: ev.length,
+  };
+}
+
+function pickKey(k) {
+  const out = {};
+  if (!k || typeof k !== 'object') return out;
+  for (const f of ['day', 'gold', 'level', 'renown', 'influence', 'tier', 'fiefs', 'troops', 'wounded', 'prisoners']) {
+    if (typeof k[f] === 'number' && Number.isFinite(k[f])) out[f] = k[f];
+  }
+  if (typeof k.date === 'string') out.date = k.date.slice(0, 60);
+  return out;
+}
+
+// ---------------------------------------------------------------- inloggen op de site
+
+async function login(request, env) {
+  const body = await readJson(request, 2048);
+  const pageId = typeof body.page === 'string' ? body.page.trim().toUpperCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!RE_PAGE.test(pageId) || password.length < 1 || password.length > 200) throw new HttpError(400, 'vul paginacode en wachtwoord in');
+
+  const now = unix();
+  const ip = await ipKey(request, env);
+  const kIp = `lf:${pageId}:${ip}`;
+  const kPage = `lf:${pageId}`;
+  await assertBelow(env, kIp, LOGIN_FAILS_PER_IP);
+  await assertBelow(env, kPage, LOGIN_FAILS_PER_PAGE);
+
+  const page = await env.DB.prepare('SELECT id, view_hash FROM pages WHERE id = ?').bind(pageId).first();
+  const given = await sha256(`bannersnort:${pageId}:${password}`);
+  // Ook zonder pagina een vergelijking doen, zodat het antwoord niet verraadt of de code bestaat.
+  const ok = safeEqual(page ? page.view_hash : '0'.repeat(64), given) && !!page;
+  if (!ok) {
+    await bump(env, kIp, 900);
+    await bump(env, kPage, 3600);
+    throw new HttpError(401, 'paginacode of wachtwoord klopt niet');
+  }
+  const exp = now + TOKEN_TTL;
+  const token = await signToken(env, pageId, exp, page.view_hash);
+  return json({ token, exp });
+}
+
+async function signToken(env, pageId, exp, viewHash) {
+  // Het wachtwoord zit (via de hash) in de handtekening: wijzig je het, dan vervallen alle oude tokens.
+  const sig = await hmac(env.TOKEN_SECRET, `${pageId}.${exp}.${viewHash}`);
+  return `${pageId}.${exp}.${sig}`;
+}
+
+async function requireToken(request, env) {
+  if (!env.TOKEN_SECRET || env.TOKEN_SECRET.length < 32) throw new HttpError(500, 'dienst is niet goed ingesteld');
+  const token = bearer(request) || '';
+  const parts = token.split('.');
+  if (parts.length !== 3 || !RE_PAGE.test(parts[0]) || !/^\d{1,12}$/.test(parts[1])) throw new HttpError(401, 'niet ingelogd');
+  const [pageId, expStr, sig] = parts;
+  if (Number(expStr) < unix()) throw new HttpError(401, 'inlog verlopen');
+  const page = await env.DB.prepare('SELECT id, view_hash, latest_session, last_upload_at, notes FROM pages WHERE id = ?').bind(pageId).first();
+  if (!page) throw new HttpError(401, 'niet ingelogd');
+  const expected = await hmac(env.TOKEN_SECRET, `${pageId}.${expStr}.${page.view_hash}`);
+  if (!safeEqual(expected, sig)) throw new HttpError(401, 'niet ingelogd');
+  return page;
+}
+
+// ---------------------------------------------------------------- lezen voor de site
+
+async function state(env, page) {
+  if (!page.latest_session) return json({ empty: true });
+  const row = await env.DB.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').bind(page.id, page.latest_session).first();
+  if (!row) return json({ empty: true });
+  return raw(`{"lastUploadAt":${page.last_upload_at},"data":${row.data}}`);
+}
+
+async function sessions(env, page) {
+  const { results } = await env.DB.prepare(
+    'SELECT summary FROM sessions WHERE page_id = ? ORDER BY started_at DESC LIMIT ?'
+  ).bind(page.id, MAX_SESSIONS_PER_PAGE).all();
+  return raw(`{"sessions":[${results.map((r) => r.summary).join(',')}]}`);
+}
+
+async function session(env, page, id) {
+  if (!id || !RE_SESSION.test(id)) throw new HttpError(400, 'ongeldige sessie');
+  const row = await env.DB.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').bind(page.id, id).first();
+  if (!row) throw new HttpError(404, 'sessie niet gevonden');
+  return raw(`{"data":${row.data}}`);
+}
+
+async function putNotes(request, env, page) {
+  const body = await readJson(request, MAX_NOTES * 4 + 1024);
+  if (typeof body.notes !== 'string' || body.notes.length > MAX_NOTES) throw new HttpError(400, 'notities zijn te lang');
+  await env.DB.prepare('UPDATE pages SET notes = ? WHERE id = ?').bind(body.notes, page.id).run();
+  return json({ ok: true });
+}
+
+async function deletePage(env, page) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE page_id = ?').bind(page.id),
+    env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(page.id),
+  ]);
+  return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- remmen
+
+async function count(env, key) {
+  const row = await env.DB.prepare('SELECT count, reset_at FROM limits WHERE key = ?').bind(key).first();
+  return row && row.reset_at > unix() ? row : null;
+}
+
+async function assertBelow(env, key, max) {
+  const row = await count(env, key);
+  if (row && row.count >= max) {
+    throw new HttpError(429, 'te veel pogingen, probeer het later opnieuw', { 'Retry-After': String(row.reset_at - unix()) });
+  }
+}
+
+async function bump(env, key, windowSec) {
+  const now = unix();
+  await env.DB.prepare(
+    `INSERT INTO limits (key, count, reset_at) VALUES (?, 1, ?)
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN limits.reset_at < ? THEN 1 ELSE limits.count + 1 END,
+       reset_at = CASE WHEN limits.reset_at < ? THEN excluded.reset_at ELSE limits.reset_at END`
+  ).bind(key, now + windowSec, now, now).run();
+}
+
+async function hit(env, key, max, windowSec, message) {
+  const row = await count(env, key);
+  if (row && row.count >= max) throw new HttpError(429, message, { 'Retry-After': String(row.reset_at - unix()) });
+  await bump(env, key, windowSec);
+}
+
+async function ipKey(request, env) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'onbekend';
+  return (await hmac(env.TOKEN_SECRET || 'dev', `ip:${ip}`)).slice(0, 24);
+}
+
+// ---------------------------------------------------------------- hulp
+
+class HttpError extends Error {
+  constructor(status, message, headers = {}) {
+    super(message);
+    this.status = status;
+    this.headers = headers;
+  }
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get('Origin');
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const headers = { Vary: 'Origin' };
+  if (origin && allowed.includes(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+    headers['Access-Control-Max-Age'] = '86400';
+  }
+  return headers;
+}
+
+function json(obj, status = 200, headers = {}) {
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
+}
+
+function raw(text) {
+  return new Response(text, { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
+function bearer(request) {
+  const h = request.headers.get('Authorization') || '';
+  return h.startsWith('Bearer ') ? h.slice(7).trim() : null;
+}
+
+async function readJson(request, maxBytes) {
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  if (declared > maxBytes) throw new HttpError(413, 'te groot');
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > maxBytes) throw new HttpError(413, 'te groot');
+  try {
+    const v = JSON.parse(new TextDecoder().decode(buf));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
+    return v;
+  } catch {
+    throw new HttpError(400, 'geen geldige JSON');
+  }
+}
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+async function sha256(text) {
+  return hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+}
+
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
+}
+
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const unix = () => Math.floor(Date.now() / 1000);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const clampInt = (v, min, max, fallback) => (Number.isInteger(v) && v >= min && v <= max ? v : fallback);

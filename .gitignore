@@ -1,0 +1,9 @@
+dist/
+bin/
+obj/
+.claude/
+node_modules/
+.wrangler/
+.dev.vars
+*.zip
+.DS_Store
