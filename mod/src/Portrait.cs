@@ -24,8 +24,16 @@ namespace BannerSnort
     /// zo laadt deze klasse ook als zo'n type na een game-update anders heet, en ontstaat de fout
     /// pas bij de eerste aanroep, binnen de try/catch van de aanroeper.
     ///
-    /// Regels: precies één DestroyTexture per CreateTexture, pas nadat het bestand er staat; een
-    /// verzoek blijft nooit staan als de kaart verdwijnt (missie, laadscherm, ander scherm).
+    /// Regels voor het teruggeven aan de cache:
+    /// - Precies één DestroyTexture per geslaagde CreateTexture. Na IsFail, of als CreateTexture
+    ///   zelf een fout gooit, is er niets verkregen en gaan alleen de eigen velden leeg.
+    /// - Nooit DestroyTexture als het spel zijn cache al heeft gewist (IsNativeMemoryCleared) of
+    ///   vervangen; dan gaan ook alleen de eigen velden leeg. Dat geldt voor elke weg naar Release.
+    /// - Requested en Ready: verdwijnt de kaart (missie, laadscherm, ander scherm), dan meteen
+    ///   vrijgeven en later opnieuw proberen.
+    /// - Saving: het spel schrijft misschien nog. Dan blijft het verzoek staan, ook buiten de kaart,
+    ///   tot het bestand klaar is of FileTimeout om is, en pas daarna DestroyTexture. Alleen
+    ///   OnGameEnd geeft tijdens Saving eerder vrij.
     /// </summary>
     internal static class Portrait
     {
@@ -58,6 +66,7 @@ namespace BannerSnort
         private static object _request; // CharacterThumbnailCreationData van het open verzoek
         private static object _manager; // de ThumbnailCacheManager waar het verzoek ligt
         private static object _texture; // Texture van het spel; eigendom van de cache, nooit zelf vrijgeven
+        private static bool _acquired;  // CreateTexture slaagde: er is iets terug te geven
 
         private static string RawPath { get { return System.IO.Path.Combine(Config.Dir, "portrait-render.png"); } }
         internal static string JpegPath { get { return System.IO.Path.Combine(Config.Dir, "portrait.jpg"); } }
@@ -94,7 +103,10 @@ namespace BannerSnort
             Step();
         }
 
-        /// <summary>Vanuit SubModule.OnGameEnd: een open verzoek netjes teruggeven.</summary>
+        /// <summary>
+        /// Vanuit SubModule.OnGameEnd: een open verzoek meteen teruggeven, in elke stap, ook tijdens
+        /// Saving. Release slaat DestroyTexture over als het spel zijn cache al heeft gewist.
+        /// </summary>
         public static void OnGameEnd()
         {
             if (_request != null) CloseRequest("the campaign ended");
@@ -164,6 +176,7 @@ namespace BannerSnort
             _attempts++;
             _request = data;
             _manager = manager;
+            _acquired = false; // pas waar als CreateTexture slaagt; een fout erin laat hem false
             _texture = null;
             _cancelled = false;
             _source = null;
@@ -174,9 +187,11 @@ namespace BannerSnort
             var info = manager.CreateTexture(data);
             if (info.IsFail)
             {
+                // Niets verkregen, dus ook geen DestroyTexture.
                 Abort("the game could not start the render", false);
                 return;
             }
+            _acquired = true;
             if (_stage == Stage.Requested && info.UsingExistingTexture && info.Texture != null)
             {
                 _texture = info.Texture;
@@ -215,10 +230,13 @@ namespace BannerSnort
             _lastSize = -1;
         }
 
+        /// <summary>
+        /// Bewust zonder kaartcontrole: het spel schrijft misschien nog. Alleen een klaar bestand of
+        /// FileTimeout beëindigt deze stap (en OnGameEnd van buitenaf).
+        /// </summary>
         private static void WatchFile()
         {
             var now = DateTime.UtcNow;
-            if (!StillOnMap()) { Abort("left the map while the portrait was being saved", true); return; }
             if (!FileReady(RawPath, now))
             {
                 if (now > _deadline) Abort("no file after " + FileTimeout.TotalSeconds + " s at " + RawPath, false);
@@ -307,37 +325,43 @@ namespace BannerSnort
         }
 
         /// <summary>Het bestand staat er, is niet leeg, groeit niet meer en is niet meer open bij het spel.</summary>
+        /// <remarks>Een fout bij het kijken telt als "nog niet klaar", zodat Saving alleen via klaar of FileTimeout eindigt.</remarks>
         private static bool FileReady(string path, DateTime now)
         {
-            var file = new FileInfo(path);
-            if (!file.Exists || file.Length == 0) { _lastSize = -1; return false; }
-            if (file.Length != _lastSize) { _lastSize = file.Length; _sizeSince = now; return false; }
-            if (now - _sizeSince < FileSettle) return false;
             try
             {
+                var file = new FileInfo(path);
+                if (!file.Exists || file.Length == 0) { _lastSize = -1; return false; }
+                if (file.Length != _lastSize) { _lastSize = file.Length; _sizeSince = now; return false; }
+                if (now - _sizeSince < FileSettle) return false;
                 using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) { }
+                return true;
             }
-            catch (IOException)
+            catch (Exception)
             {
                 return false;
             }
-            return true;
         }
 
         /// <summary>
-        /// Geeft het open verzoek terug aan de cache. Precies één keer per CreateTexture: de velden
-        /// gaan eerst leeg, zodat ook een fout hier geen tweede DestroyTexture oplevert.
+        /// De enige plek met DestroyTexture. Hooguit één keer per geslaagde CreateTexture: de velden
+        /// gaan eerst leeg, zodat ook een fout hier geen tweede aanroep oplevert. Heeft het spel zijn
+        /// cache al gewist of vervangen, of slaagde CreateTexture niet, dan alleen de eigen velden.
         /// </summary>
         private static string Release()
         {
             var data = _request as CharacterThumbnailCreationData;
             var manager = _manager as ThumbnailCacheManager;
+            var acquired = _acquired;
             _request = null;
             _manager = null;
             _texture = null;
+            _acquired = false;
             if (data == null) return "nothing open";
+            if (!acquired) return "not called, the game did not accept the request";
             if (manager == null || !ReferenceEquals(manager, ThumbnailCacheManager.Current))
                 return "skipped, the game replaced its thumbnail cache";
+            if (ThumbnailCacheManager.IsNativeMemoryCleared()) return "skipped, the game cleared its cache";
             return manager.DestroyTexture(data) ? "true" : "false";
         }
 

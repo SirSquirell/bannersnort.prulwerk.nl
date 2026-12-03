@@ -139,7 +139,9 @@ Wat alleen in het spel kan blijken:
 - **Mod:**
   - Instelling `Portrait` in `config.json`, standaard `false`. Reden: een native render kan het spel
     laten crashen buiten try/catch om. **Na een geslaagde test in het spel gaat de standaard naar
-    `true`.**
+    `true`.** Voorwaarde daarvoor: spelers met een ja van vóór het portret krijgen de vraag opnieuw,
+    met het portret erin (een toestemmingsversie in `config.json`). Nu zijn er nog geen andere
+    spelers, dus het kan wachten tot die wissel.
   - Rendert één keer per sessie op de kaart, 5 seconden na aankomst: alleen na het ja van de
     speler, of lokaal met een leeg `Endpoint`. Verlaat je de kaart tijdens het renderen, dan geeft
     de mod het verzoek terug en probeert hij het later opnieuw, hooguit 3 keer per sessie.
@@ -148,6 +150,9 @@ Wat alleen in het spel kan blijken:
     spelproces. Dat staat alleen in het geheugen. Eén uploadpoging per sessie, geen herhaling.
   - Alle View-typen staan in één eigen klasse. Breekt een game-update iets, dan valt dat binnen de
     Guard.
+  - Vrijgeven, na de veiligheidsreview: één `DestroyTexture` per geslaagde `CreateTexture`. Geen
+    `DestroyTexture` als het spel zijn cache al heeft gewist (`IsNativeMemoryCleared`). Tijdens het
+    wegschrijven wacht de mod tot het bestand klaar is, ook als de speler de kaart verlaat.
   - Staat `Portrait` aan, dan noemt de toestemmingsvraag in het spel ook het portret. Een eigen
     vraag komt er niet: het valt onder hetzelfde ja.
 - **Dienst:**
@@ -189,6 +194,8 @@ Wat alleen in het spel kan blijken:
 - R2 of andere losse opslag: vraagt een betaalmethode.
 - Opnieuw renderen binnen een sessie als de uitrusting verandert.
 - Een eigen toestemmingsvraag voor het portret.
+- Het portret op de deellink pas tonen als de eigenaar dat apart aanzet.
+- In de dienst de afmetingen van de JPEG controleren.
 
 ## Clanadviseur (fase 5, wens van Mathijs op 3 december)
 
