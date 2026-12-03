@@ -17,6 +17,8 @@ en alles wat een speler in het spel kan typen komt vroeg of laat op de site tere
 
 Er worden geen echte namen, e-mailadressen, Steam-ID's of gegevens over de pc verzameld. Wel namen
 uit het spel (held, clan, familie, schepen, ook zelfgekozen) en de echte tijdstippen waarop je speelt.
+Zet de speler `Portrait` aan in `config.json`, dan ook een portret van zijn personage zoals het spel
+het rendert (JPEG, hooguit 256 px en 60 kB). Dat staat alleen op zijn eigen pagina en zijn deellink.
 
 ## Sleutels
 
@@ -42,7 +44,7 @@ hergebruik van een bestaand wachtwoord.
 Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst klaar, site nog niet).
 
 - **Wat de link toont:** zonder in te loggen de laatste stand en alle bewaarde sessies, tot 40 en
-  van alle campagnes, met gebeurtenissen en tijdstippen. De site moet dat zeggen op het moment dat
+  van alle campagnes, met gebeurtenissen en tijdstippen, en het portret van de held als dat er is. De site moet dat zeggen op het moment dat
   de speler de link aanzet.
 - **Wat de link niet toont:** de notities, de paginacode, de uploadsleutel en de hash van het
   wachtwoord.
@@ -64,9 +66,11 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Gestolen token | Verloopt na 30 dagen. Wachtwoord wijzigen maakt alle inlogtokens én de deellink direct ongeldig |
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
+| Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
+| Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
-| Dienst volspammen | Maximaal 400 kB per upload, 25 s tussen uploads per pagina, 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
+| Dienst volspammen | Maximaal 400 kB per upload, 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
 | De mod laat het spel crashen of haperen | Elke aanroep afgeschermd, netwerk buiten de game-thread, niets in de save |
@@ -79,10 +83,11 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
-| D1 rijen gelezen | 5 miljoen | Ongeveer 45 per paginabezoek (de sessielijst leest tot 40 rijen) |
-| D1 opslag | 5 GB totaal | Hooguit 40 sessies van maximaal 400 kB per speler |
-| Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload. Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
+| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
+| D1 opslag | 5 GB totaal | Hooguit 40 sessies van maximaal 400 kB per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB |
+| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit 400 kB. Geen extra verzoek |
+| Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
 speeluren per dag. De opslag is de tweede grens: 5 GB is genoeg voor een paar honderd actieve
