@@ -21,7 +21,7 @@ Eigenaar: Mathijs (GitHub `SirSquirell`). Zijn personage heet Adwa. Antwoord in 
 
 | Pad | Wat |
 |---|---|
-| `site/` | De site: Vite + React + Material UI. `.github/workflows/site.yml` bouwt hem en zet hem op GitHub Pages. De ombouw vanaf de oude root-site staat sinds 3 december op branch `ombouw-material` |
+| `site/` | De site: Vite + React + Material UI. `.github/workflows/site.yml` bouwt hem en zet hem op GitHub Pages. Sinds 3 december op `main` (de ombouw kwam van branch `ombouw-material`) |
 | `mod/` | De Bannerlord-mod (C#, net472). Bouwt in GitHub Actions tegen publieke referentiebestanden |
 | `worker/` | De opslagdienst: Cloudflare Worker + D1 |
 | `docs/` | Start, team, plan, ontwerp en veiligheid |
@@ -31,30 +31,18 @@ Deze repo is publiek. Er hoort **nooit** een geheim in: geen uploadsleutel, geen
 `TOKEN_SECRET`, geen Cloudflare-token. De enige echte geheimen zijn `TOKEN_SECRET` (als Worker-secret)
 en per speler `config.json` op hun eigen pc.
 
-## Eerst doen: migratie en uitrol op herman (3 december)
+## Live sinds 3 december
 
-De Cloudflare-connector gaf in de cloudsessie geen tools (vraagt om inloggen), dus de migratie
-voor het portret en de nieuwe uitrol staan nog open. Daarom staat `ombouw-material` nog niet op
-`main` en is de site nog niet live. Op de Mac, vanuit de repo:
-
-```bash
-git fetch origin && git checkout ombouw-material && git pull
-cd worker
-npx wrangler whoami
-npx wrangler d1 execute bannersnort --remote --command "SELECT name FROM pragma_table_info('pages')"
-npx wrangler d1 execute bannersnort --remote --file migrations/0001_portrait.sql
-npx wrangler deploy
-curl -s -X PUT https://bannersnort-api.prijswacht-worker.workers.dev/v1/portrait
-```
-
-- De migratie alleen als `portrait` nog niet in de lijst van de regel ervoor staat. Een tweede
-  keer faalt op "duplicate column". Eerst de migratie, dan pas `deploy`: de nieuwe code leest de
-  kolommen al.
-- De laatste regel moet `{"error":"geen geldige uploadsleutel"}` geven. De oude Worker antwoordt
-  `{"error":"niet ingelogd"}`.
-- Daarna mag een sessie `ombouw-material` naar `main` mergen en pushen. De workflow `site.yml`
-  zet de site dan op Pages. Enforce HTTPS volgt zodra GitHub het certificaat heeft; op
-  3 december serveerde GitHub voor `bannersnort.prulwerk.nl` nog geen eigen certificaat.
+- Dienst: de versie met portret en de uitgebreide sessiesamenvatting draait op
+  `https://bannersnort-api.prijswacht-worker.workers.dev`. De migratie `0001_portrait.sql` is op de
+  live D1 gedraaid (kolommen nagekeken), `TOKEN_SECRET` staat er nog.
+- Site: `ombouw-material` is naar `main` gezet (`48ce05a`); de workflow `site.yml` heeft hem op Pages
+  gezet. Over http komt de pagina; https wacht op het certificaat van GitHub. Daarna moet
+  Mathijs in GitHub zelf Enforce HTTPS aanzetten (Settings → Pages): de Pages-API is vanuit een
+  cloudsessie geblokkeerd. Zolang alleen http werkt, weigert de dienst het inloggen (CORS staat
+  alleen `https://bannersnort.prulwerk.nl` toe). Zo hoort het.
+- Volgende stap, op herman (de game-pc): stap 6 hieronder, echt testen. Het artefact
+  `BannerSnort-module` van de run `build mod` op `main` heeft het adres van de dienst al.
 
 ## Stand van zaken (3 december 2026)
 
@@ -65,20 +53,19 @@ Getest:
   gezet). `GET /v1` en een foute login geven het juiste antwoord. Het adres staat sinds 3 december
   op de vier plekken uit stap 4. CORS-preflight en een foute login met `Origin:
   https://bannersnort.prulwerk.nl` geven de juiste headers. Een latere schemawijziging moet als
-  `ALTER TABLE` op de live database. De live Worker is nog de versie zonder portret (zie hierboven).
+  `ALTER TABLE` op de live database.
 - `worker/` (3 december, later op de dag): ook de clanvelden voor de look, campagnes
   (`/v1/state?campaign=`) en deellinks (`/v1/share`, `/v1/shared/<token>/…`). De
   veiligheidsreview is verwerkt en de tests slagen. Sinds 3 december neemt de sessiesamenvatting
   (`pickKey`) ook `wage`, `food`, `morale`, `prosperity`, `netWorth`, `workshopIncome` en
-  `caravanGold` mee (hooguit 9 kB extra per pagina bij 40 sessies); dat gaat live met de uitrol
-  hierboven.
+  `caravanGold` mee (hooguit 9 kB extra per pagina bij 40 sessies).
 - Site: opnieuw gebouwd in `site/` (Vite, React, MUI, concept Command). Elf looks (zeven culturen,
   drie Empire-rijken, algemeen) plus een look uit de kleuren voor onbekende culturen. Verder
   campagnekeuze, startpagina met privacytekst en de knop "Delete my page". `npm run build` en
   `npm run check` (contrast van elke look in licht en donker) slagen. Bekeken met `?demo=1`,
   `?demo=old` en `?demo=1&look=<sleutel>`, 0 consolefouten. Het adres van de dienst staat erin;
   nog niet in de browser ingelogd met een echte pagina (die bestaat pas na de eerste upload). De
-  workflow `site.yml` is groen op `ombouw-material`, inclusief de controle van de CSP. Delen staat
+  workflow `site.yml` is groen op `main`, inclusief de controle van de CSP en de uitrol naar Pages. Delen staat
   alleen in de dienst, nog niet in de site.
 - Mod: compileert tegen 1.5.7.125802 (workflow `build mod` groen, 0 warnings). Alle game-API's zijn
   nagekeken tegen de referentiebestanden. De clanvelden voor de look en het blok `fleet` (War
@@ -98,8 +85,6 @@ Niet getest:
 - **Het portret is nooit in het spel gerenderd.** `Portrait` staat standaard op `false` in
   `config.json`: een native render kan het spel laten crashen buiten try/catch om. Na een
   geslaagde test door Mathijs gaat de standaard naar `true`; de stappen staan in `docs/start.md`.
-- **De live dienst heeft het portret nog niet.** De migratie en de uitrol staan bovenaan, onder
-  "Eerst doen". De oude Worker werkt ook met de kolommen erbij.
 - **Een bestaande `config.json` met `"Endpoint": ""`** houdt dat lege adres; de nieuwe standaard
   geldt alleen voor een nieuw bestand. Er is nog niemand met zo'n bestand, want de mod is nooit
   gestart. Heb je hem toch lokaal gestart, zet dan het adres in je `config.json` of haal die
@@ -145,7 +130,7 @@ blijven Nederlands.
    4. **Eigen domein invullen** in de Pages-instellingen. Bij een uitrol via Actions telt het
       bestand `CNAME` niet.
    5. **DNS-record:** CNAME `bannersnort` → `sirsquirell.github.io`, `proxied: false`.
-   6. **Later:** Enforce HTTPS.
+   6. **Nog doen (Mathijs):** Enforce HTTPS, zodra GitHub het certificaat heeft.
    Lees eerst de vier regels in die skill. Werk daarna `references/zone.md` bij.
 6. **Echt testen:** spelen, de vraag in het spel met ja beantwoorden, inloggen op de site met de
    paginacode en het wachtwoord uit `config.json`.
@@ -211,6 +196,12 @@ blijven Nederlands.
 
 ## Cloudflare-beheer
 
+- **API-token in een cloudsessie (3 december):** de connector gaf geen tools, dus heeft Mathijs een
+  Cloudflare-token (D1 Edit, Workers Scripts Edit, Account Settings Read) als network secret voor
+  `api.cloudflare.com` in de cloudomgeving gezet. De proxy zet het in elke aanroep. Wrangler werkt
+  dan met `CLOUDFLARE_API_TOKEN=proxy-injected` en `CLOUDFLARE_ACCOUNT_ID` uit `GET /accounts`;
+  D1 kan ook direct via `POST /accounts/<id>/d1/database/<id>/query`. Het token hoort kort te
+  leven; verwijder het in Cloudflare als het werk klaar is.
 - **Connector:** Mathijs heeft op 3 december een Cloudflare-connector gekoppeld. In de cloudsessie
   van 3 december gaf hij geen tools: hij moet opnieuw worden ingelogd in de connector-instellingen
   van claude.ai. Test hem aan het
