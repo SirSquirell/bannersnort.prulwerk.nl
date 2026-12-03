@@ -74,7 +74,7 @@ blijven Nederlands.
    `Endpoint` schrijft de mod alleen `Documents\Mount and Blade II Bannerlord\Configs\BannerSnort\last-upload.json`.
    Vergelijk dat bestand met wat het spel toont. Kijk in `bannersnort.log` voor weggevallen velden.
    Mathijs start het spel, niet Claude.
-3. **Dienst uitrollen** (vraagt eerst akkoord van Mathijs; hij logt zelf in bij Cloudflare):
+3. **Dienst uitrollen (gedaan op 3 december).** Vraagt eerst akkoord van Mathijs; hij logt zelf in bij Cloudflare:
    `cd worker && npx wrangler login`, `npx wrangler d1 create bannersnort`, het `database_id` in
    `wrangler.toml` zetten, `npx wrangler d1 execute bannersnort --remote --file schema.sql`,
    `npx wrangler secret put TOKEN_SECRET` (minstens 32 willekeurige tekens), `npx wrangler deploy`.
@@ -85,7 +85,9 @@ blijven Nederlands.
      adres naast en geen `*.workers.dev`;
    - `EXPECTED_CSP` in `.github/workflows/site.yml`, precies gelijk aan de CSP, anders faalt de
      workflow (met opzet).
-5. **Subdomein aansluiten** volgens de skill `prulwerk-admin`. In deze volgorde:
+5. **Subdomein aansluiten** volgens de skill `prulwerk-admin`. Substap 1 tot en met 5 zijn gedaan
+   op 3 december. Het TXT-record `_github-pages-challenge-sirsquirell` moet blijven staan, want
+   GitHub controleert het opnieuw. De site verschijnt pas na de merge naar `main`. In deze volgorde:
    1. **Domein verifiëren:** verifieer `prulwerk.nl` in de GitHub-instellingen van het account
       (Pages → Verified domains). Dat voorkomt dat iemand anders het subdomein claimt als Pages
       ooit uit staat. Het geldt meteen voor alle subdomeinen.
@@ -158,6 +160,17 @@ blijven Nederlands.
   kwamen er velden bij voor de look (blijft schema 1, alles optioneel): in `clan` de velden
   `cultureId`, `kingdomId`, `color`, `color2`, `kingdomColor`, `kingdomColor2`, `cultureColor`,
   `cultureColor2`; ids als kleine letters, cijfers en `_`, kleuren als `#RRGGBB`.
+
+## Cloudflare-beheer
+
+- **Connector:** Mathijs heeft op 3 december een Cloudflare-connector gekoppeld. Test hem aan het
+  begin van een sessie met een aanroep die alleen leest, bijvoorbeeld de zone `prulwerk.nl`
+  opvragen. Werkt hij, gebruik hem dan voor alle beheertaken: Worker, D1, secrets en DNS.
+- **Zonder connector:**
+  - voor Worker en D1: `npx wrangler` vanuit `worker/` (ingelogd op de Mac van Mathijs);
+  - voor DNS: de dashboard-API via de ingebouwde browser, zoals de skill `prulwerk-admin` het
+    beschrijft.
+- **Altijd:** de vier regels uit die skill. Proxy uit, geen CAA, en de mailrecords niet aanraken.
 
 ## Naslag
 
