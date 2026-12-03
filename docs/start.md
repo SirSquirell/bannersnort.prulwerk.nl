@@ -47,10 +47,11 @@ Klaar als: de workflow `build mod` groen is en het artefact `BannerSnort-module`
 
 ### 2. Pagina in middeleeuwse stijl — site-bouwer
 
-Eerst levert Mathijs echte schermafbeeldingen uit het spel aan (clan, koninkrijk, party,
-encyclopedie) in `docs/ontwerp/spel/`; de regisseur ijkt daar `docs/ontwerp.md` op. Daarna bouwt
-de site-bouwer volgens dat document. Het doel is het clanscherm van het spel, niet de
-Codex-schets: die staat er als voorbeeld van wat te "AI" is. Favicons opnieuw vanuit het embleem
+`docs/ontwerp.md` is geijkt op echte schermen uit het spel; de links staan onderaan dat
+document. De site-bouwer opent ze naast zijn werk en bouwt volgens het document. Het doel is het
+clanscherm van het spel, niet de Codex-schets: die staat er als voorbeeld van wat te "AI" is.
+De kleuren zijn gemeten in kleine JPEG's; als Mathijs thuis een eigen schermafbeelding van het
+clanscherm maakt, ijkt de regisseur ze daar nog één keer op. Favicons opnieuw vanuit het embleem
 (beeldmaker levert zo nodig een vereenvoudigde versie die op 32 pixels leesbaar is).
 Neem mee: de grafieklabels zijn op een telefoon onleesbaar.
 

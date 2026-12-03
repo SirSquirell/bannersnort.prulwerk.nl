@@ -5,48 +5,118 @@ Niet futuristisch, en vooral niet "AI-middeleeuws". Het volgt uitdrukkelijk niet
 prulwerk-huisstijl.
 
 Dit is een richting, geen eindontwerp. De site-bouwer werkt het uit en de regisseur beoordeelt het
-tegen echte schermen uit het spel.
+tegen de schermen uit het spel die onder Bronnen staan.
 
 ## Waar dit op gebaseerd is
 
-Eerlijk over de bron: online is weinig te vinden over de visuele stijl van de Bannerlord-interface.
-De dev blogs van TaleWorlds gaan over het framework (Gauntlet) en over leesbaarheid, niet over
-kleur of letters, en de site van TaleWorlds zelf liet zich niet uitlezen. Wat hieronder staat komt
-uit een beeld van het clanscherm in een gids van gamepressure (klein, 720 pixels breed) en uit
-wat de blogs zeggen over het doel: informatie snel en duidelijk overbrengen.
+Op echte schermafbeeldingen van het spel, bekeken op 3 december 2026: clan, koninkrijk, party,
+quests, inventaris en handel, nederzettingsmenu, gevechtsuitslag, campagnekaart, dialoog en het
+cultuurscherm van de karaktercreatie. De links staan onderaan. De beelden zelf staan niet in deze
+repo: ze zijn van TaleWorlds en van de makers van de gidsen. Open de links naast je werk.
 
-**Eerste taak voor het ontwerp: echte schermafbeeldingen.** Mathijs heeft het spel. Vier
-schermen op volle resolutie zijn een betere bron dan alles hieronder: het clanscherm (alle vier
-de tabs), het koninkrijkscherm, het partyscherm en een pagina uit de encyclopedie. Zet ze in
-`docs/ontwerp/spel/` en werk dit document daarna bij. Ze dienen als referentie; er wordt niets
-uit overgenomen als beeld.
+Wat niet is bevestigd:
+
+- **De kleuren** hieronder zijn gemeten in JPEG's van 720 pixels breed. Ze kloppen op de tint,
+  niet op het cijfer achter de komma.
+- **De lettertypes van het spel** zijn niet nagekeken. Uit het geheugen: Galahad voor titels. Dat
+  doet er weinig toe, want we nemen ze toch niet over.
+- **Encyclopedie** en de tabs Parties, Fiefs en Other van het clanscherm zijn niet gezien.
 
 ## Wat het spel doet
 
-Gezien in het clanscherm:
+### Opbouw van een scherm
 
-- **Vlak en gedempt.** Grote effen vlakken in aardetinten: bijna-zwart als ondergrond, donker
-  olijfbruin voor balken, zandkleur en leerbruin voor rijen. Geen kleurverloop dat opvalt, geen
-  glans, geen gloed.
-- **Balken, geen kaders.** Een lijst is een stapel brede, effen rijen, licht van elkaar
-  gescheiden. Links een klein portret of wapenschild, dan de naam, rechts de status in kleine
-  vette hoofdletters ("HOLDING", "Travelling to …").
-- **Kopjes zitten in de lijst.** Een tussenkop ("Companions (7/7)") is zelf een donkerdere rij met
-  gecentreerde tekst.
-- **Tabs zijn knoppen.** Rechthoekige vlakke plaatjes naast elkaar bovenin; de actieve is lichter,
-  zandgoud met donkere tekst. Geen streepje eronder.
-- **Bovenbalk met naamplaat.** Links het wapenschild en het portret van de leider, in het midden
-  de clannaam op een donkere plaat, rechts de clantier met een voortgangsbalk.
-- **Kleine cijferpanelen.** "Finance" is een donker paneel met een dunne rand: titel gecentreerd,
-  daaronder regels met links het label en rechts het getal met een muntje.
-- **Kleur heeft een taak.** Rood alleen voor iets ingrijpends ("Leave Kingdom"), olijfgroen voor
-  de bevestigknop ("Done"), goud voor geld. De rest is aardetint.
-- **Ornament is schaars.** Eén versiering rond de naamplaat bovenin. De rijen, panelen en knoppen
-  hebben er geen.
-- **Letter.** Een gekalligrafeerde letter met licht uitlopende stokken in crème, voor titels en
-  namen; cijfers en kleine labels in een smalle schreefloze. Uit het geheugen, niet bevestigd:
-  het spel gebruikt Galahad en Fira Sans Extra Condensed. Na te kijken in de lettertypemap van
-  het spel.
+Elk beheerscherm (clan, koninkrijk, party, quests) heeft dezelfde drie lagen:
+
+- **Bovenrand.** In het midden een donkere naamplaat met de schermtitel ("Quests", "Party") of de
+  naam van clan of rijk, in de gekalligrafeerde letter. Die plaat hangt als een schild iets onder
+  de rand uit en heeft links en rechts één klein knoopornament. Dat is het enige ornament op het
+  scherm. Links van de plaat een wapenschild, rechts het portret van de leider met "Leader"
+  eronder, of de clantier met een voortgangsbalk.
+- **Midden.** Links een smalle kolom met een lijst, rechts het detail van wat je links hebt
+  gekozen. De achtergrond is bijna zwart, met rechts soms een vaag, donker geschilderd beeld
+  erachter dat nauwelijks opvalt.
+- **Onderrand.** Een doorlopende donkere balk: links een rij vierkante icoonknoppen (het actieve
+  scherm goud opgelicht), in het midden de knop "Done", rechts een strook met kleine iconen en
+  getallen: goud, invloed, gezondheid, troepen, voedsel, moraal. Die strook staat op elk scherm.
+
+### Lijsten
+
+- Een lijst is een stapel brede, effen rijen in een donker paneel met een dunne, iets lichtere
+  rand. Geen lijnen tussen kolommen, geen afgeronde kaarten.
+- **De gekozen rij is oranjebruin** (gebrand amber, rond `#7D4402`), niet goud en niet omlijnd.
+  Niet-gekozen rijen zijn een donkerder bruin van dezelfde familie (rond `#462601`) of grijsbruin.
+- **Een tussenkop is zelf een rij**: donkerder, tekst gecentreerd, iets groter
+  ("Active Quests", "Companions (7/7)", "Troops (16 / 23)"). In het partyscherm staat er een
+  driehoekje voor om in te klappen.
+- In een rij: links een klein portret of een merkteken (een uitroepteken bij een lopende quest),
+  dan de naam, rechts de status of het getal.
+- Een tabel (koninkrijk, tab Clans) heeft één smalle koprij met kleine labels ("Banner", "Type",
+  "Name", "Influence", "Members", "Fiefs") en daaronder gewone rijen.
+
+### Tabs en knoppen
+
+- **Tabs** zijn brede, lage, vlakke platen naast elkaar onder de naamplaat. Inactief grijsbruin
+  (rond `#554D3C`) met lichte tekst; actief warm goudbruin, duidelijk lichter. Geen streepje
+  eronder.
+- **Bevestigen** ("Done", "Next") is dof olijfgroen (rond `#43431C`), breed, onderaan in het
+  midden, met een puntig uiteinde links en rechts. "Cancel" is dezelfde vorm in bruin.
+- **Ingrijpend** ("Leave Kingdom") is dof rood (rond `#683731`), klein, bovenin.
+
+### Detailkant
+
+- Titel gecentreerd in de gekalligrafeerde letter, eronder een regel klein ("Clan Tier 4").
+- **Sectiekoppen** ("Members", "Fiefs") staan links, in de gekalligrafeerde letter, met een dunne
+  lijn over de volle breedte eronder. Geen kader om de sectie.
+- **Logboek** (quests): een kolom regels met elk een rond bolletje ervoor, de tekst in een smalle
+  schreefloze, en rechtsboven elke regel klein en gedempt hoe lang geleden ("378 days ago").
+  Namen in de lopende tekst zijn blauw, als links.
+- **Voortgang** is een rij losse blokjes of een effen balk in een dunne rand, met het getal
+  eronder ("Nobles to Talk to 5/10").
+- **Cijferpaneel** ("Finance"): klein donker paneel met dunne rand, titel gecentreerd, regels met
+  links het label en rechts het getal met een muntje.
+
+### Uitslag van een gevecht
+
+- Een brede **groene band** met "Victory" bovenaan (rond `#476640`), met aan weerszijden het
+  wapenschild van beide partijen.
+- Daaronder drie gestapelde, halfdoorzichtige regels: "You gained 29.4 renown.",
+  "You gained 24.7 influence.", "You gained 15.2 morale."
+- Onderaan twee tabellen naast elkaar, "Attacker Army" en "Defender Army": een rij iconen als
+  kolomkoppen (gezond, gewond, gedood en zo verder), dan per partij een rij getallen.
+- Links en rechts hangt een lange banier in de kleur van de partij.
+
+Dit is het voorbeeld voor de sessiesamenvatting op de site.
+
+### Kaart en menu's
+
+- **Naamlabels** op de kaart: een donkere, halfdoorzichtige plaat die rechts in een punt
+  uitloopt, met links een wapenschild in de kleur van de factie en de naam in de
+  gekalligrafeerde letter in crème.
+- **Nederzettingsmenu**: een paneel in gedempt staalblauw, het enige koele vlak in het spel. Een
+  korte beschrijving bovenaan, dan een lijst acties met elk een klein icoon ervoor, en onderaan
+  een geschilderde afbeelding van de plaats.
+- **Tooltip**: klein, bijna zwart, labels in goudgeel en waarden in wit, dicht op elkaar.
+- **Dialoog**: crème tekst op een donkere halfdoorzichtige balk met links één kleine gouden krul.
+
+### Karaktercreatie
+
+Het enige scherm met textuur: een paneel in donker olijf dat op steen lijkt, met een
+gecentreerde kopband, dunne lichtere lijnen als rand, geschilderde kaarten in een raster met de
+naam eronder, en een gouden rand om de gekozen kaart. Links een schildering met zachte, rafelige
+randen op bijna zwart. Bonusregels staan in groen.
+
+### Kleur en letter
+
+- **Aards en donker.** Bijna zwart als ondergrond, donker olijfgrijs voor balken, bruin en
+  oranjebruin voor rijen. Verzadigde kleur zit alleen in wapenschilden en banieren.
+- **Kleur heeft een taak.** Oranjebruin is "gekozen", olijfgroen is "bevestigen", groen is
+  winst, rood is ingrijpend, goudgeel is geld en labels in een tooltip, blauw is een naam waar je
+  op kunt klikken.
+- **Twee letters.** Een gekalligrafeerde, met een brede pen geschreven letter in crème voor
+  titels, namen, koppen en knoppen: kleine letters met hoofdletters, nooit alles in kapitalen.
+  Een smalle schreefloze voor lopende tekst, getallen en kleine labels.
+- **Dicht.** Rijen van ongeveer anderhalve regel hoog, weinig wit, veel op één scherm.
 
 ## Waarom de eerste schets ernaast zit
 
@@ -64,25 +134,60 @@ dichte lijsten. Het bestand blijft staan als afschrikvoorbeeld, niet als doel.
 
 ## Vertaling naar de site
 
-- **Opbouw.** Bovenbalk zoals het spel: embleem links, clannaam op een plaat in het midden, de
-  stand ("dag 631, bijgewerkt 10 minuten geleden") rechts. Daaronder de vier tabs als knoppen.
-- **Lijsten in plaats van tabellen waar het kan.** Clanleden, fiefs, oorlogen en quests als
-  brede rijen met de naam links en de status rechts. Een tabel alleen waar je kolommen echt wilt
-  vergelijken (fiefs met vijf getallen).
-- **Cijfers in één paneel.** Goud, troepen, voedsel, moraal, renown en influence niet als acht
-  losse tegels maar als één of twee panelen met regels, zoals "Finance".
-- **Waarschuwingen** als rijen bovenaan, rood of amber alleen in een smalle strook of merkje links.
-- **Kleur.** Uitgangswaarden, te ijken op de echte schermen: ondergrond `#0F0E0B`, balk
-  `#2B2A1E`, rij `#4A3F2A`, rij licht `#6B5A3A`, actieve tab `#B79C5C` met tekst `#1A160E`, tekst
-  `#E6DAB8`, tekst gedempt `#A89A78`, rand `#5A5038`, rood `#8E2F25`, groen `#56602E`, goud
-  `#D0A84A`. Reken het contrast na: crème op de lichtste rij is krap.
-- **Letter.** Vrij beschikbaar en dicht bij het spel: Marcellus voor titels en namen (licht
-  uitlopend, Romeins), Fira Sans Condensed voor cijfers, labels en lopende tekst. Geen Cinzel,
-  geen gotisch schrift, geen "oud perkament"-letter.
-- **Textuur.** Hooguit een nauwelijks zichtbare korrel op de ondergrond. De rijen en panelen
-  blijven effen.
-- **Embleem.** De everzwijnkop op het rode schild (`docs/ontwerp/embleem.png`) is het ene
-  beeldelement. Voor 32 pixels is een vereenvoudigde versie nodig.
+- **Bovenrand.** Embleem links, in het midden de naamplaat met "Adwa" of de clannaam, rechts de
+  clantier met voortgangsbalk. De stand ("dag 631, bijgewerkt 10 minuten geleden") klein onder
+  de naam, zoals "Clan Tier 4" in het spel.
+- **Tabs** nu, sessies, plannen en historie als vlakke platen onder de naamplaat.
+- **Onderrand.** Een vaste balk onderaan met de strook uit het spel: goud, invloed, troepen,
+  voedsel, moraal, elk met een klein icoon. Zo zie je de kerncijfers op elke tab. Op een
+  telefoon mag de strook twee regels worden; de getallen blijven leesbaar.
+- **Tab nu.** Links de lijst (clanleden, parties, fiefs) met tussenkoppen als rij, rechts het
+  detail. Onder 800 pixels komen de kolommen onder elkaar. Cijfers in één of twee panelen zoals
+  "Finance", niet als losse tegels.
+- **Waarschuwingen** als rijen bovenaan de lijst, met een merkteken links zoals het uitroepteken
+  bij een quest. Rood of amber alleen in dat merkteken.
+- **Tab sessies.** Elk gevecht in de vorm van het uitslagscherm: een band in groen (gewonnen) of
+  rood (verloren), de winst in drie korte regels, en twee kolommen met getallen onder iconen.
+  De rest van de sessie als logboek met bolletjes en rechts het tijdstip.
+- **Tab plannen.** Notities als logboek; de invoer in een donker paneel met dunne rand.
+- **Tab historie.** De grafiek sober: één lijn in crème of goud op de donkere ondergrond, dunne
+  hulplijnen, labels in de smalle schreefloze.
+- **Kleur.** Uitgangswaarden, afgeleid van de metingen:
+
+  | Rol | Waarde |
+  |---|---|
+  | Ondergrond | `#0B0A08` |
+  | Paneel | `#191611` |
+  | Balk, tussenkop | `#2B2620` |
+  | Bovenrand, koprij | `#3A3729` |
+  | Rij | `#3B2A14` |
+  | Rij gekozen | `#7D4402` |
+  | Tab inactief | `#554D3C` |
+  | Tab actief | `#A9793A` met tekst `#14100A` |
+  | Rand | `#4A4334` |
+  | Tekst | `#E8DDC0` |
+  | Tekst gedempt | `#A39779` |
+  | Bevestigen | `#4A4C1F` |
+  | Winst | `#476640` |
+  | Ingrijpend | `#7A3A32` |
+  | Geld | `#D9B24C` |
+  | Naam als link | `#7FA6C9` |
+
+  Reken het contrast na voor elke combinatie die je gebruikt. Crème op "rij gekozen" en op de
+  groene band zijn de krappe.
+- **Lichte modus.** Het spel heeft er geen. De site blijft in beide modi donker van opzet; in
+  licht mag de ondergrond een tint omhoog, maar het wordt geen perkament.
+- **Letter.** Van Google Fonts. Voor titels, namen, koppen en knoppen een met de brede pen
+  geschreven letter: zet **Fondamento** en **Marcellus** naast het clanscherm en kies wie het
+  dichtst in de buurt komt en op 14 pixels leesbaar blijft. Voor de rest **Fira Sans Condensed**.
+  Geen Cinzel, geen gotisch schrift, geen "oud perkament"-letter, en nergens een hele regel in
+  kapitalen.
+- **Textuur.** Hooguit een nauwelijks zichtbare korrel op de ondergrond. Rijen, panelen en
+  knoppen blijven effen.
+- **Beeld.** Het embleem (everzwijnkop op het rode schild, `docs/ontwerp/embleem.png`) links
+  bovenin, met een vereenvoudigde versie voor 32 pixels. Verder mag er één geschilderd beeld met
+  zachte randen op de inlogpagina staan, van de beeldmaker. De kleine iconen in de onderrand
+  tekent de site-bouwer zelf als eenvoudige vormen in één kleur.
 
 ## Zo herken je dat het te veel "AI" wordt
 
@@ -90,16 +195,17 @@ Stuur terug als je een van deze ziet:
 
 - hoekornamenten of dubbele gouden randen om gewone blokken;
 - meer dan één ornament per scherm;
-- goud als kleur voor tekst die geen geld of nadruk is;
+- goud als kleur voor tekst die geen geld of label is;
+- een gekozen rij met een gloed of een gouden rand in plaats van een effen andere kleur;
 - kleurverloop, gloed, schaduw onder kaarten, afgeronde hoeken groter dan een paar pixels;
 - perkamentrollen, lakzegels, brandende randen, drop caps;
-- alles gecentreerd, of alles in hoofdletters;
+- alles gecentreerd, of een regel in hoofdletters;
 - een leeg, luchtig scherm: het spel is dicht, deze pagina mag dat ook zijn.
 
 ## Taal
 
-Nederlands, gewone zinnen, droog en feitelijk. Statussen kort, in kleine hoofdletters, zoals het
-spel doet.
+Nederlands, gewone zinnen, droog en feitelijk. Statussen kort, zoals het spel doet
+("onderweg naar Sargot", "in garnizoen").
 
 ## Wat blijft
 
@@ -110,10 +216,26 @@ naar prulwerk.nl staan.
 ## Grenzen
 
 In de sfeer van, niet gekopieerd uit. Geen logo, lettertypebestand, icoon, portret of schermbeeld
-van TaleWorlds op de site. Galahad is een betaald lettertype van Adobe en wordt niet gebruikt.
+van TaleWorlds op de site of in deze repo.
 
 ## Bronnen
 
-- Clanscherm: gids van gamepressure, <https://www.gamepressure.com/mount-blade-ii-bannerlord/clan/zdd3cc>
+Schermen uit de gids van gamepressure (720 pixels breed):
+
+- Clan, met "Finance" en de uitslag van een gevecht: <https://www.gamepressure.com/mount-blade-ii-bannerlord/clan/zdd3cc>
+- Party en rekruteren: <https://www.gamepressure.com/mount-blade-ii-bannerlord/party-management/zdd0ed>
+- Quests en koninkrijk (tab Clans): <https://www.gamepressure.com/mount-blade-ii-bannerlord/how-to-create-your-own-kingdom/zed3fa>
+- Inventaris en handel: <https://www.gamepressure.com/mount-blade-ii-bannerlord/how-to-trade-profitably/zad213>
+- Nederzettingsmenu en tooltip: <https://www.gamepressure.com/mount-blade-ii-bannerlord/how-to-buy-workshop/z1d34f>
+- Dialoog: <https://www.gamepressure.com/mount-blade-ii-bannerlord/faction/zdd351>
+
+Op volle resolutie, uit gidsen op Steam:
+
+- Campagnekaart met naamlabels en onderbalk: <https://steamcommunity.com/sharedfiles/filedetails/?id=2042902036>
+- Karaktercreatie, cultuurscherm: <https://steamcommunity.com/sharedfiles/filedetails/?id=2079773855>
+- Dialoogregels: <https://steamcommunity.com/sharedfiles/filedetails/?id=3204038800>
+
+Achtergrond:
+
 - TaleWorlds dev blog over het koninkrijkscherm, <https://www.taleworlds.com/en/Games/Bannerlord/Blog/72>
 - TaleWorlds dev blog over Gauntlet, <https://www.taleworlds.com/en/Games/Bannerlord/Blog/81>

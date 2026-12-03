@@ -80,8 +80,8 @@ Niet getest:
 - **Site:** gamedata alleen via `textContent`. Geen inline script of style (CSP). Kleuren alleen in
   het `:root`-blok.
 - **Stijl:** deze site volgt **niet** de prulwerk-huisstijl. Mathijs wil dat hij past bij de
-  look en feel van Bannerlord of een vergelijkbare middeleeuwse game: aards, warm donkerbruin,
-  perkament, oud goud, ossenbloedrood, schreefletters. Niet futuristisch, wel gewoon goed bruikbaar.
+  look en feel van Bannerlord: bijna zwart, olijfgrijs en bruin, effen rijen, één ornament per
+  scherm. Het mag er niet "AI-middeleeuws" uitzien; `docs/ontwerp.md` is leidend. Niet futuristisch, wel gewoon goed bruikbaar.
   Eigen ontwerp in die sfeer; geen logo's, lettertypes of beelden van TaleWorlds overnemen.
   Het embleem is een everzwijnkop (de "snort") op een rood schild.
 - **Schema:** de payload heeft `schema: 1`. Een wijziging die oude mods breekt krijgt een nieuw

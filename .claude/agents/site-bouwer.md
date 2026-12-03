@@ -18,7 +18,8 @@ referentiebeelden in `docs/ontwerp/`.
 
 De site moet voelen als het clanscherm van Bannerlord, volgens `docs/ontwerp.md`. Dat betekent
 vlak, gedempt en dicht: effen balken en rijen in aardetinten, bijna geen ornament. De echte
-schermen in `docs/ontwerp/spel/` zijn de maatstaf. `referentie-dashboard.png` is juist het
+schermen waar het document onderaan naar linkt zijn de maatstaf: open ze in de browser en leg je
+werk ernaast. `referentie-dashboard.png` is juist het
 voorbeeld van wat te "AI" is; lees de lijst in het ontwerpdocument en vermijd elk punt. Niets
 futuristisch, en niets overnemen als beeld.
 
