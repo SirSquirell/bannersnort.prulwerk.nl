@@ -72,7 +72,7 @@ function AlertGrid({ items, sx }) {
 
 export default function Now({ mobile }) {
   const theme = useTheme();
-  const { snap, data, look } = useApp();
+  const { snap, data, look, portrait } = useApp();
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
   const tier = tierInfo(snap);
@@ -88,7 +88,7 @@ export default function Now({ mobile }) {
 
   return (
     <Stack spacing={3}>
-      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tier} />
+      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tier} portrait={portrait} heroName={heroName} />
 
       {list.length ? (
         <Box component="section" aria-label={T.alert.heading}>

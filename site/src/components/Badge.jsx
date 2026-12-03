@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Box from '@mui/material/Box';
 import { imgUrl, hasImage } from '../theme/images.js';
 import { T } from '../text.js';
@@ -22,6 +23,28 @@ export function Logo({ size = 48, alt = '' }) {
         <Box component="img" src={boar} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
       ) : null}
     </Box>
+  );
+}
+
+// Het portret van de eigen held, zoals het spel het rendert, in de vorm en ring van de badge.
+// Geen portret, of laadt het niet (geen echte JPEG): dan gewoon de badge. src is al nagekeken (portraitUrl).
+export function Portrait({ src, alt = '', size = 48 }) {
+  const [failed, setFailed] = useState(null);
+  if (!src || failed === src) return <Logo size={size} />;
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      onError={() => setFailed(src)}
+      sx={{
+        width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block', flexShrink: 0,
+        bgcolor: 'badge.disc', boxShadow: ring,
+        transition: (t) => t.transitions.create('box-shadow', { duration: t.transitions.duration.enteringScreen, easing: t.transitions.easing.easeOut }),
+      }}
+    />
   );
 }
 

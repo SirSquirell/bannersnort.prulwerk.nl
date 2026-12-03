@@ -88,6 +88,7 @@ const en = {
     privacyHeading: 'Privacy',
     privacy: [
       'Sent: the state of your clan and events from your campaign, such as battles, trades and births. That includes names from the game, also names you chose yourself (such as those of your ships), and the times at which you play.',
+      'Only if you turn it on in the mod: a picture of your character, made by the game. It is shown only on your page and on your share link.',
       'Never sent: your name, e-mail address, Steam account or anything about your PC.',
       'Nothing leaves your PC until you say yes in the game. Without that yes the mod only writes a file on your own PC.',
       'Your page is stored with a small storage service on Cloudflare. Only someone with your page code and password can see it.',

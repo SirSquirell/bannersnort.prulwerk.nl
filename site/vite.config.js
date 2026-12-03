@@ -5,13 +5,15 @@ import react from '@vitejs/plugin-react';
 // Stijlen mogen inline omdat Material UI (emotion) ze zo invoegt (besloten 3 december).
 // connect-src: alleen 'self' zolang API in src/config.js leeg is. Bij de uitrol komt hier het exacte
 // adres van de dienst bij (geen jokerteken), en in .github/workflows/site.yml dezelfde CSP.
-// img-src zonder data:, de bundel bevat geen enkele data:-URI (assetsInlineLimit: 0).
+// img-src met data: alleen voor het portret van de held: de dienst stuurt het als base64-JPEG en de site
+// maakt er pas een data:image/jpeg-URL van als het strikt base64 is (portraitUrl in src/api.js). De bundel
+// zelf bevat geen enkele data:-URI (assetsInlineLimit: 0).
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  "img-src 'self'",
+  "img-src 'self' data:",
   "connect-src 'self'",
   "manifest-src 'self'",
   "base-uri 'none'",

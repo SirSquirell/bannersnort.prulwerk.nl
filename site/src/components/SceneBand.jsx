@@ -8,14 +8,14 @@ import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { Logo } from './Badge.jsx';
+import { Portrait } from './Badge.jsx';
 import Ornament from './Ornament.jsx';
 import { NUM, displaySx, clampLines } from './bits.jsx';
 import { rgba, sceneFor, VEIL, SCENE_FALLBACK } from '../theme/index.js';
 import { T } from '../text.js';
 import { n } from '../format.js';
 
-export default function SceneBand({ mobile, title, overline, sub, tier }) {
+export default function SceneBand({ mobile, title, overline, sub, tier, portrait, heroName }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const scene = sceneFor(theme.kit, dark);
@@ -65,7 +65,8 @@ export default function SceneBand({ mobile, title, overline, sub, tier }) {
         <Box sx={{ position: 'absolute', inset: 0, background: `${floor}, ${veil}` }} />
         <Stack direction="row" alignItems="center" spacing={mobile ? 2 : 3}
           sx={{ position: 'relative', flex: 1, py: 2, px: { xs: 2, md: 4 }, maxWidth: { xs: '100%', md: '72%', lg: '52%' } }}>
-          <Logo size={mobile ? 56 : 88} />
+          {/* Het portret van de held als de dienst er een meestuurt, anders de badge. */}
+          <Portrait src={portrait} alt={heroName || ''} size={mobile ? 56 : 88} />
           <Box sx={{ minWidth: 0 }}>
             {overline ? <Typography variant="overline" color="text.secondary" component="div" sx={{ lineHeight: 1.4 }} noWrap>{overline}</Typography> : null}
             <Typography component="h2" title={title} sx={displaySx({ fontSize: mobile ? '1.25rem' : '1.875rem', lineHeight: 1.15, ...clampLines(2) })}>{title}</Typography>

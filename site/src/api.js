@@ -81,6 +81,15 @@ export async function api(path, opts = {}) {
   try { return obj(await res.json()); } catch { return {}; }
 }
 
+// Het portret uit het antwoord van /v1/state: een JPEG van hooguit 60 kB als base64 (81920 tekens).
+// Alleen strikt base64 wordt een data:-URL, al het andere geeft null (dan de badge). De waarde komt
+// verder nergens terecht: niet in een class, een style of localStorage.
+const PORTRAIT_MAX = 81920;
+export function portraitUrl(v) {
+  if (typeof v !== 'string' || v.length > PORTRAIT_MAX || !/^[A-Za-z0-9+/]+={0,2}$/.test(v)) return null;
+  return 'data:image/jpeg;base64,' + v;
+}
+
 export const getState = () => api('/v1/state');
 export const getCampaignState = (id) => api('/v1/state?campaign=' + encodeURIComponent(id));
 export const getSession = (id) => api('/v1/session?id=' + encodeURIComponent(id));

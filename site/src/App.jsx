@@ -12,7 +12,7 @@ import Fade from '@mui/material/Fade';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { AppCtx } from './context.js';
 import {
-  DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, putNotes, deletePage,
+  DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, putNotes, deletePage, portraitUrl,
 } from './api.js';
 import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/index.js';
 import { loadDisplayFont } from './theme/fonts.js';
@@ -98,7 +98,8 @@ export default function App() {
   const [page, setPage] = useState('now');
   const [sessions, setSessions] = useState([]);
   const [campKey, setCampKey] = useState(null);
-  const [camp, setCamp] = useState({ data: null, lastUploadAt: 0 });
+  // portrait: de data:-URL van het portret, of null (zie portraitUrl in api.js).
+  const [camp, setCamp] = useState({ data: null, lastUploadAt: 0, portrait: null });
   const [sessionData, setSessionData] = useState({});
   const [notes, setNotes] = useState('');
   const [loadingAll, setLoadingAll] = useState(false);
@@ -120,18 +121,21 @@ export default function App() {
   const remember = (id, data) => setSessionData((prev) => (prev[id] ? prev : { ...prev, [id]: data }));
 
   // Volledige upload van een campagne: uit de allerlaatste upload als die erbij hoort, anders apart.
+  // Het portret komt mee uit /v1/state; de dienst laat het weg als het bij een andere campagne hoort.
+  // Een losse sessie uit /v1/session heeft geen portret.
   const fetchCampaign = useCallback(async (c) => {
     const latest = latestRef.current;
     const latestData = latest && !latest.empty ? obj(latest.data) : null;
-    if (!c) return { data: latestData, lastUploadAt: latest ? latest.lastUploadAt : 0 };
-    if (latestData && campaignKey(obj(latestData.session).campaignId) === c.key) return { data: latestData, lastUploadAt: latest.lastUploadAt };
+    const latestPortrait = latestData ? portraitUrl(latest.portrait) : null;
+    if (!c) return { data: latestData, lastUploadAt: latest ? latest.lastUploadAt : 0, portrait: latestPortrait };
+    if (latestData && campaignKey(obj(latestData.session).campaignId) === c.key) return { data: latestData, lastUploadAt: latest.lastUploadAt, portrait: latestPortrait };
     if (c.key === EARLIER) {
       const r = await getSession(c.latest.id);
-      return { data: obj(r.data), lastUploadAt: c.lastPlayed };
+      return { data: obj(r.data), lastUploadAt: c.lastPlayed, portrait: null };
     }
     const r = await getCampaignState(c.key);
     if (r.empty) return null;
-    return { data: obj(r.data), lastUploadAt: c.lastPlayed || r.lastUploadAt };
+    return { data: obj(r.data), lastUploadAt: c.lastPlayed || r.lastUploadAt, portrait: portraitUrl(r.portrait) };
   }, []);
 
   // De look wisselt pas als de data er is, samen met de inhoud. start() zet zelf vooraf al een look.
@@ -144,13 +148,13 @@ export default function App() {
       chosen = null;
     }
     const data = got.data;
-    if (!data || !data.snapshot) { setCamp({ data: null, lastUploadAt: 0 }); setPhase('empty'); return; }
+    if (!data || !data.snapshot) { setCamp({ data: null, lastUploadAt: 0, portrait: null }); setPhase('empty'); return; }
     const sid = obj(data.session).id;
     if (typeof sid === 'string') remember(sid, data);
     const snap = obj(data.snapshot);
     applyLook(pickLook(obj(snap.clan), obj(snap.hero)));
     setCampKey(chosen ? chosen.key : campaignKey(obj(data.session).campaignId));
-    setCamp({ data, lastUploadAt: got.lastUploadAt });
+    setCamp({ data, lastUploadAt: got.lastUploadAt, portrait: got.portrait });
     setPhase('ready');
   }, [fetchCampaign, applyLook]);
 
@@ -255,7 +259,7 @@ export default function App() {
     setDeleteOpen(false);
     setLook(GENERIC);
     setSessions([]);
-    setCamp({ data: null, lastUploadAt: 0 });
+    setCamp({ data: null, lastUploadAt: 0, portrait: null });
     setPhase('login');
   };
 
@@ -327,7 +331,7 @@ export default function App() {
     const Tab = TABS[page];
     const ctx = {
       snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
-      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id,
+      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait,
     };
     const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
     content = (
