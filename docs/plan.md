@@ -90,6 +90,105 @@ logregels) zijn Engels, omdat de mod publiek gaat.
 - **Prijzen per stad.** Vraagt een eigen opslag per bezochte stad; komt in fase 5.
 - **Inkomsten en uitgaven per post.** De signatuur van het financiënmodel wisselt per versie.
 
+## Portret van de hoofdheld (3 december)
+
+Wens van Mathijs: in de herokaart een portret van zijn eigen personage met harnas, in plaats van de
+badge. Een render van het eigen personage mag alleen op de pagina van die speler en zijn deellink
+(zie `CLAUDE.md`, "Stijl").
+
+### Poort A: kan het? Ja, netjes
+
+Nagezocht in `Bannerlord.ReferenceAssemblies.Core` en `Bannerlord.ReferenceAssemblies.Native`,
+beide 1.5.7.125802 (`ref/net472`). In die bestanden zijn alle methoden leeggemaakt: de signaturen
+kloppen, maar wat een methode doet is afgeleid uit typen en namen.
+
+| Stap | Signatuur | Waar |
+|---|---|---|
+| Mag het nu | `ThumbnailCacheManager.Current` (static), `ThumbnailCacheManager.IsNativeMemoryCleared()` (static) | Native, `TaleWorlds.MountAndBlade.View.dll`, `TaleWorlds.MountAndBlade.View.Tableaus` |
+| | `Mission.Current`, `GameStateManager.Current.ActiveState` is `MapState` | Core, `TaleWorlds.MountAndBlade.dll`, `TaleWorlds.Core.dll`, `TaleWorlds.CampaignSystem.dll` |
+| Personagecode | `CampaignUIHelper.GetCharacterCode(CharacterObject character, bool useCivilian)` → `CharacterCode` | Core, `TaleWorlds.CampaignSystem.ViewModelCollection.dll` |
+| Render aanvragen | `new CharacterThumbnailCreationData(CharacterCode, Action<Texture> setAction, Action cancelAction, bool isBig, int customSizeX = -1, int customSizeY = -1)` | Native, View.dll, `...Tableaus.Thumbnails` |
+| | `ThumbnailCacheManager.CreateTexture(ThumbnailCreationData)` → `TextureCreationInfo` (`IsSuccess`, `UsingExistingTexture`, `Texture`) | Native, View.dll |
+| Naar bestand | `Texture.SaveToFile(string path, bool isRelativePath)` | Core, `TaleWorlds.Engine.dll` |
+| Vrijgeven | `ThumbnailCacheManager.DestroyTexture(ThumbnailCreationData)` → `bool` | Native, View.dll |
+| Tikken | `MBSubModuleBase.OnApplicationTick(float dt)` (protected virtual) | Core, `TaleWorlds.MountAndBlade.dll` |
+
+Dit is dezelfde cache waaruit het clanscherm zijn portretten haalt. Geen Harmony, geen waarde in
+het spel gewijzigd, niets in de save. Het enige effect: één extra plek in de gedeelde cache.
+
+Afgevallen:
+- `TableauCacheManager` bestaat niet meer in 1.5.7.
+- Een eigen `ThumbnailCreatorView`: de terugmelding loopt via een openbaar statisch veld van het spel,
+  en dat zou de mod moeten overschrijven.
+- `ImageIdentifier`: geeft alleen een id door, rendert niets.
+- `Texture.GetPixelData(byte[])`: heeft geen lengteparameter. Bij een te kleine buffer schrijft de
+  engine buiten de buffer, en dat valt buiten try/catch.
+
+Thread en timing: alles op de game-thread. Het resultaat komt over meerdere frames terug via
+`setAction` of `cancelAction`, of meteen als de texture al in de cache zat. Daarna gaat het
+schalen en coderen naar JPEG (`System.Drawing`) op een achtergrondthread.
+
+Wat alleen in het spel kan blijken:
+- of de cache op de kaart beschikbaar is;
+- de maat en het formaat van wat `SaveToFile` schrijft, en of de achtergrond doorzichtig is;
+- of het beeld kort hapert;
+- of het clanscherm daarna nog gewoon portretten toont.
+
+### Poort B: keuzes
+
+- **Mod:**
+  - Instelling `Portrait` in `config.json`, standaard `false`. Reden: een native render kan het spel
+    laten crashen buiten try/catch om. **Na een geslaagde test in het spel gaat de standaard naar
+    `true`.**
+  - Rendert één keer per sessie op de kaart: alleen na het ja van de speler, of lokaal met een leeg
+    `Endpoint`.
+  - JPEG van hooguit 256 px en 60 kB, altijd ook als `portrait.jpg` naast `last-upload.json`.
+  - Uploadt alleen als de bytes anders zijn dan de vorige geslaagde upload in dit spelproces. Dat
+    staat alleen in het geheugen. Eén poging per sessie, geen herhaling.
+  - Alle View-typen staan in één eigen klasse. Breekt een game-update iets, dan valt dat binnen de
+    Guard.
+  - Staat `Portrait` aan, dan noemt de toestemmingsvraag in het spel ook het portret. Een eigen
+    vraag komt er niet: het valt onder hetzelfde ja.
+- **Dienst:**
+  - `PUT /v1/portrait?page=…&campaign=…` met de uploadsleutel. Neemt alleen JPEG aan (`FF D8 FF`),
+    hooguit 60 kB, hooguit eens per 10 minuten per pagina.
+  - Maakt nooit een pagina aan.
+  - Eén portret per pagina in kolommen van `pages`, dat overschreven wordt.
+  - De state (ook via de deellink) geeft het mee als base64-veld `portrait`. Er komt geen extra
+    route of verzoek bij.
+- **Campagne erbij (eigen keuze, afwijking van "één portret per pagina, punt"):**
+  - De dienst bewaart bij het portret van welke campagne het is, en geeft het alleen mee bij een
+    sessie van die campagne.
+  - Reden: één pagina kan meerdere campagnes hebben, en de site heeft een campagnekeuze. Zonder
+    dit staat in campagne B het gezicht van de held uit campagne A.
+  - Kosten: één kolom en één queryparameter.
+- **Site:**
+  - In de herokaart het portret in plaats van de badge, zelfde maat, alt-tekst de naam van de held.
+  - Zonder portret blijft de badge. Dat geldt ook als het veld niet past of het beeld niet laadt.
+  - CSP: `img-src 'self' data:`. De privacytekst noemt het portret.
+  - De demo heeft geen portret.
+
+### Aannames per speler
+
+- Elke speler heeft een hoofdheld, man of vrouw, van elke cultuur. De render komt uit het spel, dus
+  de site hoeft daar niets van te weten.
+- Uitrusting uit mods rendert zoals het spel hem rendert.
+- Mislukt de render, dan is er geen portret en blijft de badge.
+- Een speler zonder het ja in het spel stuurt niets. Met een leeg `Endpoint` komt het portret alleen
+  lokaal in `portrait.jpg`.
+- Een speler met meerdere campagnes ziet per campagne alleen het portret van die campagne. Na een
+  wissel van campagne in hetzelfde spelproces rendert de mod opnieuw.
+- Sterft de held en speel je verder als erfgenaam, dan klopt het portret pas weer in de volgende
+  sessie. Er wordt één keer per sessie gerenderd.
+
+### Bewust niet (ideeën voor later)
+
+- Een render van de clanbanner, of een badge in de bannerkleuren.
+- Een geschiedenis van portretten.
+- R2 of andere losse opslag: vraagt een betaalmethode.
+- Opnieuw renderen binnen een sessie als de uitrusting verandert.
+- Een eigen toestemmingsvraag voor het portret.
+
 ## Clanadviseur (fase 5, wens van Mathijs op 3 december)
 
 De tab Plans krijgt een adviseur: bovenaan één voorgestelde volgende stap, daaronder drie tot vijf

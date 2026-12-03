@@ -68,6 +68,15 @@ Klaar als: het spel start, `last-upload.json` klopt met wat het spel toont, en
 `bannersnort.log` geen weggevallen velden meldt. Wat wegvalt gaat terug naar de mod-bouwer.
 Vóór de eerste start: kopie van `Game Saves` maken.
 
+Daarna apart het portret: `"Portrait": true` in `config.json`, spel opnieuw starten, een campagne
+laden en een halve minuut op de kaart blijven. Klaar als:
+- `portrait.jpg` naast `last-upload.json` staat en je held met harnas toont;
+- het beeld niet merkbaar hapert;
+- het clanscherm daarna nog gewoon portretten toont;
+- `bannersnort.log` de regels van het portret laat zien.
+
+Crasht het spel, zet `Portrait` dan terug op `false` en stuur het log naar de mod-bouwer.
+
 ### 4. Dienst uitrollen — regisseur met Mathijs, na veiligheidsreview
 
 Eerst de veiligheidsreviewer over `worker/` en het uploaddeel van de mod. Daarna de stappen uit
