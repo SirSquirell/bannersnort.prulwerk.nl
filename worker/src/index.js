@@ -15,9 +15,12 @@ const LOGIN_FAILS_PER_IP = 8;           // per 15 minuten, per pagina
 const LOGIN_FAILS_PER_PAGE = 60;        // per uur, alle IP's samen
 const INACTIVE_DAYS = 120;
 const MAX_NOTES = 20000;
+const SHARE_CREATES_PER_HOUR = 20;      // nieuwe deellinks per pagina per uur
+const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
+const RE_SHARE = /^[A-Za-z0-9_-]{43}$/;
 const RE_HASH = /^[0-9a-f]{64}$/;
 
 export default {
@@ -27,13 +30,14 @@ export default {
     try {
       const res = await route(request, env);
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-      res.headers.set('Cache-Control', 'no-store');
+      if (!res.headers.has('Cache-Control')) res.headers.set('Cache-Control', 'no-store');
       res.headers.set('X-Content-Type-Options', 'nosniff');
       return res;
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status, { ...cors, ...e.headers });
+      const safe = { ...cors, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+      if (e instanceof HttpError) return json({ error: e.message }, e.status, { ...safe, ...e.headers });
       console.error(e && e.stack ? e.stack : e);
-      return json({ error: 'interne fout' }, 500, cors);
+      return json({ error: 'interne fout' }, 500, safe);
     }
   },
 
@@ -57,11 +61,23 @@ async function route(request, env) {
   if (path === '/v1/ingest' && m === 'POST') return ingest(request, env);
   if (path === '/v1/login' && m === 'POST') return login(request, env);
 
+  // Openbare spiegel (alleen lezen) via deellink-token in het pad. Notities zitten hier nooit in.
+  const sh = path.match(/^\/v1\/shared\/([^/]+)\/(state|sessions|session)$/);
+  if (sh) {
+    if (m !== 'GET') throw new HttpError(405, 'alleen lezen');
+    return shared(request, env, url, sh[1], sh[2]);
+  }
+
+  if (path.startsWith('/v1/shared/')) throw new HttpError(404, 'onbekend pad');
+
   // Alles hieronder vereist een geldige inlogtoken van de site.
   const page = await requireToken(request, env);
-  if (path === '/v1/state' && m === 'GET') return state(env, page);
+  if (path === '/v1/state' && m === 'GET') return state(env, page, url.searchParams.get('campaign'));
   if (path === '/v1/sessions' && m === 'GET') return sessions(env, page);
   if (path === '/v1/session' && m === 'GET') return session(env, page, url.searchParams.get('id'));
+  if (path === '/v1/share' && m === 'GET') return shareStatus(env, page);
+  if (path === '/v1/share' && m === 'POST') return shareCreate(env, page);
+  if (path === '/v1/share' && m === 'DELETE') return shareDelete(env, page);
   if (path === '/v1/notes' && m === 'GET') return json({ notes: page.notes });
   if (path === '/v1/notes' && m === 'PUT') return putNotes(request, env, page);
   if (path === '/v1/page' && m === 'DELETE') return deletePage(env, page);
@@ -107,12 +123,16 @@ async function ingest(request, env) {
   const wait = page.last_upload_at + MIN_UPLOAD_INTERVAL - now;
   if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
 
+  for (const e of s.events) {
+    // Alleen de scheepsevents hebben een hullId; wat er niet in de vorm past wordt weggelaten.
+    if (e && (e.type === 'shipGained' || e.type === 'shipLost') && e.hullId !== undefined && !(typeof e.hullId === 'string' && RE_ID.test(e.hullId))) delete e.hullId;
+  }
   const startedAt = clampInt(s.startedAt, 0, now + 300, now);
   const data = {
     receivedAt: now,
     mod: str(body.mod, 20),
     session: { id: s.id, campaignId: str(s.campaignId, 80), startedAt, start: s.start || {}, events: s.events, series: s.series || [] },
-    snapshot: body.snapshot,
+    snapshot: cleanSnapshot(body.snapshot),
   };
   const summary = summarize(data);
 
@@ -122,8 +142,13 @@ async function ingest(request, env) {
       `INSERT INTO sessions (page_id, id, started_at, updated_at, summary, data) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (page_id, id) DO UPDATE SET updated_at = excluded.updated_at, summary = excluded.summary, data = excluded.data`
     ).bind(pageId, s.id, startedAt, now, JSON.stringify(summary), JSON.stringify(data)),
-    env.DB.prepare('UPDATE pages SET last_upload_at = ?, latest_session = ?, view_hash = ? WHERE id = ?')
-      .bind(now, s.id, body.viewHash, pageId),
+    // Een ander wachtwoord (viewHash) zet de deellink uit. SQLite rekent in de SET met de oude waarden.
+    env.DB.prepare(
+      `UPDATE pages SET last_upload_at = ?, latest_session = ?,
+         share_hash = CASE WHEN view_hash = ? THEN share_hash ELSE NULL END,
+         share_created_at = CASE WHEN view_hash = ? THEN share_created_at ELSE NULL END,
+         view_hash = ? WHERE id = ?`
+    ).bind(now, s.id, body.viewHash, body.viewHash, body.viewHash, pageId),
   ];
   if (!existing) {
     stmts.push(env.DB.prepare(
@@ -142,11 +167,14 @@ function summarize(data) {
   const snap = data.snapshot;
   return {
     id: data.session.id,
-    campaignId: data.session.campaignId,
+    ...(data.session.campaignId ? { campaignId: data.session.campaignId } : {}),
     startedAt: data.session.startedAt,
     updatedAt: data.receivedAt,
     character: str(snap.hero && snap.hero.name, 80),
     clan: str(snap.clan && snap.clan.name, 80),
+    // Alleen deze twee clanvelden: de site kiest er de look mee zonder de volledige upload te laden.
+    ...(snap.clan && snap.clan.cultureId ? { cultureId: snap.clan.cultureId } : {}),
+    ...(snap.clan && snap.clan.kingdomId ? { kingdomId: snap.clan.kingdomId } : {}),
     start: pickKey(data.session.start),
     end: pickKey(snap.key),
     battles: battles.length,
@@ -156,6 +184,38 @@ function summarize(data) {
     tradeBalance: trades.reduce((sum, t) => sum + num(t.earned) - num(t.spent), 0),
     events: ev.length,
   };
+}
+
+// Optionele uiterlijkvelden in snapshot.clan. Een veld in een andere vorm wordt weggelaten, de upload niet geweigerd.
+const RE_ID = /^[a-z0-9_]{1,40}$/;
+const RE_COLOR = /^#[0-9a-fA-F]{6}$/;
+const CLAN_COLORS = ['color', 'color2', 'kingdomColor', 'kingdomColor2', 'cultureColor', 'cultureColor2'];
+
+function cleanSnapshot(snap) {
+  const fleet = cleanFleet(snap.fleet);
+  if (fleet !== snap.fleet) snap = { ...snap, fleet };
+  if (!snap.clan || typeof snap.clan !== 'object' || Array.isArray(snap.clan)) return snap;
+  const clan = { ...snap.clan };
+  if (typeof clan.cultureId !== 'string' || !RE_ID.test(clan.cultureId)) delete clan.cultureId;
+  if (clan.kingdomId !== null && (typeof clan.kingdomId !== 'string' || !RE_ID.test(clan.kingdomId))) delete clan.kingdomId;
+  for (const f of CLAN_COLORS) {
+    if (typeof clan[f] === 'string' && RE_COLOR.test(clan[f])) clan[f] = clan[f].toLowerCase();
+    else delete clan[f];
+  }
+  return { ...snap, clan };
+}
+
+function cleanFleet(fleet) {
+  if (!fleet || typeof fleet !== 'object' || !Array.isArray(fleet.ships)) return fleet;
+  const ships = fleet.ships.map((sh) => {
+    if (!sh || typeof sh !== 'object') return sh;
+    const out = { ...sh };
+    for (const f of ['hullId', 'class']) {
+      if (out[f] !== undefined && !(typeof out[f] === 'string' && RE_ID.test(out[f]))) delete out[f];
+    }
+    return out;
+  });
+  return { ...fleet, ships };
 }
 
 function pickKey(k) {
@@ -188,8 +248,11 @@ async function login(request, env) {
   // Ook zonder pagina een vergelijking doen, zodat het antwoord niet verraadt of de code bestaat.
   const ok = safeEqual(page ? page.view_hash : '0'.repeat(64), given) && !!page;
   if (!ok) {
-    await bump(env, kIp, 900);
-    await bump(env, kPage, 3600);
+    // De paginacode is openbaar: een verzonnen code mag geen schrijfacties kosten.
+    if (page) {
+      await bump(env, kIp, 900);
+      await bump(env, kPage, 3600);
+    }
     throw new HttpError(401, 'paginacode of wachtwoord klopt niet');
   }
   const exp = now + TOKEN_TTL;
@@ -219,7 +282,16 @@ async function requireToken(request, env) {
 
 // ---------------------------------------------------------------- lezen voor de site
 
-async function state(env, page) {
+async function state(env, page, campaign) {
+  if (campaign !== null && campaign !== undefined) {
+    // Laatste upload van één campagne. campaignId staat in de samenvatting; maximaal 40 rijen per pagina, dus geen index nodig.
+    if (typeof campaign !== 'string' || campaign.length < 1 || campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
+    const row = await env.DB.prepare(
+      "SELECT data, updated_at FROM sessions WHERE page_id = ? AND json_extract(summary, '$.campaignId') = ? ORDER BY updated_at DESC LIMIT 1"
+    ).bind(page.id, campaign).first();
+    if (!row) return json({ empty: true });
+    return raw(`{"lastUploadAt":${row.updated_at},"data":${row.data}}`);
+  }
   if (!page.latest_session) return json({ empty: true });
   const row = await env.DB.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').bind(page.id, page.latest_session).first();
   if (!row) return json({ empty: true });
@@ -253,6 +325,46 @@ async function deletePage(env, page) {
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(page.id),
   ]);
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- deellinks
+
+async function shareStatus(env, page) {
+  const row = await env.DB.prepare('SELECT share_hash, share_created_at FROM pages WHERE id = ?').bind(page.id).first();
+  const on = !!(row && row.share_hash);
+  return json(on ? { enabled: true, createdAt: row.share_created_at } : { enabled: false });
+}
+
+async function shareCreate(env, page) {
+  await hit(env, `sc:${page.id}`, SHARE_CREATES_PER_HOUR, 3600, 'te veel nieuwe deellinks, probeer het later opnieuw');
+  const bytes = crypto.getRandomValues(new Uint8Array(32)); // 256 bit
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  // Overschrijft de vorige hash: de oude link is daarmee meteen ongeldig. Alleen de hash wordt bewaard.
+  await env.DB.prepare('UPDATE pages SET share_hash = ?, share_created_at = ? WHERE id = ?')
+    .bind(await sha256(`share:${token}`), unix(), page.id).run();
+  return json({ token, path: `/v1/shared/${token}` });
+}
+
+async function shareDelete(env, page) {
+  await env.DB.prepare('UPDATE pages SET share_hash = NULL, share_created_at = NULL WHERE id = ? AND share_hash IS NOT NULL').bind(page.id).run();
+  return json({ ok: true });
+}
+
+async function shared(request, env, url, token, what) {
+  // Bewust geen rem: een token van 256 bit valt niet te raden en een rem kost schrijfacties.
+  const hash = RE_SHARE.test(token) ? await sha256(`share:${token}`) : null;
+  const page = hash
+    ? await env.DB.prepare('SELECT id, latest_session, last_upload_at, share_hash FROM pages WHERE share_hash = ?').bind(hash).first()
+    : null;
+  if (!page || !safeEqual(page.share_hash, hash)) {
+    throw new HttpError(404, 'deellink bestaat niet (meer)');
+  }
+  const res = what === 'state' ? await state(env, page, url.searchParams.get('campaign'))
+    : what === 'sessions' ? await sessions(env, page)
+    : await session(env, page, url.searchParams.get('id'));
+  res.headers.set('Cache-Control', `private, max-age=${PUBLIC_MAX_AGE}`);
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return res;
 }
 
 // ---------------------------------------------------------------- remmen
@@ -309,6 +421,7 @@ function corsHeaders(request, env) {
     headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
     headers['Access-Control-Max-Age'] = '86400';
+    headers['Access-Control-Expose-Headers'] = 'Retry-After';
   }
   return headers;
 }

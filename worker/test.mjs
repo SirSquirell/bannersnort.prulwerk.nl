@@ -69,6 +69,42 @@ assert.equal(r.status, 413, 'te grote upload');
 r = await call('POST', '/v1/ingest', { body: '{kapot', auth: KEY });
 assert.equal(r.status, 400, 'kapotte JSON');
 
+// --- uiterlijkvelden in clan
+const stateClan = async (over) => {
+  forgetThrottle();
+  const base = upload();
+  const res = await call('POST', '/v1/ingest', { auth: KEY, body: { ...base, snapshot: { ...base.snapshot, clan: over } } });
+  assert.equal(res.status, 200, 'upload met clanvelden wordt niet geweigerd');
+  const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE page_id = ?').get(PAGE);
+  return { clan: JSON.parse(row.data).snapshot.clan, summary: JSON.parse(row.summary) };
+};
+let c = await stateClan({ name: 'Adwa', cultureId: 'aserai', kingdomId: 'battania', color: '#AABBCC', color2: '#112233',
+  kingdomColor: '#Ff00aa', kingdomColor2: '#000000', cultureColor: '#123abc', cultureColor2: '#FFFFFF' });
+assert.deepEqual(c.clan, { name: 'Adwa', cultureId: 'aserai', kingdomId: 'battania', color: '#aabbcc', color2: '#112233',
+  kingdomColor: '#ff00aa', kingdomColor2: '#000000', cultureColor: '#123abc', cultureColor2: '#ffffff' }, 'geldige waarden komen door, kleuren in kleine letters');
+assert.equal(c.summary.cultureId, 'aserai');
+assert.equal(c.summary.kingdomId, 'battania');
+c = await stateClan({ name: 'Adwa', cultureId: 'aserai', kingdomId: null });
+assert.equal(c.clan.kingdomId, null, 'kingdomId null blijft null');
+assert.equal(c.summary.kingdomId, undefined);
+c = await stateClan({ name: 'Adwa', cultureId: '<script>', kingdomId: 'Aserai Culture', color: '#12345', color2: 'red',
+  kingdomColor: 123, kingdomColor2: '#12345g', cultureColor: ['#aabbcc'], cultureColor2: '#aabbccdd' });
+assert.deepEqual(c.clan, { name: 'Adwa' }, 'foute waarden worden weggelaten');
+assert.equal(c.summary.cultureId, undefined);
+assert.equal(c.summary.kingdomId, undefined);
+c = await stateClan({ name: 'Adwa', cultureId: 'a'.repeat(41), kingdomId: 5 });
+assert.deepEqual(c.clan, { name: 'Adwa' }, 'te lange of niet-tekst id weggelaten');
+c = await stateClan({ name: 'Adwa', cultureId: 'a'.repeat(40) });
+assert.equal(c.clan.cultureId, 'a'.repeat(40), 'precies 40 tekens mag');
+c = await stateClan('geen object');
+assert.equal(c.clan, 'geen object', 'clan zonder object blijft ongemoeid (oud gedrag)');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload() });
+assert.equal(r.status, 200, 'oude upload zonder de velden werkt');
+let old = JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ?').get(PAGE).data);
+assert.deepEqual(old.snapshot.clan, { name: '<img src=x onerror=alert(1)>' }, 'oude upload ongewijzigd opgeslagen');
+forgetThrottle();
+
 // --- inloggen
 r = await call('POST', '/v1/login', { body: { page: PAGE, password: 'fout-wachtwoord' } });
 assert.equal(r.status, 401);
@@ -98,6 +134,97 @@ assert.equal(r.status, 200);
 r = await call('GET', "/v1/session?id=x' OR 1=1 --", { auth: token });
 assert.equal(r.status, 400, 'rare sessiecode geweigerd');
 
+// --- campagnes
+r = await call('GET', '/v1/sessions', { auth: token });
+assert.equal(r.data.sessions[0].campaignId, 'c1', 'campaignId in de samenvatting');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ session: { ...upload().session, id: '20261204-100000-zzz999', campaignId: 'c2' }, snapshot: { key: { day: 99 }, hero: { name: 'Tweede' } } }) });
+assert.equal(r.status, 200);
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ session: { ...upload().session, id: '20261204-110000-nocamp1', campaignId: undefined } }) });
+assert.equal(r.status, 200);
+r = await call('GET', '/v1/sessions', { auth: token });
+assert.equal(r.data.sessions.find((x) => x.id === '20261204-110000-nocamp1').campaignId, undefined, 'zonder campagne geen veld');
+r = await call('GET', '/v1/state?campaign=c2', { auth: token });
+assert.equal(r.data.data.snapshot.hero.name, 'Tweede', 'laatste snapshot van campagne c2');
+r = await call('GET', '/v1/state?campaign=c1', { auth: token });
+assert.equal(r.data.data.snapshot.hero.name, 'Adwa', 'laatste snapshot van campagne c1');
+r = await call('GET', '/v1/state?campaign=bestaatniet', { auth: token });
+assert.equal(r.data.empty, true);
+r = await call('GET', '/v1/state?campaign=' + 'x'.repeat(81), { auth: token });
+assert.equal(r.status, 400, 'te lange campagne');
+r = await call('GET', "/v1/state?campaign=' OR 1=1 --", { auth: token });
+assert.equal(r.data.empty, true, 'campagne is gebonden parameter');
+
+// --- deellinks
+r = await call('GET', '/v1/share');
+assert.equal(r.status, 401, 'deelstatus vereist inlog');
+r = await call('GET', '/v1/share', { auth: token });
+assert.equal(r.data.enabled, false, 'standaard uit');
+r = await call('POST', '/v1/share', { auth: token });
+assert.equal(r.status, 200);
+const share1 = r.data.token;
+assert.match(share1, /^[A-Za-z0-9_-]{43}$/, '256 bit base64url');
+assert.ok(!JSON.stringify(sqlite.prepare('SELECT * FROM pages').all()).includes(share1), 'token zelf niet opgeslagen');
+r = await call('GET', '/v1/share', { auth: token });
+assert.equal(r.data.enabled, true);
+await call('PUT', '/v1/notes', { auth: token, body: { notes: 'GEHEIME-NOTITIE' } });
+for (const [path, key] of [['state', 'data'], ['sessions', 'sessions'], ['session?id=20261203-190500-abc123', 'data'], ['state?campaign=c2', 'data']]) {
+  r = await call('GET', `/v1/shared/${share1}/${path}`);
+  assert.equal(r.status, 200, `openbare ${path} werkt zonder inlog`);
+  assert.ok(r.data[key], `openbare ${path} geeft data`);
+  assert.ok(!JSON.stringify(r.data).includes('GEHEIME-NOTITIE'), 'notities komen nooit mee');
+  assert.equal(r.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.equal(r.headers.get('Cache-Control'), 'private, max-age=30');
+}
+r = await call('GET', '/v1/shared/' + share1 + '/notes');
+assert.equal(r.status, 404, 'geen openbare notities-route');
+r = await call('GET', '/v1/notes', { auth: share1 });
+assert.equal(r.status, 401, 'deeltoken is geen inlogtoken');
+r = await call('PUT', `/v1/shared/${share1}/state`, { body: {} });
+assert.equal(r.status, 405, 'alleen lezen');
+r = await call('GET', `/v1/shared/${share1}/state`);
+for (const path of ['state', 'sessions', 'session?id=20261203-190500-abc123', 'state?campaign=c2']) {
+  const res = await worker.fetch(new Request(`https://api.test/v1/shared/${share1}/${path}`), env);
+  const text = await res.text();
+  assert.ok(!text.includes(viewHash(PAGE, PASS)) && !text.includes(KEY) && !text.includes(PAGE), `geen hash, sleutel of paginacode in antwoord van ${path}`);
+  assert.ok(!/[0-9a-f]{64}/.test(text), 'geen 64-hex waarde in een openbaar antwoord');
+}
+r = await call('POST', '/v1/share', { auth: token });
+const share2 = r.data.token;
+assert.notEqual(share1, share2);
+r = await call('GET', `/v1/shared/${share1}/state`);
+assert.equal(r.status, 404, 'oude link ongeldig na nieuwe');
+r = await call('GET', `/v1/shared/${share2}/state`);
+assert.equal(r.status, 200);
+r = await call('DELETE', '/v1/share', { auth: token });
+assert.equal(r.status, 200);
+r = await call('GET', `/v1/shared/${share2}/state`);
+assert.equal(r.status, 404, 'uitgezet is meteen dood');
+r = await call('GET', '/v1/share', { auth: token });
+assert.equal(r.data.enabled, false);
+r = await call('GET', '/v1/shared/kort/state');
+assert.equal(r.status, 404, 'vorm klopt niet');
+// foute tokens kosten niets: geen rem, geen schrijfactie
+const limitsBefore = sqlite.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(count), 0) AS n FROM limits').get();
+for (let i = 0; i < 40; i++) {
+  r = await call('GET', `/v1/shared/${'A'.repeat(42)}${i % 10}/state`, { ip: '6.6.6.6' });
+  assert.equal(r.status, 404);
+}
+assert.deepEqual(sqlite.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(count), 0) AS n FROM limits').get(), limitsBefore, 'een misser schrijft niets');
+r = await call('POST', '/v1/share', { auth: token });
+const share3 = r.data.token;
+r = await call('GET', `/v1/shared/${share3}/state`, { ip: '6.6.6.6' });
+assert.equal(r.status, 200, 'na veel missers kan hetzelfde adres gewoon kijken');
+r = await call('GET', '/v1/state?campaign=c2', { auth: token });
+assert.equal(r.status, 200);
+// aanmaken is geremd
+for (let i = 0; i < 25; i++) r = await call('POST', '/v1/share', { auth: token });
+assert.equal(r.status, 429, 'te veel nieuwe deellinks per uur');
+sqlite.exec("DELETE FROM limits WHERE key LIKE 'sc:%'");
+r = await call('POST', '/v1/share', { auth: token });
+const shareLast = r.data.token; // blijft aan tot het verwijderen van de pagina verderop
+
 // --- notities
 r = await call('PUT', '/v1/notes', { auth: token, body: { notes: 'usek castle: gouverneur' } });
 assert.equal(r.status, 200);
@@ -112,6 +239,16 @@ r = await call('POST', '/v1/ingest', { auth: 'Q'.repeat(40), body: upload({ page
 assert.equal(r.status, 200);
 r = await call('POST', '/v1/login', { body: { page: PAGE2, password: 'ander-wachtwoord' } });
 const token2 = r.data.token;
+// een tweede pagina deelt: zijn link ziet alleen pagina 2, en de link van pagina 1 blijft van pagina 1
+r = await call('POST', '/v1/share', { auth: token2 });
+const sharePage2 = r.data.token;
+r = await call('GET', `/v1/shared/${sharePage2}/state?campaign=c2`);
+assert.equal(r.data.empty, true, 'link van pagina 2 ziet campagne c2 van pagina 1 niet');
+r = await call('GET', `/v1/shared/${shareLast}/state?campaign=c2`);
+assert.equal(r.data.data.snapshot.hero.name, 'Tweede', 'link van pagina 1 blijft pagina 1 tonen');
+r = await call('DELETE', '/v1/share', { auth: token2 });
+r = await call('GET', `/v1/shared/${shareLast}/state`);
+assert.equal(r.status, 200, 'uitzetten bij pagina 2 raakt pagina 1 niet');
 r = await call('GET', '/v1/notes', { auth: token2 });
 assert.equal(r.data.notes, '', 'notities van een ander zijn niet zichtbaar');
 r = await call('GET', '/v1/state', { auth: token.replace(PAGE, PAGE2) });
@@ -123,14 +260,64 @@ r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewH
 assert.equal(r.status, 200);
 r = await call('GET', '/v1/state', { auth: token });
 assert.equal(r.status, 401, 'oude token vervalt na wachtwoordwijziging');
+r = await call('GET', `/v1/shared/${shareLast}/state`);
+assert.equal(r.status, 404, 'wachtwoord wijzigen zet de deellink uit');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1') }) });
+assert.equal(r.status, 200);
 
 // --- rem op inlogpogingen
 for (let i = 0; i < 8; i++) await call('POST', '/v1/login', { body: { page: PAGE, password: `gok-${i}` }, ip: '9.9.9.9' });
 r = await call('POST', '/v1/login', { body: { page: PAGE, password: 'nieuw-wachtwoord-1' }, ip: '9.9.9.9' });
 assert.equal(r.status, 429, 'na 8 missers op slot voor dat adres, ook met het goede wachtwoord');
+assert.equal(r.headers.get('Access-Control-Expose-Headers'), 'Retry-After', 'browser mag Retry-After lezen bij een 429');
 r = await call('POST', '/v1/login', { body: { page: PAGE, password: 'nieuw-wachtwoord-1' }, ip: '8.8.8.8' });
 assert.equal(r.status, 200, 'een ander adres kan nog wel inloggen');
 const token3 = r.data.token;
+
+// verzonnen paginacode kost geen schrijfacties, bestaande wel
+const lim = () => sqlite.prepare('SELECT COUNT(*) AS c, COALESCE(SUM(count), 0) AS n FROM limits').get();
+const l0 = lim();
+for (let i = 0; i < 5; i++) {
+  r = await call('POST', '/v1/login', { body: { page: 'QQQQQQQQQQQQQQQ' + (i + 2), password: 'fout-wachtwoord' }, ip: '3.3.3.3' });
+  assert.equal(r.status, 401);
+}
+assert.deepEqual(lim(), l0, 'inlogpogingen op verzonnen code schrijven niets');
+await call('POST', '/v1/login', { body: { page: PAGE, password: 'fout-wachtwoord' }, ip: '3.3.3.3' });
+assert.notDeepEqual(lim(), l0, 'misser op bestaande pagina telt wel');
+
+// foutantwoorden
+r = await call('GET', '/v1/state');
+assert.equal(r.status, 401);
+assert.equal(r.headers.get('Cache-Control'), 'no-store');
+assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+r = await call('GET', '/v1/shared/kort/state');
+assert.equal(r.status, 404);
+assert.equal(r.headers.get('Cache-Control'), 'no-store');
+assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+
+// uitzetten van een al uitgezette link schrijft niets
+const chg = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
+await call('DELETE', '/v1/share', { auth: token3 });
+const t0 = chg();
+r = await call('DELETE', '/v1/share', { auth: token3 });
+assert.equal(r.status, 200);
+assert.equal(chg(), t0, 'DELETE /v1/share op een al uitgezette link schrijft niets');
+
+// hullId en class
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({
+  viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'),
+  session: { ...upload().session, events: [
+    { type: 'shipGained', hullId: 'dromon_hull', hull: 'Dromon' }, { type: 'shipLost', hullId: '<img>' }, { type: 'shipLost', hullId: 5 },
+    { type: 'battle', hullId: '<keep>' }, '<script>', null, { type: 'shipGained' } ] },
+  snapshot: { key: {}, clan: { name: 'x' }, fleet: { ships: [
+    { name: 'a', hullId: 'dromon_hull', class: 'heavy' }, { name: 'b', hullId: 'Bad Id', class: '<x>' }, { hullId: null, class: 7 }, 'raar', null ] } } }) });
+assert.equal(r.status, 200);
+const stored = JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, '20261203-190500-abc123').data);
+assert.deepEqual(stored.session.events.slice(0, 3).map((e) => e.hullId), ['dromon_hull', undefined, undefined], 'foute hullId op scheepsevents weggelaten');
+assert.equal(stored.session.events[3].hullId, '<keep>', 'andere eventtypen blijven ongemoeid');
+assert.deepEqual(stored.snapshot.fleet.ships, [{ name: 'a', hullId: 'dromon_hull', class: 'heavy' }, { name: 'b' }, {}, 'raar', null], 'schepen: foute hullId en class weggelaten');
 
 // --- rem op nieuwe pagina's per adres
 let last;
@@ -154,8 +341,16 @@ sqlite.exec(`UPDATE pages SET last_upload_at = ${Math.floor(Date.now() / 1000)}`
 sqlite.exec(`UPDATE pages SET last_upload_at = 1 WHERE id = '${PAGE2}'`);
 await worker.scheduled({}, env);
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM pages WHERE id = ?').get(PAGE2).c, 0, 'inactieve pagina opgeruimd');
+r = await call('POST', '/v1/share', { auth: token3 });
+const shareLast2 = r.data.token;
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1') }) });
+r = await call('GET', `/v1/shared/${shareLast2}/state`);
+assert.equal(r.status, 200, 'zelfde wachtwoord bij upload laat de deellink staan');
 r = await call('DELETE', '/v1/page', { auth: token3 });
 assert.equal(r.status, 200);
+r = await call('GET', `/v1/shared/${shareLast2}/state`, { ip: '4.4.4.4' });
+assert.equal(r.status, 404, 'pagina verwijderen ruimt de deellink op');
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(PAGE).c, 0, 'eigen data gewist');
 
 console.log('alle tests geslaagd');

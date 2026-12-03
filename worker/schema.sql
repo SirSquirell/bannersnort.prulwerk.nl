@@ -8,8 +8,12 @@ CREATE TABLE IF NOT EXISTS pages (
   created_at      INTEGER NOT NULL,
   last_upload_at  INTEGER NOT NULL,
   latest_session  TEXT,
-  notes           TEXT NOT NULL DEFAULT ''
+  notes           TEXT NOT NULL DEFAULT '',
+  share_hash      TEXT,                  -- sha256 van het deellink-token (token zelf wordt niet bewaard); NULL = deellink uit
+  share_created_at INTEGER
 );
+
+CREATE INDEX IF NOT EXISTS pages_by_share ON pages (share_hash);
 
 CREATE TABLE IF NOT EXISTS sessions (
   page_id     TEXT NOT NULL,
