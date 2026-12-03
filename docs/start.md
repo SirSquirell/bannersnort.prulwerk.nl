@@ -124,8 +124,20 @@ gebouwd wordt.
 ### Open: banksaldo uit de bankmod — mod-bouwer, alleen op herman (Windows game-pc)
 
 Mathijs speelt met een bankmod en wil het saldo meetellen in het totale vermogen. Dit kan niet in
-de cloud: de DLL van die mod staat alleen op herman onder `Modules\`. Daar eerder al doorzocht;
-zoek uit welke klasse en welk veld het saldo bevat.
+de cloud: de DLL van die mod staat alleen op herman.
+
+Uitgezocht op 3 december op herman (alleen-lezen-reflectie, niets uitgevoerd):
+- De bankmod is **Simple Bank**, module-id `SimpleBank`, v1.5.7.0, uit de Steam Workshop
+  (`steamapps\workshop\content\261550\2886479768`, dus niet onder `Modules\`). DLL `SimpleBank.dll`,
+  assembly `SimpleBank`.
+- Het saldo: `Birke.BankCampaignBehavior.Bank` (publiek, **statisch**) geeft een `Birke.Bank`; daarin
+  `Saldo` (publiek, `int`). In code: `Type.GetType("Birke.BankCampaignBehavior, SimpleBank")`, dan
+  property `Bank` met `BindingFlags.Public | BindingFlags.Static`, `GetValue(null)`, en daarvan
+  `Saldo`. Is het type er niet of is `Bank` null (nog geen campagne), dan blijft `bank` weg.
+- Lenen kan (`CanDoLoan`, `MaxLoanAmount`), maar `Bank` heeft geen apart veld voor schuld.
+  Aanname: een lening maakt `Saldo` negatief. Nog niet in het spel nagekeken; tot dan telt de mod
+  een negatief `Saldo` gewoon mee in `netWorth`.
+- Er staat ook `BannerLord.Banks` op herman, maar die staat uit in de launcher. Niet uitgezocht.
 
 Afspraak: veld `bank` in elk dagpunt van de reeks, opgeteld bij `netWorth`. Alleen lezen, via
 reflectie, zonder harde verwijzing naar die mod en zonder Harmony. Is de mod niet geladen of is het
