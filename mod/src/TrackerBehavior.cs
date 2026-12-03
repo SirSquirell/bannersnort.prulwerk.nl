@@ -257,7 +257,7 @@ namespace BannerSnort
             if (side == null) return o;
             if (side.LeaderParty != null) o["leader"] = side.LeaderParty.Name.ToString();
             o["remaining"] = side.TroopCount;
-            o["casualties"] = side.Casualties;
+            o["casualties"] = side.TroopCasualties; // 1.5.7: Casualties is gesplitst in TroopCasualties en ShipCasualties
             var names = new JArray();
             foreach (var p in side.Parties.Take(8)) names.Add(p.Party.Name.ToString());
             o["parties"] = names;

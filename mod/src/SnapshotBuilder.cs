@@ -88,7 +88,8 @@ namespace BannerSnort
         private static JArray TopSkills(Hero h, int count)
         {
             var arr = new JArray();
-            var top = Skills.All
+            // 1.5.7: Skills staat in de namespace TaleWorlds.CampaignSystem.Extensions.
+            var top = TaleWorlds.CampaignSystem.Extensions.Skills.All
                 .Select(s => new { Name = S(s.Name), Value = h.GetSkillValue(s) })
                 .Where(s => s.Value > 0)
                 .OrderByDescending(s => s.Value)
@@ -108,7 +109,7 @@ namespace BannerSnort
             Try(o, "kingdom", () => c.Kingdom == null ? null : S(c.Kingdom.Name));
             Try(o, "isMercenary", () => c.IsUnderMercenaryService);
             Try(o, "parties", () => c.WarPartyComponents.Count);
-            Try(o, "partyLimit", () => c.CommanderLimit);
+            Try(o, "partyLimit", () => c.WarPartyLimit); // 1.5.7: CommanderLimit heet nu WarPartyLimit
             Try(o, "companions", () => c.Companions.Count);
             Try(o, "companionLimit", () => c.CompanionLimit);
             return o;
