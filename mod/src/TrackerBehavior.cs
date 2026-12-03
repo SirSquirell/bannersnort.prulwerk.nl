@@ -143,9 +143,19 @@ namespace BannerSnort
 
         private static void AskConsent(Config cfg)
         {
+            // Het standaardadres van de dienst tonen we niet; een eigen Endpoint wel, want dan gaat
+            // de data naar een andere server en moet de speler dat zien.
+            var isDefault = string.Equals(
+                (cfg.Endpoint ?? "").Trim().TrimEnd('/'),
+                Config.DefaultEndpoint.TrimEnd('/'),
+                StringComparison.OrdinalIgnoreCase);
+            var where = isDefault
+                ? "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) so you can view it at " +
+                  Config.SiteUrl + "."
+                : "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) to " +
+                  cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + ".";
             var text =
-                "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) to " +
-                cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + "." +
+                where +
                 (cfg.Portrait ? " It also sends an image of your character, as the game renders it." : "") + "\n\n" +
                 "No Steam name, e-mail address or information about your PC is sent. " +
                 "Your password and page code are stored in:\n" + Config.FilePath + "\n\n" +
