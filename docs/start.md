@@ -75,6 +75,14 @@ laden en een halve minuut op de kaart blijven. Klaar als:
 - het clanscherm daarna nog gewoon portretten toont;
 - `bannersnort.log` de regels van het portret laat zien.
 
+Daarna de randgevallen, elk vanaf een nieuw geladen save, binnen 20 seconden na aankomst op de
+kaart:
+1. een gevecht beginnen;
+2. een stad in gaan;
+3. met Esc naar het hoofdmenu gaan.
+
+Open daarna steeds het clanscherm en kijk of de portretten er nog staan.
+
 Crasht het spel, zet `Portrait` dan terug op `false` en stuur het log naar de mod-bouwer.
 
 ### 4. Dienst uitrollen — regisseur met Mathijs, na veiligheidsreview

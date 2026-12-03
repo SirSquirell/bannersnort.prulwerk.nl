@@ -56,6 +56,10 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
   een oude kopie tonen (`private, max-age=30`). Verder verloopt de link niet.
 - **Ingrijpen door de beheerder:**
   `npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET share_hash = NULL WHERE id = '<paginacode>'"`.
+  Een portret weghalen:
+  `npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET portrait = NULL, portrait_campaign = NULL WHERE id = '<paginacode>'"`.
+  Beide helpen maar kort tegen iemand die het met opzet doet: hij maakt een nieuwe link (20 per uur)
+  en zet elke 10 minuten een nieuw portret. Blokkeren van één pagina bestaat nog niet.
 
 ## Dreigingen en maatregelen
 
@@ -67,6 +71,7 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
 | Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
+| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. Zolang de site geen deellinks toont, is het beeld alleen als base64 in JSON op het adres van de dienst te zien. Op de site wordt het een rondje van 56 of 88 px. Resterend: blokkeren van één pagina moet er zijn vóór de site deellinks toont (zie de lijst hieronder). Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
@@ -85,13 +90,16 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
 | D1 rijen geschreven | 100.000 | Ongeveer 3 per upload. Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
-| D1 opslag | 5 GB totaal | Hooguit 40 sessies van maximaal 400 kB per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB |
+| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 400 kB per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit 400 kB. Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
-speeluren per dag. De opslag is de tweede grens: 5 GB is genoeg voor een paar honderd actieve
-spelers bij volle sessies, in de praktijk meer omdat een sessie zelden 400 kB haalt. Komt een van
+speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
+op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy
+weigerde de documentatie van Cloudflare. Klopt het, dan is één database vol bij ongeveer 31
+pagina's met volle sessies (40 × 400 kB), in de praktijk later omdat een sessie zelden 400 kB haalt.
+Het portret voegt hooguit 80 kB per pagina toe. Komt een van
 beide in zicht, dan zijn de knoppen: langere tijd tussen uploads (de dienst kan `minInterval`
 teruggeven), minder sessies bewaren, eerder opruimen.
 
@@ -107,7 +115,13 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
 - [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
-- [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren.
+- [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren. Moet er zijn vóór de
+      site deellinks toont: via een deellink kan iemand een zelfgekozen portret laten zien.
+- [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
+      aanvaller kan nu met ongeveer 31 eigen pagina's de database vullen, en met ongeveer 10 de
+      schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want
+      `ipKey` gebruikt het volledige adres en met IPv6 heeft een aanvaller er veel. Dit bestond al
+      vóór het portret.
 - [ ] Uitloggen trekt het token alleen in de browser in; een gekopieerd token blijft 30 dagen
       geldig, tot een nieuw wachtwoord. Overwegen: een route "log overal uit" die de tokengeneratie
       per pagina ophoogt, of een kortere `TOKEN_TTL`.

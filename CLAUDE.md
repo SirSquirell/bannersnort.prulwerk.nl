@@ -155,6 +155,8 @@ blijven Nederlands.
 - **Site:** gamedata alleen als tekst renderen: in React nooit `dangerouslySetInnerHTML` of
   `innerHTML`. Geen inline script; scripts blijven `'self'`. Stijlen mogen inline
   (`style-src 'self' 'unsafe-inline'`) omdat Material UI ze zo invoegt (besloten 3 december).
+  Beelden mogen ook als `data:` (`img-src 'self' data:`), alleen voor het portret van de held en
+  alleen via `portraitUrl` in `site/src/api.js` (besloten 3 december).
   Kleuren alleen in de cultuurkits van de themabouwer. Lettertypes zelf gehost; geen externe hosts
   behalve de dienst.
 - **Stijl (gekozen op 3 december 2026):** Material UI, concept Command: een donker dashboard met
