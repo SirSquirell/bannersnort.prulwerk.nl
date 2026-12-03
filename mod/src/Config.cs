@@ -13,10 +13,11 @@ namespace BannerSnort
     public class Config
     {
         /// <summary>
-        /// Het adres van de opslagdienst. Leeg = alleen lokaal wegschrijven, niets uploaden.
-        /// Wordt ingevuld zodra de Worker is uitgerold. Spelers kunnen hier hun eigen dienst zetten.
+        /// Het adres van de uitgerolde opslagdienst, zonder slash erachter. Zet je Endpoint in
+        /// config.json leeg, dan schrijft de mod alleen lokaal weg en uploadt niets.
+        /// Spelers kunnen hier hun eigen dienst zetten.
         /// </summary>
-        public const string DefaultEndpoint = "";
+        public const string DefaultEndpoint = "https://bannersnort-api.prijswacht-worker.workers.dev";
 
         public const string SiteUrl = "https://bannersnort.prulwerk.nl/";
 

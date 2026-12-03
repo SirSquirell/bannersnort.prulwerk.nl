@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react';
 
 // De CSP van de gebouwde site. Alleen in de build: de React-plugin zet in dev een inline script neer.
 // Stijlen mogen inline omdat Material UI (emotion) ze zo invoegt (besloten 3 december).
-// connect-src: alleen 'self' zolang API in src/config.js leeg is. Bij de uitrol komt hier het exacte
-// adres van de dienst bij (geen jokerteken), en in .github/workflows/site.yml dezelfde CSP.
+// connect-src: 'self' en het exacte adres van de dienst uit src/config.js (geen jokerteken). Verander je
+// dat adres, dan ook hier en in de verwachte CSP in .github/workflows/site.yml.
 // img-src met data: alleen voor het portret van de held: de dienst stuurt het als base64-JPEG en de site
 // maakt er pas een data:image/jpeg-URL van als het strikt base64 is (portraitUrl in src/api.js). De bundel
 // zelf bevat geen enkele data:-URI (assetsInlineLimit: 0).
@@ -14,7 +14,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://bannersnort-api.prijswacht-worker.workers.dev",
   "manifest-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",

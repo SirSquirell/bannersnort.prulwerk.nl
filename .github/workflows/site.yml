@@ -51,9 +51,9 @@ jobs:
       - name: check output
         env:
           # De verwachte CSP, letterlijk. Wijkt de gebouwde CSP af (ook een verzwakking in
-          # vite.config.js), dan faalt de build. Bij de uitrol komt het adres van de dienst in
-          # connect-src, hier en in vite.config.js.
-          EXPECTED_CSP: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
+          # vite.config.js), dan faalt de build. connect-src bevat het exacte adres van de dienst
+          # uit src/config.js; verander je dat, dan hier en in vite.config.js ook.
+          EXPECTED_CSP: "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://bannersnort-api.prijswacht-worker.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'none'"
         run: |
           test -f dist/index.html
           test -f dist/CNAME
