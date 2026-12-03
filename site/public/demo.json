@@ -793,7 +793,23 @@
     "fiefs": 2,
     "troops": 118,
     "wounded": 14,
-    "prisoners": 9
+    "prisoners": 9,
+    "bank": 22380
+   },
+   "finance": {
+    "dailyChange": 552,
+    "income": 2307,
+    "expenses": -1755,
+    "lines": [
+     { "name": "Lycaron", "value": 860 },
+     { "name": "Usek Castle", "value": 140 },
+     { "name": "Village taxes", "value": 260 },
+     { "name": "Wool Weavery in Vostrum", "value": 624 },
+     { "name": "Smithy in Lycaron", "value": 378 },
+     { "name": "Bank interest", "value": 45 },
+     { "name": "Party wages", "value": -1420 },
+     { "name": "Garrison wages", "value": -335 }
+    ]
    },
    "hero": {
     "name": "Adwa",
@@ -829,6 +845,7 @@
     "influence": 455.5,
     "kingdom": "Southern Empire",
     "isMercenary": false,
+    "role": "vassal",
     "parties": 2,
     "partyLimit": 3,
     "companions": 4,
@@ -1254,7 +1271,9 @@
     "clans": 11,
     "fiefs": 19,
     "strength": 14200,
-    "armies": 2
+    "armies": 2,
+    "playerInfluence": 455.5,
+    "policyProposalCost": 100
    },
    "wars": [
     {
@@ -1357,13 +1376,95 @@
       "faction": "Khuzait Khanate",
       "value": -9
      }
+    ],
+    "lords": [
+     { "name": "Garios", "clan": "Lonalion", "clanId": "lonalion", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 64, "relationWithRuler": 22, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4 },
+     { "name": "Aldric", "clan": "dey Tredan", "clanId": "tredan", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 57, "relationWithRuler": -8, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4 },
+     { "name": "Phadon", "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 41, "relationWithRuler": -12, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Rhagaea", "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 33, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Lucon", "clan": "Mestrios", "clanId": "mestrios", "kingdom": "Northern Empire", "kingdomId": "empire", "relation": 30, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Derthert", "clan": "dey Meroc", "clanId": "meroc", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 23, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Raganvad", "clan": "Vagirovich", "clanId": "vagirovich", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": 15, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Unqid", "clan": "Banu Hulyan", "clanId": "hulyan", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 12, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Temeon", "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 8, "relationWithRuler": 40, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Ahmar", "clan": "Banu Sarran", "clanId": "sarran", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 5, "relationWithRuler": 12, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Encurion", "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 2, "relationWithRuler": -5, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ingalther", "clan": "Wanderers of the Steppe", "clanId": "wanderers", "kingdom": null, "kingdomId": null, "relation": 0, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 2 },
+     { "name": "Caladog", "clan": "fen Derngil", "clanId": "derngil", "kingdom": "Battania", "kingdomId": "battania", "relation": -2, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Bortu", "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -3, "relationWithRuler": 60, "isClanLeader": false, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Mesui", "clan": "Tigrit", "clanId": "tigrit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -9, "relationWithRuler": -24, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ira", "clan": "Vizarte", "clanId": "vizarte", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -14, "relationWithRuler": 5, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4 },
+     { "name": "Hamezan", "clan": "Banu Qild", "clanId": "qild", "kingdom": "Aserai", "kingdomId": "aserai", "relation": -18, "relationWithRuler": -40, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
+     { "name": "Apys", "clan": "Phalentes", "clanId": "phalentes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -22, "relationWithRuler": -30, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Sein Buyuruk", "clan": "Kurkhen", "clanId": "kurkhen", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -31, "relationWithRuler": 18, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
+     { "name": "Monchug", "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -48, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Erdrad", "clan": "fen Uvain", "clanId": "uvain", "kingdom": "Battania", "kingdomId": "battania", "relation": -55, "relationWithRuler": 15, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ormid", "clan": "Wolfskins", "clanId": "wolfskins", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": -60, "relationWithRuler": 10, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": true, "clanTier": 2 }
+    ],
+    "limits": { "friendAbove": 50, "enemyBelow": -50 },
+    "counts": { "friends": 2, "neutral": 18, "enemies": 2 },
+    "notables": [
+     { "name": "Odval Coalbiter", "settlement": "Lycaron", "relation": 24, "power": 310, "occupation": "Merchant" },
+     { "name": "Tarkhan the Smith", "settlement": "Lycaron", "relation": 8, "power": 180, "occupation": "Artisan" },
+     { "name": "Black Ostric", "settlement": "Lycaron", "relation": -12, "power": 140, "occupation": "GangLeader" },
+     { "name": "Pallos", "settlement": "Ilvia", "relation": 15, "power": 95, "occupation": "Headman" },
+     { "name": "Aenima", "settlement": "Ilvia", "relation": 3, "power": 60, "occupation": "RuralNotable" },
+     { "name": "Corvos", "settlement": "Usek", "relation": -4, "power": 70, "occupation": "Headman" }
     ]
+   },
+   "world": {
+    "kingdoms": [
+     { "name": "Southern Empire", "id": "empire_s", "rulerName": "Rhagaea", "rulingClan": "Pethros", "strength": 14200, "fiefs": 19, "clans": 11, "wars": ["khuzait", "aserai"] },
+     { "name": "Khuzait Khanate", "id": "khuzait", "rulerName": "Monchug", "rulingClan": "Arkit", "strength": 18900, "fiefs": 16, "clans": 9, "wars": ["empire_s", "sturgia"] },
+     { "name": "Aserai", "id": "aserai", "rulerName": "Unqid", "rulingClan": "Banu Hulyan", "strength": 11800, "fiefs": 14, "clans": 8, "wars": ["empire_s"] },
+     { "name": "Vlandia", "id": "vlandia", "rulerName": "Derthert", "rulingClan": "dey Meroc", "strength": 16100, "fiefs": 17, "clans": 10, "wars": ["battania"] },
+     { "name": "Battania", "id": "battania", "rulerName": "Caladog", "rulingClan": "fen Derngil", "strength": 12400, "fiefs": 12, "clans": 9, "wars": ["vlandia"] },
+     { "name": "Sturgia", "id": "sturgia", "rulerName": "Raganvad", "rulingClan": "Vagirovich", "strength": 13300, "fiefs": 13, "clans": 9, "wars": ["khuzait"] },
+     { "name": "Northern Empire", "id": "empire", "rulerName": "Lucon", "rulingClan": "Mestrios", "strength": 12900, "fiefs": 15, "clans": 10, "wars": ["empire_w"] },
+     { "name": "Western Empire", "id": "empire_w", "rulerName": "Garios", "rulingClan": "Corenios", "strength": 9800, "fiefs": 11, "clans": 8, "wars": ["empire"] }
+    ],
+    "clans": [
+     { "name": "Pethros", "id": "pethros", "kingdomId": "empire_s", "tier": 6, "strength": 3100, "fiefs": 6, "leader": "Rhagaea", "leaderRelation": 33, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Lonalion", "id": "lonalion", "kingdomId": "empire_s", "tier": 4, "strength": 1450, "fiefs": 3, "leader": "Garios", "leaderRelation": 64, "leaderRelationWithRuler": 22, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "dey Adwa (example)", "id": "player_faction", "kingdomId": "empire_s", "tier": 4, "strength": 820, "fiefs": 2, "leader": "Adwa", "leaderRelation": null, "leaderRelationWithRuler": 33, "isMercenary": false, "isMinorFaction": false, "isPlayer": true },
+     { "name": "Vizarte", "id": "vizarte", "kingdomId": "empire_s", "tier": 4, "strength": 1210, "fiefs": 2, "leader": "Ira", "leaderRelation": -14, "leaderRelationWithRuler": 5, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Elaltes", "id": "elaltes", "kingdomId": "empire_s", "tier": 3, "strength": 980, "fiefs": 2, "leader": "Phadon", "leaderRelation": 41, "leaderRelationWithRuler": -12, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Phalentes", "id": "phalentes", "kingdomId": "empire_s", "tier": 3, "strength": 760, "fiefs": 1, "leader": "Apys", "leaderRelation": -22, "leaderRelationWithRuler": -30, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Arkit", "id": "arkit", "kingdomId": "khuzait", "tier": 6, "strength": 3800, "fiefs": 5, "leader": "Monchug", "leaderRelation": -48, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Kurkhen", "id": "kurkhen", "kingdomId": "khuzait", "tier": 4, "strength": 1300, "fiefs": 2, "leader": "Sein Buyuruk", "leaderRelation": -31, "leaderRelationWithRuler": 18, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Tigrit", "id": "tigrit", "kingdomId": "khuzait", "tier": 3, "strength": 900, "fiefs": 1, "leader": "Mesui", "leaderRelation": -9, "leaderRelationWithRuler": -24, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Banu Hulyan", "id": "hulyan", "kingdomId": "aserai", "tier": 6, "strength": 2900, "fiefs": 5, "leader": "Unqid", "leaderRelation": 12, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Banu Qild", "id": "qild", "kingdomId": "aserai", "tier": 4, "strength": 1100, "fiefs": 2, "leader": "Hamezan", "leaderRelation": -18, "leaderRelationWithRuler": -40, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "dey Meroc", "id": "meroc", "kingdomId": "vlandia", "tier": 6, "strength": 3300, "fiefs": 5, "leader": "Derthert", "leaderRelation": 23, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "dey Tredan", "id": "tredan", "kingdomId": "vlandia", "tier": 4, "strength": 1400, "fiefs": 2, "leader": "Aldric", "leaderRelation": 57, "leaderRelationWithRuler": -8, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "fen Derngil", "id": "derngil", "kingdomId": "battania", "tier": 6, "strength": 2700, "fiefs": 4, "leader": "Caladog", "leaderRelation": -2, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "fen Uvain", "id": "uvain", "kingdomId": "battania", "tier": 3, "strength": 850, "fiefs": 1, "leader": "Erdrad", "leaderRelation": -55, "leaderRelationWithRuler": 15, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Vagirovich", "id": "vagirovich", "kingdomId": "sturgia", "tier": 6, "strength": 3000, "fiefs": 4, "leader": "Raganvad", "leaderRelation": 15, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Wolfskins", "id": "wolfskins", "kingdomId": "sturgia", "tier": 2, "strength": 420, "fiefs": 0, "leader": "Ormid", "leaderRelation": -60, "leaderRelationWithRuler": 10, "isMercenary": true, "isMinorFaction": true, "isPlayer": false },
+     { "name": "Mestrios", "id": "mestrios", "kingdomId": "empire", "tier": 6, "strength": 2800, "fiefs": 5, "leader": "Lucon", "leaderRelation": 30, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
+     { "name": "Wanderers of the Steppe", "id": "wanderers", "kingdomId": null, "tier": 2, "strength": 300, "fiefs": 0, "leader": "Ingalther", "leaderRelation": 0, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false }
+    ],
+    "rules": { "kingdomMinTier": 3, "kingdomMinFiefs": 1, "kingdomMinTroops": 100 }
    },
    "policies": [
     "Senate",
     "Land Tax",
     "Castle Charters",
-    "Imperial Towns"
+    "Imperial Towns",
+    "Guild Charters"
+   ],
+   "policyInfo": [
+    { "id": "policy_senate", "name": "Senate", "secondaryEffects": "Tier 3+ clans gain 0.5 influence per day, influence cost of inviting lower tier clans to army are increased by 10%", "active": true, "authoritarianWeight": -0.7, "oligarchicWeight": 0.85, "egalitarianWeight": 0.7 },
+    { "id": "policy_land_tax", "name": "Land Tax", "secondaryEffects": "5% of the village income is paid to the ruler clan as tax\n5% less village income for clans", "active": true, "authoritarianWeight": 0.7, "oligarchicWeight": 0.15, "egalitarianWeight": -0.7 },
+    { "id": "policy_castle_charters", "name": "Castle Charters", "secondaryEffects": "Castle upgrade costs are reduced by 20%", "active": true, "authoritarianWeight": -0.65, "oligarchicWeight": 0.45, "egalitarianWeight": 0 },
+    { "id": "policy_imperial_towns", "name": "Imperial Towns", "secondaryEffects": "Towns held by the ruler clan gain 1 Loyalty and 1 Prosperity per day\nTowns held by non-ruler clans lose 0.3 Loyalty per day", "active": true, "authoritarianWeight": 0.7, "oligarchicWeight": 0.15, "egalitarianWeight": -0.3 },
+    { "id": "policy_guild_charters", "name": "Guild Charters", "secondaryEffects": "Example of a policy added by another mod.\nWorkshops in towns produce 5% more", "active": true },
+    { "id": "policy_feudal_inheritance", "name": "Feudal Inheritance", "secondaryEffects": "The cost of revoking a fief from a clan is doubled\nClans gain 0.1 influence for each fief they own", "active": false, "authoritarianWeight": -0.75, "oligarchicWeight": 0.75, "egalitarianWeight": 0.65 },
+    { "id": "policy_council_of_the_commons", "name": "Council of the Commons", "secondaryEffects": "Each notable yields 0.1 influence per day to the settlement's owner clan\nTax from fortifications 5% decreased", "active": false, "authoritarianWeight": -0.5, "oligarchicWeight": 0.1, "egalitarianWeight": 0.7 },
+    { "id": "policy_bailiffs", "name": "Bailiffs", "secondaryEffects": "Town security is increased by 1 per day\nTowns with a security greater than 60 yield 1 additional influence to the owner clan.\nTax from towns are reduced by 5%", "active": false, "authoritarianWeight": 0, "oligarchicWeight": 0.4, "egalitarianWeight": -0.1 },
+    { "id": "policy_sacred_majesty", "name": "Sacred Majesty", "secondaryEffects": "Ruler clan earns 3 influence per day\nNon-ruler clans lose 0.5 influence per day", "active": false, "authoritarianWeight": 0.85, "oligarchicWeight": 0.1, "egalitarianWeight": -0.9 },
+    { "id": "policy_lords_privy_council", "name": "Lords' Privy Council", "secondaryEffects": "Tier 5+ clans gain 0.5 influence per day, influence cost of inviting lower tier clans to army are increased by 20%", "active": false, "authoritarianWeight": -0.5, "oligarchicWeight": 0.7, "egalitarianWeight": -0.15 },
+    { "id": "policy_war_tax", "name": "War Tax", "secondaryEffects": "Ruler gains 5% tax from all settlements\nTowns lose 1 prosperity per day\nThe influence cost of declaring war is doubled for the ruler clan", "active": false, "authoritarianWeight": 0.7, "oligarchicWeight": -0.1, "egalitarianWeight": -0.65 }
    ],
    "decisions": [
     "Who should receive Ortysia?",

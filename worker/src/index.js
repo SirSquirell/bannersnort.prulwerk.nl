@@ -19,6 +19,8 @@ const SHARE_CREATES_PER_HOUR = 20;      // nieuwe deellinks per pagina per uur
 const MAX_PORTRAIT = 60 * 1024;         // bytes JPEG
 const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
+// Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
+const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.world', '$.snapshot.policyInfo'];
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
@@ -162,6 +164,16 @@ async function ingest(request, env) {
     ).bind(now, s.id, body.viewHash, body.viewHash, body.viewHash, pageId),
   ];
   if (!existing) {
+    // De zware blokken blijven alleen in de nieuwste sessie van elke campagne staan. Alleen een rij die
+    // ze nog heeft wordt herschreven (normaal de vorige sessie van die campagne: 1 geschreven rij).
+    // Zonder campaignId (nieuwe of oudere sessie) geldt de campagne niet als grens, zoals voorheen.
+    const cid = data.session.campaignId || null;
+    stmts.push(env.DB.prepare(
+      `UPDATE sessions SET data = json_remove(data, ${HEAVY_PATHS.map(() => '?').join(', ')})
+       WHERE page_id = ? AND id != ?
+         AND (? IS NULL OR json_extract(summary, '$.campaignId') IS NULL OR json_extract(summary, '$.campaignId') = ?)
+         AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`
+    ).bind(...HEAVY_PATHS, pageId, s.id, cid, cid, ...HEAVY_PATHS));
     stmts.push(env.DB.prepare(
       `DELETE FROM sessions WHERE page_id = ? AND id NOT IN
          (SELECT id FROM sessions WHERE page_id = ? ORDER BY started_at DESC LIMIT ?)`
@@ -258,10 +270,28 @@ const RE_ID = /^[a-z0-9_]{1,40}$/;
 const RE_COLOR = /^#[0-9a-fA-F]{6}$/;
 const CLAN_COLORS = ['color', 'color2', 'kingdomColor', 'kingdomColor2', 'cultureColor', 'cultureColor2'];
 
+const CLAN_ROLES = ['ruler', 'vassal', 'mercenary', 'none'];
+
+// Blokken die helemaal door de dienst worden opgeschoond: alleen bekende velden blijven over.
+// Geen object (of een lijst waar een lijst hoort) → het blok gaat weg, de rest van de upload blijft.
+const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo };
+
 function cleanSnapshot(snap) {
   const fleet = cleanFleet(snap.fleet);
-  if (fleet !== snap.fleet) snap = { ...snap, fleet };
-  if (!snap.clan || typeof snap.clan !== 'object' || Array.isArray(snap.clan)) return snap;
+  snap = fleet !== snap.fleet ? { ...snap, fleet } : { ...snap };
+  for (const [f, clean] of Object.entries(CLEAN_BLOCKS)) {
+    if (snap[f] === undefined) continue;
+    const v = clean(snap[f]);
+    if (v === undefined) delete snap[f]; else snap[f] = v;
+  }
+  if (isObj(snap.kingdom)) {
+    const k = { ...snap.kingdom };
+    if (k.playerInfluence !== undefined && !finite(k.playerInfluence)) delete k.playerInfluence;
+    if (finite(k.policyProposalCost)) k.policyProposalCost = Math.round(k.policyProposalCost);
+    else delete k.policyProposalCost;
+    snap.kingdom = k;
+  }
+  if (!isObj(snap.clan)) return snap;
   const clan = { ...snap.clan };
   if (typeof clan.cultureId !== 'string' || !RE_ID.test(clan.cultureId)) delete clan.cultureId;
   if (clan.kingdomId !== null && (typeof clan.kingdomId !== 'string' || !RE_ID.test(clan.kingdomId))) delete clan.kingdomId;
@@ -269,6 +299,7 @@ function cleanSnapshot(snap) {
     if (typeof clan[f] === 'string' && RE_COLOR.test(clan[f])) clan[f] = clan[f].toLowerCase();
     else delete clan[f];
   }
+  if (!CLAN_ROLES.includes(clan.role)) delete clan.role;
   return { ...snap, clan };
 }
 
@@ -285,11 +316,105 @@ function cleanFleet(fleet) {
   return { ...fleet, ships };
 }
 
+// Dagelijkse geldstroom uit snapshot.finance. Alleen bekende velden, getallen afgerond, hooguit 40 regels.
+const MAX_FINANCE_LINES = 40;
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+function cleanFinance(fin) {
+  if (!fin || typeof fin !== 'object' || Array.isArray(fin)) return undefined;
+  const out = {};
+  for (const f of ['dailyChange', 'income', 'expenses']) {
+    if (finite(fin[f])) out[f] = Math.round(fin[f]);
+  }
+  if (Array.isArray(fin.lines)) {
+    out.lines = fin.lines.slice(0, MAX_FINANCE_LINES)
+      .filter((l) => l && typeof l === 'object' && !Array.isArray(l) && finite(l.value))
+      .map((l) => ({ name: str(l.name, 80), value: Math.round(l.value) }));
+  }
+  return out;
+}
+
+// Relaties, wereld en beleid. Vormregels per veld: een getal is de maximale tekstlengte, ID moet
+// RE_ID halen, NUM een eindig getal zijn, BOOL true of false. Een veld dat niet past, valt weg; de
+// site leest een ontbrekend ja/nee-veld als false en een ander ontbrekend veld als null.
+const ID = 'id';
+const NUM = 'num';
+const BOOL = 'bool';
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function pick(o, fields) {
+  if (!isObj(o)) return undefined;
+  const out = {};
+  for (const [f, t] of Object.entries(fields)) {
+    const v = o[f];
+    if (t === BOOL) { if (typeof v === 'boolean') out[f] = v; }
+    else if (t === NUM) { if (finite(v)) out[f] = v; }
+    else if (t === ID) { if (typeof v === 'string' && RE_ID.test(v)) out[f] = v; }
+    else if (typeof v === 'string') out[f] = v.slice(0, t);
+  }
+  return out;
+}
+
+// Eerst afkappen, dan opschonen: een te lange lijst kost zo niet meer werk dan de grens.
+const pickList = (arr, max, fields) => (Array.isArray(arr) ? arr.slice(0, max).map((x) => pick(x, fields)).filter(Boolean) : undefined);
+const idList = (arr, max) => (Array.isArray(arr) ? arr.slice(0, max).filter((x) => typeof x === 'string' && RE_ID.test(x)) : undefined);
+
+const MAX_LORDS = 600;
+const MAX_NOTABLES = 200;
+const MAX_TOP = 10;           // friends en enemies
+const MAX_KINGDOMS = 50;
+const MAX_WORLD_CLANS = 200;
+const MAX_POLICIES = 100;
+
+const F_TOP = { name: 80, faction: 80, value: NUM };
+const F_LORD = { name: 80, clan: 80, clanId: ID, kingdom: 80, kingdomId: ID, relation: NUM, relationWithRuler: NUM,
+  isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM };
+const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80 };
+const F_KINGDOM = { name: 80, id: ID, rulerName: 80, rulingClan: 80, strength: NUM, fiefs: NUM, clans: NUM };
+const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM, fiefs: NUM, leader: 80,
+  leaderRelation: NUM, leaderRelationWithRuler: NUM, isMercenary: BOOL, isMinorFaction: BOOL, isPlayer: BOOL };
+const F_POLICY = { id: ID, name: 80, secondaryEffects: 600, active: BOOL,
+  authoritarianWeight: NUM, oligarchicWeight: NUM, egalitarianWeight: NUM };
+
+// Zet alleen de velden die een waarde hebben: een ontbrekend deel blijft ontbreken.
+function defined(obj) {
+  for (const k of Object.keys(obj)) if (obj[k] === undefined) delete obj[k];
+  return obj;
+}
+
+function cleanRelations(rel) {
+  if (!isObj(rel)) return undefined;
+  return defined({
+    friends: pickList(rel.friends, MAX_TOP, F_TOP),
+    enemies: pickList(rel.enemies, MAX_TOP, F_TOP),
+    lords: pickList(rel.lords, MAX_LORDS, F_LORD),
+    limits: pick(rel.limits, { friendAbove: NUM, enemyBelow: NUM }),
+    counts: pick(rel.counts, { friends: NUM, neutral: NUM, enemies: NUM }),
+    notables: pickList(rel.notables, MAX_NOTABLES, F_NOTABLE),
+  });
+}
+
+function cleanWorld(w) {
+  if (!isObj(w)) return undefined;
+  const kingdoms = Array.isArray(w.kingdoms)
+    ? w.kingdoms.slice(0, MAX_KINGDOMS).filter(isObj).map((k) => defined({ ...pick(k, F_KINGDOM), wars: idList(k.wars, MAX_KINGDOMS) }))
+    : undefined;
+  return defined({
+    kingdoms,
+    clans: pickList(w.clans, MAX_WORLD_CLANS, F_WORLD_CLAN),
+    rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
+  });
+}
+
+function cleanPolicyInfo(list) {
+  return pickList(list, MAX_POLICIES, F_POLICY);
+}
+
 function pickKey(k) {
   const out = {};
   if (!k || typeof k !== 'object') return out;
   for (const f of ['day', 'gold', 'level', 'renown', 'influence', 'tier', 'fiefs', 'troops', 'wounded', 'prisoners',
-    'wage', 'food', 'morale', 'prosperity', 'netWorth', 'workshopIncome', 'caravanGold']) {
+    'wage', 'food', 'morale', 'prosperity', 'netWorth', 'workshopIncome', 'caravanGold', 'bank']) {
     if (typeof k[f] === 'number' && Number.isFinite(k[f])) out[f] = k[f];
   }
   if (typeof k.date === 'string') out.date = k.date.slice(0, 60);

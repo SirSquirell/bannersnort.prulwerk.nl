@@ -18,6 +18,16 @@ namespace BannerSnort
     /// </summary>
     public static class SnapshotBuilder
     {
+        /// <summary>
+        /// Pas waar na het eerste uur speeltijd van deze campagne. De eerste snapshot wordt gemaakt in
+        /// OnSessionLaunched, vóór de kaartweergave klaar is: de afstandscache tussen nederzettingen
+        /// (DefaultMapDistanceModel._navigationCache, gezet door SettlementPositionScript.OnInit in
+        /// SandBox.View) en de weercache bestaan dan nog niet. MobileParty.Speed en Town.SecurityChange
+        /// rekenen daarmee en gaven daardoor een NullReferenceException. Tot dit waar is blijven die
+        /// twee velden weg. TrackerBehavior zet het.
+        /// </summary>
+        internal static bool MapReady;
+
         private static void Try(JObject o, string key, Func<JToken> read)
         {
             try
@@ -86,6 +96,26 @@ namespace BannerSnort
             }
         }
 
+        /// <summary>
+        /// Als Try, maar false en null vallen weg. Voor de lange lijsten (relations.lords, world.clans):
+        /// zo blijft een rij rond de 150 bytes. Ontbreekt een ja/nee-veld, dan is het false; ontbreekt
+        /// een ander veld, dan is het null (of kon het niet gelezen worden).
+        /// </summary>
+        private static void TryC(JObject o, string key, Func<JToken> read)
+        {
+            try
+            {
+                var v = read();
+                if (v == null || v.Type == JTokenType.Null) return;
+                if (v.Type == JTokenType.Boolean && !(bool)v) return;
+                o[key] = v;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field " + key, e);
+            }
+        }
+
         /// <summary>De paar getallen waarmee begin en eind van een sessie worden vergeleken.</summary>
         public static JObject Key()
         {
@@ -104,12 +134,24 @@ namespace BannerSnort
             Try(o, "troops", () => party.MemberRoster.TotalManCount);
             Try(o, "wounded", () => party.MemberRoster.TotalWounded);
             Try(o, "prisoners", () => party.PrisonRoster.TotalManCount);
+            // Loon per dag van alleen de eigen party (niet garnizoenen of andere parties van de clan).
+            // De volledige dagelijkse goudverandering staat in snapshot.finance.
             Try(o, "wage", () => party.TotalWage);
             Try(o, "food", () => I(party.Food));
             Try(o, "morale", () => I(party.Morale));
             Try(o, "prosperity", () => I(clan.Fiefs.Sum(t => (double)t.Prosperity)));
-            Try(o, "netWorth", () => (long)hero.Gold + party.ItemRoster.TotalValue);
+            // Saldo bij de bankmod Simple Bank; mag negatief zijn (lening). Zonder die mod valt het weg.
+            var bank = BankReader.Read();
+            if (bank.HasValue) o["bank"] = bank.Value;
+            Try(o, "netWorth", () => (long)hero.Gold + party.ItemRoster.TotalValue + (bank ?? 0));
+            // Workshop.ProfitMade is in 1.5.7 Max(0, Capital - InitialCapital): de opgespaarde winst die
+            // nog in de werkplaatsen zit, geen bedrag per dag. Het spel keert daar elke dag een vijfde van
+            // uit aan de eigenaar (CalculateOwnerIncomeFromWorkshop: ProfitMade / RevenueSmoothenFraction()
+            // = 5) en haalt dat van het kapitaal af. Naam blijft voor de oude data.
             Try(o, "workshopIncome", () => hero.OwnedWorkshops.Sum(w => (long)w.ProfitMade));
+            // PartyTradeGold is het handelskapitaal dat de karavanen meedragen (inclusief startkapitaal),
+            // geen inkomen. De eigenaar krijgt per dag een vijfde van wat boven het startkapitaal uitkomt
+            // (CalculateOwnerIncomeFromCaravan). Naam blijft voor de oude data.
             Try(o, "caravanGold", () => hero.OwnedCaravans.Sum(c => (long)c.MobileParty.PartyTradeGold));
             return o;
         }
@@ -121,6 +163,7 @@ namespace BannerSnort
             Try(o, "hero", () => HeroBlock());
             Try(o, "clan", () => ClanBlock());
             Try(o, "party", () => PartyBlock());
+            Try(o, "finance", () => Finance());
             Try(o, "members", () => Members());
             Try(o, "fiefs", () => Fiefs());
             Try(o, "workshops", () => Workshops());
@@ -132,8 +175,10 @@ namespace BannerSnort
             Try(o, "prisonerHeroes", () => PrisonerHeroes());
             Try(o, "relations", () => Relations());
             Try(o, "policies", () => Policies());
+            Try(o, "policyInfo", () => PolicyInfo());
             Try(o, "decisions", () => Decisions());
             Try(o, "warPairs", () => WarPairs());
+            Try(o, "world", () => World());
             return o;
         }
 
@@ -195,6 +240,10 @@ namespace BannerSnort
             Try(o, "influence", () => R(c.Influence));
             Try(o, "kingdom", () => c.Kingdom == null ? null : S(c.Kingdom.Name));
             Try(o, "isMercenary", () => c.IsUnderMercenaryService);
+            // Positie van de speler voor het advies: "ruler", "vassal", "mercenary" of "none". Staat hier
+            // en niet in "kingdom", omdat dat blok zonder koninkrijk ontbreekt. Een huurling heeft in 1.5.7
+            // ook een Kingdom (het rijk waarvoor hij vecht), dus huurling gaat vóór vazal.
+            Try(o, "role", () => Role(c));
             Try(o, "parties", () => c.WarPartyComponents.Count);
             Try(o, "partyLimit", () => c.WarPartyLimit); // 1.5.7: CommanderLimit heet nu WarPartyLimit
             Try(o, "companions", () => c.Companions.Count);
@@ -228,7 +277,7 @@ namespace BannerSnort
             Try(o, "foodChange", () => Math.Round(p.FoodChange, 2));
             Try(o, "foodDays", () => p.GetNumDaysForFoodToLast());
             Try(o, "wage", () => p.TotalWage);
-            Try(o, "speed", () => Math.Round(p.Speed, 2));
+            Try(o, "speed", () => MapReady ? (JToken)Math.Round(p.Speed, 2) : null);
             Try(o, "army", () => p.Army == null ? null : S(p.Army.Name));
             Try(o, "inSettlement", () => p.CurrentSettlement == null ? null : S(p.CurrentSettlement.Name));
             Try(o, "lastSettlement", () => p.LastVisitedSettlement == null ? null : S(p.LastVisitedSettlement.Name));
@@ -252,6 +301,40 @@ namespace BannerSnort
                 }
                 return arr;
             });
+            return o;
+        }
+
+        /// <summary>
+        /// De verwachte goudverandering per dag voor de hele clan, met dezelfde regels als de tooltip
+        /// bij het goud in het spel. CampaignUIHelper.GetDenarTooltip roept in 1.5.7
+        /// CalculateClanGoldChange(Clan.PlayerClan, true, false, false) aan; wij ook:
+        /// clan, includeDescriptions = true (regels met namen), applyWithdrawals = false (niets
+        /// toepassen: in DefaultClanFinanceModel staat elke wijziging, zoals set_Gold, ChangeGold,
+        /// set_PartyTradeGold, AddRenown en de wallets van het koninkrijk, achter deze vlag),
+        /// includeDetails = false (samengevatte regels). Via Campaign.Current.Models komt het actieve
+        /// model mee, ook een vervangend model van een andere mod; Simple Bank (Birke.BankFinanceModel)
+        /// voegt zo zijn rente als regel toe en verandert daarbij niets.
+        /// income is de som van de positieve regels, expenses die van de negatieve (dus negatief).
+        /// </summary>
+        private static JObject Finance()
+        {
+            var change = Campaign.Current.Models.ClanFinanceModel.CalculateClanGoldChange(Clan.PlayerClan, true, false, false);
+            var o = new JObject();
+            Try(o, "dailyChange", () => change.RoundedResultNumber);
+            long income = 0, expenses = 0;
+            var lines = new JArray();
+            foreach (var line in change.GetLines())
+            {
+                var value = (long)Math.Round(line.Item2);
+                if (value == 0) continue;
+                if (value > 0) income += value; else expenses += value;
+                if (lines.Count >= 40) continue;
+                var name = line.Item1;
+                TryAdd(lines, "finance line", () => new JObject { ["name"] = S(name), ["value"] = value });
+            }
+            o["income"] = income;
+            o["expenses"] = expenses;
+            o["lines"] = lines;
             return o;
         }
 
@@ -299,7 +382,7 @@ namespace BannerSnort
                 Try(o, "loyalty", () => R(town.Loyalty));
                 Try(o, "loyaltyChange", () => Math.Round(town.LoyaltyChange, 2));
                 Try(o, "security", () => R(town.Security));
-                Try(o, "securityChange", () => Math.Round(town.SecurityChange, 2));
+                Try(o, "securityChange", () => MapReady ? (JToken)Math.Round(town.SecurityChange, 2) : null);
                 Try(o, "food", () => R(town.FoodStocks));
                 Try(o, "foodChange", () => Math.Round(town.FoodChange, 2));
                 Try(o, "militia", () => R(town.Militia));
@@ -335,6 +418,8 @@ namespace BannerSnort
                 var o = new JObject();
                 Try(o, "type", () => S(ws.WorkshopType.Name));
                 Try(o, "town", () => S(ws.Settlement.Name));
+                // Opgespaarde winst in de werkplaats (Capital - InitialCapital), geen bedrag per dag;
+                // zie workshopIncome in Key().
                 Try(o, "profit", () => ws.ProfitMade);
                 Try(o, "capital", () => ws.Capital);
                 arr.Add(o);
@@ -351,6 +436,7 @@ namespace BannerSnort
                 var o = new JObject();
                 Try(o, "name", () => S(caravan.MobileParty.Name));
                 Try(o, "leader", () => caravan.MobileParty.LeaderHero == null ? null : S(caravan.MobileParty.LeaderHero.Name));
+                // Handelskapitaal dat de karavaan meedraagt, geen inkomen; zie caravanGold in Key().
                 Try(o, "gold", () => caravan.MobileParty.PartyTradeGold);
                 Try(o, "troops", () => caravan.MobileParty.MemberRoster.TotalManCount);
                 Try(o, "target", () => caravan.MobileParty.TargetSettlement == null ? null : S(caravan.MobileParty.TargetSettlement.Name));
@@ -435,7 +521,21 @@ namespace BannerSnort
             Try(o, "fiefs", () => k.Fiefs.Count);
             Try(o, "strength", () => Math.Round(k.CurrentTotalStrength));
             Try(o, "armies", () => k.Armies.Count);
+            Try(o, "playerInfluence", () => R(Clan.PlayerClan.Influence));
+            // Invloed die het kost om een beleid voor te stellen of in te trekken. 1.5.7:
+            // DiplomacyModel.GetInfluenceCostOfPolicyProposalAndDisavowal(Clan) : int. DefaultDiplomacyModel
+            // rekent 100 min perkeffecten (Charm Firebrand) in een lokaal ExplainedNumber; het leest alleen.
+            Try(o, "policyProposalCost", () => Campaign.Current.Models.DiplomacyModel.GetInfluenceCostOfPolicyProposalAndDisavowal(Clan.PlayerClan));
             return o;
+        }
+
+        private static string Role(Clan c)
+        {
+            var k = c.Kingdom;
+            if (k == null) return "none";
+            if (k.RulingClan == c) return "ruler";
+            if (c.IsUnderMercenaryService) return "mercenary";
+            return "vassal";
         }
 
         private static JArray Wars()
@@ -479,7 +579,7 @@ namespace BannerSnort
         private static JArray WarPairs()
         {
             var arr = new JArray();
-            var kingdoms = Kingdom.All.Where(k => k != null && !k.IsEliminated).ToList();
+            var kingdoms = Kingdom.All.Where(x => x != null && !x.IsEliminated).ToList();
             for (var i = 0; i < kingdoms.Count; i++)
             {
                 for (var j = i + 1; j < kingdoms.Count; j++)
@@ -512,7 +612,18 @@ namespace BannerSnort
             return arr;
         }
 
-        /// <summary>Levende heren buiten de eigen clan, de beste vrienden en de ergste vijanden.</summary>
+        private const int MaxLords = 600;
+        private const int MaxNotables = 200;
+        private const int MaxClans = 200;
+        private static bool _lordCapLogged, _clanCapLogged;
+
+        /// <summary>
+        /// Relaties met alle levende volwassen heren buiten de eigen clan. "friends" en "enemies" (top 10)
+        /// blijven voor oude sites; "lords" is de volledige tabel. relation is de relatie zoals het spel
+        /// hem toont: Hero.GetRelationWithPlayer() → GetRelation(MainHero) →
+        /// DiplomacyModel.GetEffectiveRelation, dus tussen de clanleiders als een van beide geen
+        /// clanleider is.
+        /// </summary>
         private static JObject Relations()
         {
             var me = Hero.MainHero;
@@ -533,7 +644,293 @@ namespace BannerSnort
             var o = new JObject();
             Try(o, "friends", () => RelationList(lords.Where(l => l.Value > 0).OrderByDescending(l => l.Value)));
             Try(o, "enemies", () => RelationList(lords.Where(l => l.Value < 0).OrderBy(l => l.Value)));
+            Try(o, "lords", () => LordList(lords));
+            // Drempels uit het spel. 1.5.7: Hero.IsFriend(other) is relatie > DiplomacyModel.MaxNeutralRelationLimit,
+            // Hero.IsEnemy(other) is relatie < DiplomacyModel.MinNeutralRelationLimit (DefaultDiplomacyModel: 50 en -50).
+            // Het spel vergelijkt daar de persoonlijke relatie (CharacterRelationManager.GetHeroRelation); wij
+            // tellen met de getoonde relatie uit "lords", zodat de aantallen kloppen met de filters in de site.
+            // De site leest de drempels hier, niet uit een vaste waarde.
+            int? friendAbove = null, enemyBelow = null;
+            try
+            {
+                var model = Campaign.Current.Models.DiplomacyModel;
+                friendAbove = model.MaxNeutralRelationLimit;
+                enemyBelow = model.MinNeutralRelationLimit;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("relation limits", e);
+            }
+            if (friendAbove.HasValue && enemyBelow.HasValue)
+            {
+                var hi = friendAbove.Value;
+                var lo = enemyBelow.Value;
+                o["limits"] = new JObject { ["friendAbove"] = hi, ["enemyBelow"] = lo };
+                var friends = lords.Count(l => l.Value > hi);
+                var enemies = lords.Count(l => l.Value < lo);
+                o["counts"] = new JObject
+                {
+                    ["friends"] = friends,
+                    ["neutral"] = lords.Count - friends - enemies,
+                    ["enemies"] = enemies
+                };
+            }
+            Try(o, "notables", () => Notables());
             return o;
+        }
+
+        /// <summary>Alle heren uit Relations(), hoogste relatie eerst, hooguit MaxLords.</summary>
+        private static JArray LordList(List<KeyValuePair<Hero, int>> lords)
+        {
+            if (lords.Count > MaxLords && !_lordCapLogged)
+            {
+                _lordCapLogged = true;
+                Log.Info("relations: " + lords.Count + " lords, only the first " + MaxLords + " by relation are sent");
+            }
+            var myFaction = Hero.MainHero.MapFaction;
+            var arr = new JArray();
+            foreach (var l in lords.OrderByDescending(x => x.Value).Take(MaxLords))
+            {
+                var h = l.Key;
+                var rel = l.Value;
+                var o = new JObject();
+                TryC(o, "name", () => S(h.Name));
+                TryC(o, "clan", () => h.Clan == null ? null : S(h.Clan.Name));
+                TryC(o, "clanId", () => h.Clan == null ? null : Id(h.Clan.StringId));
+                // Het koninkrijk van de clan; bij een huurling het rijk waarvoor hij vecht.
+                TryC(o, "kingdom", () => h.Clan == null || h.Clan.Kingdom == null ? null : S(h.Clan.Kingdom.Name));
+                TryC(o, "kingdomId", () => h.Clan == null || h.Clan.Kingdom == null ? null : Id(h.Clan.Kingdom.StringId));
+                o["relation"] = rel;
+                TryC(o, "isClanLeader", () => h.Clan != null && h.Clan.Leader == h);
+                TryC(o, "atWarWithYou", () => myFaction != null && h.MapFaction != null && FactionManager.IsAtWarAgainstFaction(h.MapFaction, myFaction));
+                TryC(o, "isRuler", () => h.Clan != null && h.Clan.Kingdom != null && h.Clan.Kingdom.Leader == h);
+                // Ook hier de effectieve relatie (tussen clanleider en vorst). Weg zonder rijk of als hij zelf vorst is.
+                TryC(o, "relationWithRuler", () =>
+                {
+                    var k = h.Clan == null ? null : h.Clan.Kingdom;
+                    if (k == null || k.Leader == null || k.Leader == h) return null;
+                    return h.GetRelation(k.Leader);
+                });
+                TryC(o, "isPrisoner", () => h.IsPrisoner);
+                TryC(o, "isMercenary", () => h.Clan != null && h.Clan.IsUnderMercenaryService);
+                TryC(o, "clanTier", () => h.Clan == null ? null : (JToken)h.Clan.Tier);
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Notabelen in de eigen fiefs: de stad of het kasteel zelf en de dorpen eronder.
+        /// occupation is de naam uit de enum Occupation (Merchant, Artisan, GangLeader, Headman,
+        /// RuralNotable, Preacher, ...), niet vertaald.
+        /// </summary>
+        private static JArray Notables()
+        {
+            var arr = new JArray();
+            foreach (var t in Clan.PlayerClan.Fiefs)
+            {
+                if (arr.Count >= MaxNotables) break;
+                var places = new List<Settlement>();
+                try
+                {
+                    places.Add(t.Settlement);
+                    foreach (var v in t.Settlement.BoundVillages) if (v != null && v.Settlement != null) places.Add(v.Settlement);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("notable settlements", e);
+                }
+                foreach (var s in places)
+                {
+                    var place = s;
+                    List<Hero> notables;
+                    try
+                    {
+                        notables = place == null || place.Notables == null ? new List<Hero>() : place.Notables.ToList();
+                    }
+                    catch (Exception e)
+                    {
+                        Log.ErrorOnce("notables", e);
+                        continue;
+                    }
+                    foreach (var n in notables)
+                    {
+                        if (arr.Count >= MaxNotables) break;
+                        var hero = n;
+                        if (hero == null || !hero.IsAlive) continue;
+                        var o = new JObject();
+                        Try(o, "name", () => S(hero.Name));
+                        Try(o, "settlement", () => S(place.Name));
+                        Try(o, "relation", () => (int)Math.Round(hero.GetRelationWithPlayer()));
+                        Try(o, "power", () => I(hero.Power));
+                        Try(o, "occupation", () => hero.Occupation.ToString());
+                        arr.Add(o);
+                    }
+                }
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Wereldgegevens voor de clanadviseur: alle rijken, alle clans die meedoen in de politiek, en
+        /// de drempels voor een eigen rijk uit het spel.
+        /// </summary>
+        private static JObject World()
+        {
+            var o = new JObject();
+            Try(o, "kingdoms", () => WorldKingdoms());
+            Try(o, "clans", () => WorldClans());
+            Try(o, "rules", () => WorldRules());
+            return o;
+        }
+
+        private static JArray WorldKingdoms()
+        {
+            var kingdoms = Kingdom.All.Where(x => x != null && !x.IsEliminated).ToList();
+            var arr = new JArray();
+            foreach (var k0 in kingdoms)
+            {
+                var k = k0;
+                var o = new JObject();
+                Try(o, "name", () => S(k.Name));
+                Try(o, "id", () => Id(k.StringId));
+                Try(o, "rulerName", () => k.Leader == null ? null : S(k.Leader.Name));
+                Try(o, "rulingClan", () => k.RulingClan == null ? null : S(k.RulingClan.Name));
+                Try(o, "strength", () => Math.Round(k.CurrentTotalStrength));
+                Try(o, "fiefs", () => k.Fiefs.Count);
+                Try(o, "clans", () => k.Clans.Count);
+                Try(o, "wars", () =>
+                {
+                    var wars = new JArray();
+                    foreach (var other in kingdoms)
+                    {
+                        var x = other;
+                        if (x == k) continue;
+                        TryAdd(wars, "kingdom war", () => FactionManager.IsAtWarAgainstFaction(k, x) ? Id(x.StringId) : null);
+                    }
+                    return wars;
+                });
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Clans met minstens één levend lid, zonder bandieten en zonder minor factions die bij geen rijk
+        /// horen (die doen niet mee in de politiek). Minor factions in dienst van een rijk tellen wel mee.
+        /// De eigen clan staat erin met isPlayer. Sterkste eerst, hooguit MaxClans.
+        /// </summary>
+        private static JArray WorldClans()
+        {
+            var clans = new List<Clan>();
+            foreach (var c in Clan.All)
+            {
+                try
+                {
+                    if (c == null || c.IsEliminated || c.IsBanditFaction) continue;
+                    if (c.IsMinorFaction && c.Kingdom == null) continue;
+                    if (!c.Heroes.Any(h => h != null && h.IsAlive)) continue;
+                    clans.Add(c);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("world clan filter", e);
+                }
+            }
+            if (clans.Count > MaxClans && !_clanCapLogged)
+            {
+                _clanCapLogged = true;
+                Log.Info("world: " + clans.Count + " clans, only the " + MaxClans + " strongest are sent");
+            }
+            var me = Hero.MainHero;
+            var arr = new JArray();
+            foreach (var c0 in clans.OrderByDescending(x => SafeStrength(x)).Take(MaxClans))
+            {
+                var c = c0;
+                var o = new JObject();
+                TryC(o, "name", () => S(c.Name));
+                TryC(o, "id", () => Id(c.StringId));
+                TryC(o, "kingdomId", () => c.Kingdom == null ? null : Id(c.Kingdom.StringId));
+                TryC(o, "tier", () => c.Tier);
+                TryC(o, "strength", () => Math.Round(c.CurrentTotalStrength));
+                TryC(o, "fiefs", () => c.Fiefs.Count);
+                TryC(o, "leader", () => c.Leader == null ? null : S(c.Leader.Name));
+                TryC(o, "leaderRelation", () => c.Leader == null || c.Leader == me ? null : (JToken)(int)Math.Round(c.Leader.GetRelationWithPlayer()));
+                TryC(o, "leaderRelationWithRuler", () =>
+                {
+                    var k = c.Kingdom;
+                    if (c.Leader == null || k == null || k.Leader == null || k.Leader == c.Leader) return null;
+                    return c.Leader.GetRelation(k.Leader);
+                });
+                TryC(o, "isMercenary", () => c.IsUnderMercenaryService);
+                TryC(o, "isMinorFaction", () => c.IsMinorFaction);
+                TryC(o, "isPlayer", () => c == Clan.PlayerClan);
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        private static float SafeStrength(Clan c)
+        {
+            try { return c.CurrentTotalStrength; } catch { return 0f; }
+        }
+
+        /// <summary>
+        /// Drempels voor een eigen rijk uit Campaign.Current.Models.KingdomCreationModel (1.5.7:
+        /// MinimumClanTierToCreateKingdom, MinimumNumberOfSettlementsOwnedToCreateKingdom,
+        /// MinimumTroopCountToCreateKingdom; alle drie int-getters). Zo staan ze niet vast in de site.
+        /// </summary>
+        private static JObject WorldRules()
+        {
+            var m = Campaign.Current.Models.KingdomCreationModel;
+            if (m == null) return null;
+            var o = new JObject();
+            Try(o, "kingdomMinTier", () => m.MinimumClanTierToCreateKingdom);
+            Try(o, "kingdomMinFiefs", () => m.MinimumNumberOfSettlementsOwnedToCreateKingdom);
+            Try(o, "kingdomMinTroops", () => m.MinimumTroopCountToCreateKingdom);
+            return o;
+        }
+
+        /// <summary>
+        /// Elk beleid in het spel (PolicyObject.All = Campaign.Current.AllPolicies, ook dat van War Sails),
+        /// met de tekst uit het spel en of het actief is in het rijk van de speler. Naast de oude lijst
+        /// "policies" (alleen namen), zodat oude sites blijven werken. id is de StringId in kleine letters
+        /// (War Sails heeft "policy_Kings_pardon_for_pirates"). De drie gewichten zijn de voorkeur van
+        /// clans per regeringsstijl in de stemming (PolicyObject.AuthoritarianWeight, OligarchicWeight,
+        /// EgalitarianWeight, float, -1 tot 1). De beschrijving (PropertyObject.Description) gaat bewust
+        /// niet mee: alleen sfeertekst, en het scheelt ~12 kB per upload (keuze regisseur, 3 december).
+        /// </summary>
+        private static JArray PolicyInfo()
+        {
+            var k = Clan.PlayerClan.Kingdom;
+            var active = new HashSet<PolicyObject>();
+            if (k != null)
+            {
+                try
+                {
+                    foreach (var p in k.ActivePolicies) if (p != null) active.Add(p);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("active policies", e);
+                }
+            }
+            var arr = new JArray();
+            foreach (var p in PolicyObject.All)
+            {
+                if (p == null) continue;
+                var policy = p;
+                var o = new JObject();
+                Try(o, "id", () => Id(policy.StringId));
+                Try(o, "name", () => S(policy.Name));
+                Try(o, "secondaryEffects", () => S(policy.SecondaryEffects));
+                o["active"] = active.Contains(policy);
+                Try(o, "authoritarianWeight", () => Math.Round(policy.AuthoritarianWeight, 2));
+                Try(o, "oligarchicWeight", () => Math.Round(policy.OligarchicWeight, 2));
+                Try(o, "egalitarianWeight", () => Math.Round(policy.EgalitarianWeight, 2));
+                arr.Add(o);
+            }
+            return arr;
         }
 
         private static JArray RelationList(IEnumerable<KeyValuePair<Hero, int>> lords)

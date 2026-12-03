@@ -1,7 +1,8 @@
 // Afgeleide gegevens: waarschuwingen, oorlogen, gevechten, logboek, grafiekpunten, campagnes.
 // Alles hier leest onbetrouwbare data en geeft platte tekst terug; React zet die als tekst neer.
 import { T } from './text.js';
-import { isNum, has, obj, arr, txt, str, yes, sum, ev, n, signed, plural, plot } from './format.js';
+import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot } from './format.js';
+import { ratePolicy, ROLES } from './policyRatings.js';
 
 // Renown waarop een clantier begint (spelregel, niet uit de upload).
 export const TIER_RENOWN = [0, 50, 150, 350, 900, 2350, 4900];
@@ -238,6 +239,154 @@ export function fiefNames(points) {
   const names = [];
   points.forEach((p) => arr(p.fiefStats).forEach((f) => { if (typeof f.name === 'string' && f.name && !names.includes(f.name)) names.push(f.name); }));
   return names;
+}
+
+/* ---------------------------------------------------------------- positie en beleid */
+
+// Rol van de speler: uit clan.role (nieuwe mod), anders afgeleid zoals de Realm-tab altijd deed.
+export function playerRole(snap) {
+  const c = obj(snap.clan);
+  if (typeof c.role === 'string' && ROLES.includes(c.role)) return c.role;
+  const k = obj(snap.kingdom);
+  if (k.isRuler === true) return 'ruler';
+  if (!str(k.name) && !str(c.kingdom)) return 'none';
+  return yes(c.isMercenary) ? 'mercenary' : 'vassal';
+}
+
+// Invloed van de speler en de kosten van een beleidsvoorstel (of intrekking: in 1.5.7 hetzelfde).
+export function influenceInfo(snap) {
+  const k = obj(snap.kingdom);
+  const c = obj(snap.clan);
+  const have = isNum(k.playerInfluence) ? k.playerInfluence : isNum(c.influence) ? c.influence : obj(snap.key).influence;
+  return { have: isNum(have) ? have : null, cost: isNum(k.policyProposalCost) ? k.policyProposalCost : null };
+}
+
+// Speltekst in regels; het spel scheidt ze met {newline}, een regeleinde of <br>.
+export const effectLines = (v) => (typeof v === 'string' ? v.split(/\r?\n|<br\s*\/?>|\{newline\}/i).map((x) => x.trim()).filter(Boolean) : []);
+
+// Beleid met oordeel voor jouw rol. Zonder policyInfo (oude mod): null.
+export function policyView(snap) {
+  if (!Array.isArray(snap.policyInfo)) return null;
+  const role = playerRole(snap);
+  const ti = tierInfo(snap);
+  const list = arr(snap.policyInfo).filter((p) => str(p.name)).map((p) => ({
+    id: str(p.id),
+    name: p.name,
+    effects: effectLines(p.secondaryEffects),
+    active: yes(p.active),
+    rating: role === 'none' ? null : ratePolicy(p.id, role, ti ? ti.tier : null, T.policy.tooLow),
+  }));
+  // Slechtst eerst; beleid zonder oordeel (mods) achteraan.
+  const key = (x) => (x.rating ? x.rating.score : 99);
+  const active = list.filter((x) => x.active).sort((a, b) => key(a) - key(b));
+  const worth = list.filter((x) => !x.active && x.rating && x.rating.score >= 1).sort((a, b) => b.rating.score - a.rating.score);
+  return { role, active, worth };
+}
+
+/* ---------------------------------------------------------------- relaties */
+
+// Vriend, neutraal of vijand volgens de drempels uit het spel (vriend: boven friendAbove,
+// vijand: onder enemyBelow, zoals Hero.IsFriend en IsEnemy). Zonder drempels: null.
+export function relLimits(snap) {
+  const l = obj(obj(snap.relations).limits);
+  return isNum(l.friendAbove) && isNum(l.enemyBelow) ? l : null;
+}
+export function standing(rel, limits) {
+  if (!limits || !isNum(rel)) return null;
+  return rel > limits.friendAbove ? 'friend' : rel < limits.enemyBelow ? 'enemy' : 'neutral';
+}
+
+/* ---------------------------------------------------------------- advies */
+
+const joinNames = (list) => list.join(', ');
+
+// Drie tot vijf stappen om je positie te verbeteren, op volgorde van urgentie. Rekenregels op de
+// data; een regel zonder de data die hij nodig heeft valt stil weg.
+export function advice(snap) {
+  const out = [];
+  const role = playerRole(snap);
+  const c = obj(snap.clan);
+  const p = obj(snap.party);
+  const rel = obj(snap.relations);
+  const world = obj(snap.world);
+  const myKid = str(c.kingdomId);
+  const myKname = str(obj(snap.kingdom).name) || str(c.kingdom);
+  const inMyKingdom = (x) => (myKid && str(x.kingdomId) ? x.kingdomId === myKid : Boolean(myKname) && x.kingdom === myKname);
+  const voter = role === 'ruler' || role === 'vassal';
+  const inf = influenceInfo(snap);
+
+  // 1. Openstaande besluiten.
+  const decisions = strs(snap.decisions);
+  if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
+
+  // 2. Het slechtste actieve beleid intrekken.
+  const pv = policyView(snap);
+  if (voter && pv) {
+    const bad = pv.active.find((x) => x.rating && x.rating.score <= -1);
+    if (bad) {
+      let text;
+      if (isNum(inf.cost) && isNum(inf.have)) text = inf.have >= inf.cost ? T.advice.abolish(bad.name, n(inf.cost), n(inf.have)) : T.advice.abolishShort(bad.name, n(inf.cost), n(inf.have));
+      else text = T.advice.abolishNoCost(bad.name);
+      out.push({ text, basis: T.advice.basisPolicy(bad.rating.why) });
+    }
+  }
+
+  // 3. Vorst: clans in je rijk waarvan de leider jou niet mag; die kunnen overlopen.
+  if (role === 'ruler') {
+    const unhappy = arr(world.clans)
+      .filter((x) => myKid && x.kingdomId === myKid && !yes(x.isPlayer) && isNum(x.leaderRelationWithRuler) && x.leaderRelationWithRuler < 0)
+      .sort((a, b) => a.leaderRelationWithRuler - b.leaderRelationWithRuler)
+      .slice(0, 3)
+      .map((x) => `${txt(x.name)} (${signed(x.leaderRelationWithRuler)})`);
+    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy });
+  }
+
+  // 4. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.
+  if (role === 'vassal') {
+    const cold = arr(rel.lords)
+      .filter((x) => yes(x.isClanLeader) && inMyKingdom(x) && isNum(x.relation) && x.relation < 0)
+      .sort((a, b) => a.relation - b.relation)
+      .slice(0, 3)
+      .map((x) => `${txt(x.name)} (${signed(x.relation)})`);
+    if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold)), basis: T.advice.basisBefriend });
+  }
+
+  // 5. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
+  //    Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).
+  if (role === 'vassal' || role === 'none') {
+    const rules = obj(world.rules);
+    const ti = tierInfo(snap);
+    const fiefs = Array.isArray(snap.fiefs) ? arr(snap.fiefs).length : obj(snap.key).fiefs;
+    const troops = isNum(p.troops) ? p.troops : obj(snap.key).troops;
+    const checks = [
+      [rules.kingdomMinTier, ti ? ti.tier : null, T.advice.needTier],
+      [rules.kingdomMinFiefs, fiefs, T.advice.needFiefs],
+      [rules.kingdomMinTroops, troops, T.advice.needTroops],
+    ].filter(([need, have]) => isNum(need) && isNum(have));
+    if (checks.length) {
+      const missing = checks.filter(([need, have]) => have < need).map(([need, have, f]) => f(n(have), n(need)));
+      const text = missing.length ? T.advice.ownKingdom(joinNames(missing)) : role === 'vassal' ? T.advice.canFoundVassal : T.advice.canFound;
+      out.push({ text, basis: T.advice.basisRules });
+    }
+  }
+
+  // 6. Huurling of losse clan: de vorsten die je het meest mogen.
+  if (role === 'mercenary' || role === 'none') {
+    const best = arr(rel.lords)
+      .filter((x) => yes(x.isRuler) && isNum(x.relation) && x.relation > 0 && str(x.kingdom) && !(role === 'mercenary' && inMyKingdom(x)))
+      .sort((a, b) => b.relation - a.relation)
+      .slice(0, 2)
+      .map((x) => T.advice.rulerItem(txt(x.name), x.kingdom, signed(x.relation)));
+    if (best.length) out.push({ text: T.advice.rulers(joinNames(best)), basis: T.advice.basisRulers });
+  }
+
+  // 7. Een goed beleid voorstellen als je de invloed hebt.
+  if (voter && pv && isNum(inf.cost) && isNum(inf.have) && inf.have >= inf.cost) {
+    const good = pv.worth[0];
+    if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why) });
+  }
+
+  return out.slice(0, 5);
 }
 
 /* ---------------------------------------------------------------- campagnes */

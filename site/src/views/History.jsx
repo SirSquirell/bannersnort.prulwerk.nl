@@ -29,7 +29,7 @@ function Picker({ label, items, value, onChange }) {
 
 function ChartCard({ title, points, series }) {
   const theme = useTheme();
-  const withData = series.map((s) => ({ label: s.label, pts: points.filter((p) => plot(s.get(p))).map((p) => ({ day: p.day, v: s.get(p) })) }));
+  const withData = series.map((s) => ({ label: s.label, pts: points.filter((p) => plot(s.get(p))).map((p) => ({ day: p.day, date: p.date, v: s.get(p) })) }));
   const drawn = withData.filter((s) => s.pts.length >= 2);
   const missing = withData.filter((s) => s.pts.length < 2);
   return (

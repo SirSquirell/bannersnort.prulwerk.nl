@@ -227,6 +227,36 @@ Uitgangspunten:
      huurling is.
   3. Daarna de adviseur in de site.
 
+### Na de eerste speeltest (3 december)
+
+Mathijs heeft gespeeld (stap 1 hierboven is gedaan). Zijn feedback, en wat de regisseur koos:
+
+- **Relaties:** nu de top 10 vrienden en vijanden met alleen naam en rijk. Hij wil een grote,
+  scrollbare tabel met meer kolommen en filters. Keuze:
+  - mod: per lord naam, clan, rijk, relatie, clanleider ja/nee, rijk in oorlog met jou ja/nee,
+    en hoe hij over zijn eigen vorst denkt. Alle levende volwassen lords buiten je eigen clan, niet meer
+    top 10. Daarnaast de notabelen in je eigen fiefs (naam, nederzetting, relatie, macht);
+  - site: één tabel met sorteren op elke kolom, zoeken op naam en filters op rijk, clan, alleen
+    clanleiders, vriend/neutraal/vijand en in oorlog met jou. Bovenaan de aantallen. Op de telefoon
+    kaarten in plaats van kolommen.
+  - grootte: een paar honderd lords van elk ~150 bytes, dus 30 tot 60 kB per upload. De
+    sessiesamenvatting neemt de tabel niet mee, alleen de laatste stand.
+- **Rijk-tab, beleid:** de mod stuurt per beleid de vaste id, naam, beschrijving en de
+  bijeffecten (tekst uit het spel), voor actief beleid én voor beleid dat je kunt voorstellen. De
+  site beoordeelt elk beleid voor jouw positie: goed, slecht of neutraal, met één zin waarom.
+  - De beoordeling hangt af van je rol: vorst, vazal, huurling of geen rijk. Die komt uit de data.
+  - Het oordeel komt uit een tabel in de site per vaste beleid-id. Die tabel is met de hand
+    geschreven uit de effecten in het spel, voor alle beleidsregels van 1.5.7 en War Sails.
+  - Een onbekend beleid (uit een mod) krijgt geen oordeel, alleen de tekst uit het spel.
+- **Positie verbeteren:** dit is de clanadviseur hierboven, met het wereldblok uit stap 2. Op de
+  Rijk-tab staan dan drie tot vijf concrete stappen, bijvoorbeeld:
+  - welk slecht beleid je kunt laten intrekken en hoeveel invloed dat kost;
+  - welke clanleiders in je rijk je moet paaien voor de volgende stemming;
+  - hoe ver je bent van de tier voor een eigen rijk.
+  Ook hier rekenregels op de data, geen taalmodel.
+- Volgorde: eerst financiën en bank (loopt), dan wereldblok, relaties en beleid in de mod, dan
+  de dienst, dan de site in één keer.
+
 ## Beelden
 
 Codex maakt de beelden via de beeldmaker; de stand staat in `docs/beelden.md`. Het embleem is de

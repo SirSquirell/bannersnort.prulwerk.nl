@@ -22,6 +22,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import ButtonBase from '@mui/material/ButtonBase';
 import Collapse from '@mui/material/Collapse';
+import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import { SectionCard, KV, Row, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, toneColor } from '../components/bits.jsx';
@@ -31,7 +32,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, obj, arr, txt, str, yes, sum, n, signed, plural, pct, plot } from '../format.js';
+import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
 import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo } from '../model.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
@@ -159,13 +160,21 @@ function Kpis({ snap, data }) {
     return isNum(from) && isNum(now) ? Math.round((now - from) * 10) / 10 : null;
   };
 
-  const gold = isNum(hero.gold) ? hero.gold : key.gold;
+  const purse = isNum(hero.gold) ? hero.gold : key.gold;
+  // Met bank (mag negatief): goud in de buidel plus bank. Sparkline en verschil dan alleen uit punten
+  // die zelf een bank hebben, anders telt de hele bank als winst deze sessie.
+  const bank = isNum(key.bank) ? key.bank : null;
+  const gold = bank != null && isNum(purse) ? purse + bank : purse;
+  const totalOf = (x) => (bank == null ? x.gold : isNum(x.gold) && isNum(x.bank) ? x.gold + x.bank : null);
+  const goldSeries = [...series.map(totalOf).filter(isNum), ...(isNum(gold) ? [gold] : [])];
+  const goldFrom = isNum(totalOf(start)) ? totalOf(start) : series.map(totalOf).find(isNum);
+  const goldDelta = isNum(goldFrom) && isNum(gold) ? Math.round(gold - goldFrom) : null;
   const influence = isNum(c.influence) ? c.influence : key.influence;
   const troops = isNum(p.troops) ? p.troops : key.troops;
   const hpPct = isNum(hero.hp) && isNum(hero.maxHp) && hero.maxHp > 0 ? pct(Math.round((hero.hp / hero.maxHp) * 100)) : null;
 
   const items = [
-    { key: 'gold', label: T.kpi.gold, Icon: GoldIcon, value: n(gold), sub: T.kpi.goldSub, series: pick('gold', gold), delta: since('gold', gold) },
+    { key: 'gold', label: T.kpi.gold, Icon: GoldIcon, value: n(gold), sub: bank != null ? T.kpi.goldBank(n(purse), n(bank)) : T.kpi.goldSub, series: goldSeries, delta: goldDelta },
     { key: 'influence', label: T.kpi.influence, Icon: InfluenceIcon, value: n(influence, 1), sub: txt(c.kingdom, T.kpi.noKingdom), series: pick('influence', influence), delta: since('influence', influence), digits: 1 },
     {
       key: 'troops', label: T.kpi.troops, Icon: TroopsIcon,
@@ -261,25 +270,75 @@ function ClanCard({ snap, tier }) {
 
 /* ---------------------------------------------------------------- financiën */
 
+// Toon bij een bedrag: plus is goed, min rustig rood alleen als het geheel daalt.
+const signTone = (v) => (!isNum(v) || v === 0 ? null : v > 0 ? 'up' : 'down');
+
+function Overline({ children, note }) {
+  return (
+    <Box sx={{ mt: 2.5 }}>
+      <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block', lineHeight: 1.6 }}>{children}</Typography>
+      {note ? <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{note}</Typography> : null}
+    </Box>
+  );
+}
+
 function FinanceCard({ snap }) {
   const p = obj(snap.party);
   const hero = obj(snap.hero);
+  const key = obj(snap.key);
+  const fin = obj(snap.finance);
+  const hasFin = isNum(fin.dailyChange);
   const ws = arr(snap.workshops);
   const cv = arr(snap.caravans);
-  const income = [
-    ...ws.map((w, i) => ({ key: 'w' + i, main: txt(w.type), sub: T.finance.workshopIn(txt(w.town)), right: n(w.profit) })),
-    ...cv.map((x, i) => ({ key: 'c' + i, main: txt(x.name, T.finance.caravan), sub: str(x.target) ? T.finance.headingTo(x.target) : T.finance.caravan, right: n(x.gold) })),
-  ];
+  const purse = isNum(hero.gold) ? hero.gold : key.gold;
+  const bank = isNum(key.bank) ? key.bank : null;
+  const finLines = arr(fin.lines).filter((l) => str(l.name) && isNum(l.value)).map((l, i) => ({ key: i, main: l.name, right: signed(l.value), tone: signTone(l.value) }));
   return (
     <SectionCard title={T.finance.heading} subheader={T.finance.sub} titleId="card-finance">
       <KV rows={[
-        [T.finance.gold, n(isNum(hero.gold) ? hero.gold : obj(snap.key).gold)],
-        isNum(p.wage) ? [T.finance.wages, signed(-p.wage)] : null,
-        ws.length ? [T.finance.workshops, n(sum(ws, (w) => w.profit)), null, plural(ws.length, 'workshop')] : null,
-        cv.length ? [T.finance.caravans, n(sum(cv, (x) => x.gold)), null, plural(cv.length, 'caravan')] : null,
+        [T.finance.gold, n(purse)],
+        bank != null ? [T.finance.bank, n(bank), bank < 0 ? 'down' : null] : null,
+        bank != null && isNum(purse) ? [T.finance.total, n(purse + bank)] : null,
       ]} />
-      <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block', mt: 2 }}>{T.finance.income}</Typography>
-      <Lines items={income} empty={T.finance.noIncome} />
+
+      {hasFin ? (
+        <>
+          <Overline note={T.finance.perDayNote}>{T.finance.perDay}</Overline>
+          <Typography variant="h5" component="p" sx={{ ...NUM, my: 0.5, color: toneColor(signTone(fin.dailyChange)) }}>{signed(fin.dailyChange)}</Typography>
+          <KV rows={[
+            isNum(fin.income) ? [T.finance.income, signed(fin.income), fin.income > 0 ? 'up' : null] : null,
+            isNum(fin.expenses) ? [T.finance.expenses, signed(fin.expenses), fin.expenses < 0 ? 'down' : null] : null,
+          ]} />
+          {finLines.length ? (
+            <>
+              <Overline>{T.finance.breakdown}</Overline>
+              <Lines items={finLines} />
+            </>
+          ) : null}
+        </>
+      ) : isNum(p.wage) ? (
+        <Box sx={{ mt: 1 }}><KV rows={[[T.finance.wagesOnly, signed(-p.wage)]]} /></Box>
+      ) : null}
+
+      {ws.length ? (
+        <>
+          <Overline note={T.finance.workshopsNote}>{T.finance.workshops} · {plural(ws.length, 'workshop')}</Overline>
+          <Lines items={ws.map((w, i) => ({
+            key: i, main: txt(w.type), sub: T.finance.workshopIn(txt(w.town)), right: n(w.profit),
+            rightSub: isNum(w.profit) ? T.finance.perDayApprox(n(Math.round(w.profit / 5))) : null,
+          }))} />
+        </>
+      ) : null}
+
+      {cv.length ? (
+        <>
+          <Overline note={T.finance.caravansNote}>{T.finance.caravans} · {plural(cv.length, 'caravan')}</Overline>
+          <Lines items={cv.map((x, i) => ({
+            key: i, main: txt(x.name, T.finance.caravan), sub: str(x.target) ? T.finance.headingTo(x.target) : null,
+            right: n(x.gold), rightSub: T.finance.tradeCapital,
+          }))} />
+        </>
+      ) : null}
     </SectionCard>
   );
 }
@@ -312,8 +371,15 @@ function MembersCard({ members, onOpen }) {
                   secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4 } }} />
                 {hp != null ? (
                   <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
-                    <Typography variant="caption" component="div" sx={{ ...NUM, textAlign: 'right', mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>{n(m.hp)} / {n(m.maxHp)}</Typography>
-                    <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-label={T.member.healthAria(n(hp))} />
+                    {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
+                    <Tooltip title={T.member.hpTitle}>
+                      <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
+                        sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
+                        <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
+                        <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
+                      </Stack>
+                    </Tooltip>
+                    <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
                   </Box>
                 ) : null}
               </ListItemButton>

@@ -1,0 +1,37 @@
+name: worker
+
+# Draait de tests van de opslagdienst (worker/test.mjs) bij elke wijziging. Geen afhankelijkheden,
+# geen secrets: D1 wordt nagebootst met de ingebouwde SQLite van Node (22.5+). Rolt niets uit.
+on:
+  push:
+    paths:
+      - 'worker/**'
+      - '.github/workflows/worker.yml'
+  pull_request:
+    paths:
+      - 'worker/**'
+      - '.github/workflows/worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # De test heeft geen git-toegang nodig; het token blijft niet in .git/config staan.
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: test
+        run: node worker/test.mjs

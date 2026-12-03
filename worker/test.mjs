@@ -332,6 +332,171 @@ const sm = JSON.parse(sqlite.prepare('SELECT summary FROM sessions WHERE page_id
 assert.deepEqual(sm.end, { day: 2, wage: 1, food: 2.5, prosperity: 3000, workshopIncome: 7 }, 'end: nieuwe reeksen mee, niet-getallen weg');
 assert.deepEqual(sm.start, { day: 1, wage: 1, morale: 60, prosperity: 3000, netWorth: -50, workshopIncome: 7, caravanGold: 9 }, 'start: tekst-food weggelaten');
 
+// banksaldo (mag negatief) in start en end van de samenvatting; dagpunten blijven zoals ze zijn
+const ingestAt = async (over) => {
+  forgetThrottle();
+  const res = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'), ...over }) });
+  assert.equal(res.status, 200);
+  const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, '20261203-190500-abc123');
+  return { data: JSON.parse(row.data), summary: JSON.parse(row.summary) };
+};
+let st = await ingestAt({
+  session: { ...upload().session, start: { day: 1, bank: -2500 }, series: [{ day: 1, bank: -2500 }, { day: 2, bank: 100 }] },
+  snapshot: { key: { day: 2, bank: 100 } } });
+assert.equal(st.summary.start.bank, -2500, 'negatief banksaldo in start');
+assert.equal(st.summary.end.bank, 100, 'banksaldo in end');
+assert.deepEqual(st.data.session.series.map((p) => p.bank), [-2500, 100], 'bank in de dagpunten opgeslagen');
+st = await ingestAt({
+  session: { ...upload().session, start: { day: 1, bank: '5' } },
+  snapshot: { key: { day: 2, bank: Infinity } } });
+assert.equal(st.summary.start.bank, undefined, 'bank als tekst weggelaten');
+assert.equal(st.summary.end.bank, undefined, 'bank niet eindig weggelaten');
+
+// snapshot.finance: alleen bekende velden, eindige getallen afgerond, hooguit 40 regels
+st = await ingestAt({ snapshot: { key: { day: 2 }, finance: {
+  dailyChange: 120.6, income: 900, expenses: -780, extra: '<script>', __proto__x: 1,
+  lines: [{ name: 'Wages', value: -500, icon: 'x' }, { name: 'Taxes', value: '300' }, { name: 5, value: 12.4 },
+    { value: 7 }, { name: 'n'.repeat(100), value: NaN }, { name: 'Lang', value: 1, sub: [1] }, 'raar', null, [1, 2], { name: 'x'.repeat(90), value: -0.4 }] } } });
+assert.deepEqual(st.data.snapshot.finance, {
+  dailyChange: 121, income: 900, expenses: -780,
+  lines: [{ name: 'Wages', value: -500 }, { name: '', value: 12 }, { name: '', value: 7 }, { name: 'Lang', value: 1 }, { name: 'x'.repeat(80), value: 0 }],
+}, 'finance: rommel eruit, getallen afgerond, namen hooguit 80 tekens');
+st = await ingestAt({ snapshot: { key: { day: 2 }, finance: { dailyChange: '5', income: null, expenses: 1e400, lines: 'geen lijst' } } });
+assert.deepEqual(st.data.snapshot.finance, {}, 'finance zonder geldige velden blijft een leeg object');
+st = await ingestAt({ snapshot: { key: { day: 2 }, finance: {
+  dailyChange: 1, lines: Array.from({ length: 1000 }, (_, i) => ({ name: `r${i}`, value: i })) } } });
+assert.equal(st.data.snapshot.finance.lines.length, 40, 'hooguit 40 regels');
+assert.deepEqual(st.data.snapshot.finance.lines.at(-1), { name: 'r39', value: 39 }, 'de eerste 40 blijven');
+for (const bad of ['tekst', 5, [1, 2], null]) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, finance: bad } });
+  assert.ok(!('finance' in st.data.snapshot), `finance ${JSON.stringify(bad)} weggelaten`);
+  assert.equal(st.data.snapshot.hero.name, 'Adwa', 'de rest van de snapshot blijft');
+}
+st = await ingestAt({ snapshot: { key: { day: 2 }, clan: { name: 'x', cultureId: '<bad>' } } });
+assert.ok(!('finance' in st.data.snapshot), 'zonder finance ook geen finance');
+assert.deepEqual(st.data.snapshot.clan, { name: 'x' }, 'clan wordt nog steeds opgeschoond');
+
+// relations, world, policyInfo: alleen bekende velden in de juiste vorm, lijsten begrensd
+const lordOk = { name: 'Lord A', clan: 'Clan A', clanId: 'clan_a', kingdom: 'Vlandia', kingdomId: 'vlandia', relation: 12,
+  relationWithRuler: -3, isClanLeader: true, atWarWithYou: true, isRuler: false, isPrisoner: true, isMercenary: true, clanTier: 4 };
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+st = await ingestAt({ snapshot: { key: { day: 2 },
+  relations: {
+    friends: [{ name: 'F', faction: 'Vlandia', value: 40, x: 1 }, ...many(12, (i) => ({ name: `f${i}`, value: i }))],
+    enemies: [{ name: 'E', faction: 5, value: '-40' }],
+    lords: [lordOk,
+      { name: 'n'.repeat(90), clan: ['x'], clanId: 'Clan A', kingdomId: '<script>', relation: '12', relationWithRuler: Infinity,
+        isClanLeader: 'yes', atWarWithYou: 1, isRuler: null, clanTier: 4.5, html: '<img>' },
+      'raar', null, [1], ...many(700, (i) => ({ name: `l${i}`, relation: 0 }))],
+    limits: { friendAbove: 50, enemyBelow: '-50', extra: 1 },
+    counts: { friends: 3, neutral: 2, enemies: 1, other: 9 },
+    notables: [{ name: 'Not', settlement: 'Pravend', relation: 5, power: 120, occupation: 'Merchant', secret: 'x' },
+      ...many(250, (i) => ({ name: `n${i}` }))],
+    extra: 'weg',
+  },
+  world: {
+    kingdoms: [{ name: 'Vlandia', id: 'vlandia', rulerName: 'Derthert', rulingClan: 'dey Meroc', strength: 9000.5, fiefs: 20, clans: 8,
+      wars: ['sturgia', 'Bad Id', 5, null, 'empire_w'], x: 1 }, { id: 'BAD', wars: 'geen lijst' }, 'raar'],
+    clans: [{ name: 'Clan A', id: 'clan_a', kingdomId: 'vlandia', tier: 4, strength: 500, fiefs: 2, leader: 'Lord A', leaderRelation: 12,
+      leaderRelationWithRuler: 3, isMercenary: true, isMinorFaction: false, isPlayer: 'true', y: 2 }, ...many(250, (i) => ({ id: `c${i}` }))],
+    rules: { kingdomMinTier: 4, kingdomMinFiefs: 1, kingdomMinTroops: '100' },
+    extra: 'weg',
+  },
+  policyInfo: [{ id: 'policy_kings_pardon_for_pirates', name: 'Pardon', secondaryEffects: 's'.repeat(700), active: false,
+    authoritarianWeight: 0.5, oligarchicWeight: -1, egalitarianWeight: NaN, description: 'weg' },
+  { id: 'Policy_Upper', name: 7, active: 'ja' }, ...many(150, (i) => ({ id: `p${i}`, active: true }))],
+  kingdom: { name: 'Vlandia', playerInfluence: 12.5, policyProposalCost: 99.6, armies: 2 },
+  clan: { name: 'x', role: 'mercenary' },
+} });
+const sn = st.data.snapshot;
+assert.deepEqual(sn.relations.lords[0], lordOk, 'geldige heer komt ongewijzigd door, false blijft false');
+assert.deepEqual(sn.relations.lords[1], { name: 'n'.repeat(80), clanTier: 4.5 }, 'heer: foute velden weg, naam hooguit 80');
+// eerst afgekapt op 600 invoerelementen, daarna vallen de 3 die geen object zijn weg
+assert.equal(sn.relations.lords.length, 597, 'hooguit 600 heren');
+assert.equal(sn.relations.lords.at(-1).name, 'l594', 'de eerste 600 invoerelementen');
+assert.deepEqual(sn.relations.friends[0], { name: 'F', faction: 'Vlandia', value: 40 });
+assert.equal(sn.relations.friends.length, 10, 'hooguit 10 vrienden');
+assert.deepEqual(sn.relations.enemies, [{ name: 'E' }], 'vijand: faction en value in foute vorm weg');
+assert.deepEqual(sn.relations.limits, { friendAbove: 50 });
+assert.deepEqual(sn.relations.counts, { friends: 3, neutral: 2, enemies: 1 });
+assert.deepEqual(sn.relations.notables[0], { name: 'Not', settlement: 'Pravend', relation: 5, power: 120, occupation: 'Merchant' });
+assert.equal(sn.relations.notables.length, 200, 'hooguit 200 notabelen');
+assert.ok(!('extra' in sn.relations) && !('extra' in sn.world), 'onbekende velden in de blokken weg');
+assert.deepEqual(sn.world.kingdoms, [
+  { name: 'Vlandia', id: 'vlandia', rulerName: 'Derthert', rulingClan: 'dey Meroc', strength: 9000.5, fiefs: 20, clans: 8, wars: ['sturgia', 'empire_w'] },
+  {},
+], 'rijken: foute ids en oorlogen weg, rommel uit de lijst');
+assert.deepEqual(sn.world.clans[0], { name: 'Clan A', id: 'clan_a', kingdomId: 'vlandia', tier: 4, strength: 500, fiefs: 2, leader: 'Lord A',
+  leaderRelation: 12, leaderRelationWithRuler: 3, isMercenary: true, isMinorFaction: false }, 'wereldclan: isPlayer als tekst weg');
+assert.equal(sn.world.clans.length, 200, 'hooguit 200 clans');
+assert.deepEqual(sn.world.rules, { kingdomMinTier: 4, kingdomMinFiefs: 1 });
+assert.deepEqual(sn.policyInfo[0], { id: 'policy_kings_pardon_for_pirates', name: 'Pardon', secondaryEffects: 's'.repeat(600), active: false,
+  authoritarianWeight: 0.5, oligarchicWeight: -1 }, 'beleid: tekst hooguit 600, description weg, NaN weg');
+assert.deepEqual(sn.policyInfo[1], {}, 'beleid: hoofdletter-id, naam als getal en active als tekst weg');
+assert.equal(sn.policyInfo.length, 100, 'hooguit 100 beleidsregels');
+assert.deepEqual(sn.kingdom, { name: 'Vlandia', playerInfluence: 12.5, policyProposalCost: 100, armies: 2 }, 'kingdom: kost afgerond, rest blijft');
+assert.equal(sn.clan.role, 'mercenary');
+st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, relations: [1], world: 'tekst', policyInfo: { id: 'x' },
+  kingdom: { name: 'K', playerInfluence: '12', policyProposalCost: null }, clan: { name: 'x', role: 'king' } } });
+assert.ok(!('relations' in st.data.snapshot) && !('world' in st.data.snapshot) && !('policyInfo' in st.data.snapshot), 'blokken in de verkeerde vorm weg');
+assert.deepEqual(st.data.snapshot.kingdom, { name: 'K' }, 'playerInfluence en policyProposalCost in foute vorm weg');
+assert.equal(st.data.snapshot.clan.role, undefined, 'onbekende role weg');
+assert.equal(st.data.snapshot.hero.name, 'Adwa', 'de rest blijft');
+for (const role of ['ruler', 'vassal', 'none']) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, clan: { name: 'x', role } } });
+  assert.equal(st.data.snapshot.clan.role, role, `role ${role} mag`);
+}
+
+// zware blokken alleen in de nieuwste sessie
+{
+  const heavy = { key: { day: 3 }, hero: { name: 'Adwa' }, relations: { friends: [{ name: 'F', value: 1 }], lords: [lordOk], notables: [{ name: 'N' }], counts: { friends: 1 } },
+    world: { kingdoms: [{ id: 'vlandia' }] }, policyInfo: [{ id: 'p1' }], finance: { dailyChange: 5 } };
+  const sess = (id, campaignId) => ({ ...upload().session, id, campaignId, startedAt: Math.floor(Date.now() / 1000) - 50 });
+  const dataOf = (page, id) => JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(page, id).data);
+  const isHeavy = (d) => !!(d.snapshot.world && d.snapshot.policyInfo && d.snapshot.relations.lords && d.snapshot.relations.notables);
+  const up = async (page, key, vh, id, campaignId = 'c1') => {
+    sqlite.prepare('UPDATE pages SET last_upload_at = 0 WHERE id = ?').run(page);
+    const res = await call('POST', '/v1/ingest', { auth: key, body: upload({ page, viewHash: vh, session: sess(id, campaignId), snapshot: heavy }) });
+    assert.equal(res.status, 200);
+  };
+  const vh1 = viewHash(PAGE, 'nieuw-wachtwoord-1');
+  await up(PAGE2, 'Q'.repeat(40), viewHash(PAGE2, 'ander-wachtwoord'), 'HEAVY-P2-0001');
+  await up(PAGE, KEY, vh1, 'HEAVY-C2-0001', 'c2');
+  await up(PAGE, KEY, vh1, 'HEAVY-A-0001');
+  await up(PAGE, KEY, vh1, 'HEAVY-A-0001');
+  let a = dataOf(PAGE, 'HEAVY-A-0001');
+  assert.ok(a.snapshot.world && a.snapshot.policyInfo && a.snapshot.relations.lords && a.snapshot.relations.notables, 'opnieuw uploaden van dezelfde sessie haalt niets weg');
+  const c0 = sqlite.prepare('SELECT total_changes() AS t').get().t;
+  await up(PAGE, KEY, vh1, 'HEAVY-B-0001');
+  // 1 voor last_upload_at in up(), dan sessie, pagina en alleen de vorige sessie van c1; c2 en sessies zonder blokken niet
+  assert.equal(sqlite.prepare('SELECT total_changes() AS t').get().t - c0, 4, 'nieuwe sessie herschrijft alleen de vorige sessie van haar campagne');
+  assert.ok(isHeavy(dataOf(PAGE, 'HEAVY-C2-0001')), 'nieuwste sessie van een andere campagne houdt haar blokken');
+  a = dataOf(PAGE, 'HEAVY-A-0001');
+  assert.equal(a.snapshot.world, undefined, 'vorige sessie: world weg');
+  assert.equal(a.snapshot.policyInfo, undefined, 'vorige sessie: policyInfo weg');
+  assert.deepEqual(a.snapshot.relations, { friends: [{ name: 'F', value: 1 }], counts: { friends: 1 } }, 'vorige sessie: lords en notables weg, friends en counts blijven');
+  assert.deepEqual(a.snapshot.finance, { dailyChange: 5 }, 'vorige sessie: de rest van de snapshot blijft');
+  assert.equal(a.snapshot.hero.name, 'Adwa');
+  const b = dataOf(PAGE, 'HEAVY-B-0001');
+  assert.ok(isHeavy(b), 'nieuwste sessie houdt alles');
+  const p2 = dataOf(PAGE2, 'HEAVY-P2-0001');
+  assert.ok(p2.snapshot.world && p2.snapshot.relations.lords, 'een andere pagina wordt niet aangeraakt');
+  const smA = JSON.parse(sqlite.prepare('SELECT summary FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, 'HEAVY-A-0001').summary);
+  assert.equal(smA.character, 'Adwa', 'samenvatting van de vorige sessie blijft');
+  // een nieuwe sessie zonder campaignId slankt zoals voorheen alle oudere sessies af
+  await up(PAGE, KEY, vh1, 'HEAVY-N-0001', null);
+  assert.ok(!isHeavy(dataOf(PAGE, 'HEAVY-C2-0001')) && !isHeavy(dataOf(PAGE, 'HEAVY-B-0001')), 'zonder campagne: alle oudere sessies afgeslankt');
+  assert.ok(isHeavy(dataOf(PAGE, 'HEAVY-N-0001')), 'de sessie zonder campagne zelf houdt alles');
+  // en een oudere sessie zonder campaignId wordt door een nieuwe campagnesessie afgeslankt
+  await up(PAGE, KEY, vh1, 'HEAVY-C3-0001', 'c3');
+  assert.ok(!isHeavy(dataOf(PAGE, 'HEAVY-N-0001')), 'oudere sessie zonder campagne afgeslankt');
+  assert.ok(isHeavy(dataOf(PAGE, 'HEAVY-C3-0001')));
+  sqlite.exec("DELETE FROM sessions WHERE id LIKE 'HEAVY-%'");
+  sqlite.prepare("UPDATE pages SET latest_session = '20261203-190500-abc123' WHERE id = ?").run(PAGE2);
+}
+// latest_session terug naar de sessie waar de tests hieronder van uitgaan
+st = await ingestAt({});
+
 // --- portret van de hoofdheld
 const jpeg = (n = 1000) => { const b = new Uint8Array(n).fill(7); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
 const b64 = (b) => Buffer.from(b).toString('base64');

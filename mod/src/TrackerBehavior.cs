@@ -95,6 +95,8 @@ namespace BannerSnort
         {
             Guard("session start", () =>
             {
+                // De kaart is nog niet klaar; zie SnapshotBuilder.MapReady.
+                SnapshotBuilder.MapReady = false;
                 var cfg = Config.Current;
                 var campaignId = Campaign.Current.UniqueGameId;
                 var now = SnapshotBuilder.Key();
@@ -172,6 +174,8 @@ namespace BannerSnort
 
         private void OnHourlyTick()
         {
+            // De tijd loopt, dus de kaart draait.
+            SnapshotBuilder.MapReady = true;
             if (_dirty) Guard("hourly tick", () => Flush(false));
         }
 

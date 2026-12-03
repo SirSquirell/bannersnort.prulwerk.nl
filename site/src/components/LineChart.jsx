@@ -41,7 +41,13 @@ export default function LineChart({ series, title }) {
   const L = Math.max(36, 8 + 7.5 * Math.max(n(y0).length, n(y1).length));
   const X = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
   const Y = (v) => Tp + (1 - (v - lo) / (hi - lo)) * (H - Tp - B);
-  const aria = T.history.aria(title, n(x0), n(x1), series.map((s) => T.history.ariaPart(s.label, n(s.pts[s.pts.length - 1].v))).join(', '));
+  // Aslabels: de datum uit het spel bij het eerste en laatste punt (key.day is een dagnummer sinds
+  // jaar 0 en zegt de speler niets); zonder datum het aantal dagen sinds het eerste punt.
+  const xMax = Math.max(...xs);
+  const dateAt = (d) => { const p = all.find((q) => q.day === d && typeof q.date === 'string' && q.date); return p ? p.date : null; };
+  const fromLabel = dateAt(x0) || T.history.axisStart;
+  const toLabel = dateAt(xMax) || T.history.axisDays(n(xMax - x0));
+  const aria = T.history.aria(title, fromLabel, toLabel,series.map((s) => T.history.ariaPart(s.label, n(s.pts[s.pts.length - 1].v))).join(', '));
   const text = { fill: theme.palette.text.secondary, fontSize: 12, fontFamily: theme.typography.fontFamily };
 
   return (
@@ -61,8 +67,8 @@ export default function LineChart({ series, title }) {
               </g>
             );
           })}
-          <text x={L} y={H - 6} {...text}>{T.dayLower(n(x0))}</text>
-          <text x={W - R} y={H - 6} textAnchor="end" {...text}>{T.dayLower(n(x1))}</text>
+          <text x={L} y={H - 6} {...text}>{fromLabel}</text>
+          <text x={W - R} y={H - 6} textAnchor="end" {...text}>{toLabel}</text>
           {series.map((s, i) => {
             const d = s.pts.map((p, j) => `${j ? 'L' : 'M'}${X(p.day).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(' ');
             const last = s.pts[s.pts.length - 1];

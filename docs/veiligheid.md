@@ -88,9 +88,9 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload. Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
-| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 400 kB per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB |
+| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 400 kB per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit 400 kB. Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 
@@ -98,7 +98,21 @@ Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte
 speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
 op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy
 weigerde de documentatie van Cloudflare. Klopt het, dan is één database vol bij ongeveer 31
-pagina's met volle sessies (40 × 400 kB), in de praktijk later omdat een sessie zelden 400 kB haalt.
+pagina's met volle sessies (40 × 400 kB). Dat blijft de grens tegen iemand die het met opzet doet:
+de dienst begrenst de bekende blokken, maar onbekende velden in de snapshot komen ongewijzigd door
+tot de 400 kB.
+
+In de praktijk (schatting december 2026, nog niet gemeten in het spel): de mod houdt een upload onder
+350 kB en schrapt daarvoor eerst de oudste events en dagpunten. De zware blokken zijn samen 100 tot
+170 kB (600 heren van ±150 B, 200 notabelen, 200 clans, 100 beleidsregels). Bij de eerste upload van
+een nieuwe sessie haalt de dienst ze uit de vorige sessie van dezelfde campagne, en uit sessies
+zonder campagne (één UPDATE met `json_remove`, 1 geschreven rij); elke campagne houdt zo haar
+nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en de rest van de
+snapshot. Per speler met één campagne: de nieuwste sessie tot 350 kB, plus 39 oudere van 80 kB
+(korte sessie) tot 220 kB (volle reeks en events), dus 3 tot 9 MB. Elke extra campagne kost hooguit
+170 kB extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 150 spelers; zonder
+het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 400 kB) blijft
+de 16 MB per pagina hierboven.
 Het portret voegt hooguit 80 kB per pagina toe. Komt een van
 beide in zicht, dan zijn de knoppen: langere tijd tussen uploads (de dienst kan `minInterval`
 teruggeven), minder sessies bewaren, eerder opruimen.
