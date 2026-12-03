@@ -196,6 +196,8 @@ Wat alleen in het spel kan blijken:
 - Een eigen toestemmingsvraag voor het portret.
 - Het portret op de deellink pas tonen als de eigenaar dat apart aanzet.
 - In de dienst de afmetingen van de JPEG controleren.
+- Inloggen met Google (3 december): sluit andere spelers buiten en is een tweede manier om in te
+  loggen. Tot de release houdt `MAX_PAGES` de dienst dicht voor anderen.
 
 ## Clanadviseur (fase 5, wens van Mathijs op 3 december)
 

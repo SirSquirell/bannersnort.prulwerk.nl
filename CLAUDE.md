@@ -43,6 +43,12 @@ en per speler `config.json` op hun eigen pc.
   alleen `https://bannersnort.prulwerk.nl` toe). Zo hoort het.
 - Volgende stap, op herman (de game-pc): stap 6 hieronder, echt testen. Het artefact
   `BannerSnort-module` van de run `build mod` op `main` heeft het adres van de dienst al.
+- Dicht tot de Workshop-release (besloten 3 december): `MAX_PAGES = "1"` in `worker/wrangler.toml`,
+  uitgerold. De eerste upload maakt de enige pagina aan; dat moet die van Mathijs vanaf herman
+  zijn (op 3 december stonden er 0). Krijgt herman bij de eerste upload `403 nieuwe pagina's
+  staan nog dicht`, dan was iemand anders eerst: die rij in `pages` weghalen. Google-login komt er
+  niet: het zou elke andere speler buitensluiten en is een tweede manier om in te loggen; deze
+  grens geeft hetzelfde ("alleen ik") zonder extra login.
 
 ## Stand van zaken (3 december 2026)
 
