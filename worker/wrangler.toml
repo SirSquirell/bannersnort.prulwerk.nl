@@ -14,7 +14,7 @@ PAUSED = "0"
 [[d1_databases]]
 binding = "DB"
 database_name = "bannersnort"
-database_id = "VUL-IN-NA-wrangler-d1-create"
+database_id = "d5901928-0d90-4e5e-90fc-7d5011f71913"
 
 # Elke nacht opruimen: verlopen tellers en pagina's die 120 dagen niets hebben geüpload.
 [triggers]
