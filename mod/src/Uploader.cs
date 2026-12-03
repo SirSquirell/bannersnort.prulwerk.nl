@@ -77,11 +77,19 @@ namespace BannerSnort
 
         private static void Post(string url, string uploadKey, string json, int timeoutMs)
         {
+            Request("POST", url, uploadKey, "application/json", Encoding.UTF8.GetBytes(json), timeoutMs);
+        }
+
+        /// <summary>
+        /// Eén verzoek met de uploadsleutel. Nooit op de game-thread aanroepen. Gooit WebException
+        /// bij een fout of een antwoord buiten 2xx; de aanroeper beslist over opnieuw proberen.
+        /// </summary>
+        internal static void Request(string method, string url, string uploadKey, string contentType, byte[] body, int timeoutMs)
+        {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var body = Encoding.UTF8.GetBytes(json);
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.Method = "POST";
-            req.ContentType = "application/json";
+            req.Method = method;
+            req.ContentType = contentType;
             req.UserAgent = "BannerSnort/0.1";
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;

@@ -27,8 +27,36 @@ namespace BannerSnort
             }
         }
 
+        // Gaat Portrait na een game-update mis (TypeLoadException, MissingMethodException), dan
+        // blijft dat hier en staat het portret de rest van deze spelstart uit.
+        private static bool _portraitBroken;
+
+        protected override void OnApplicationTick(float dt)
+        {
+            base.OnApplicationTick(dt);
+            if (_portraitBroken) return;
+            try
+            {
+                Portrait.Tick(dt);
+            }
+            catch (Exception e)
+            {
+                _portraitBroken = true;
+                Log.Error("portrait (off until the game restarts)", e);
+            }
+        }
+
         public override void OnGameEnd(Game game)
         {
+            try
+            {
+                if (!_portraitBroken) Portrait.OnGameEnd();
+            }
+            catch (Exception e)
+            {
+                _portraitBroken = true;
+                Log.Error("portrait game end", e);
+            }
             try
             {
                 if (game.GameType is Campaign) TrackerBehavior.FlushOnExit();

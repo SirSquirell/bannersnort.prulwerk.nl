@@ -122,6 +122,9 @@ namespace BannerSnort
                 }
                 _dirty = true;
 
+                // Apart afgeschermd: het portret mag de sessie zelf nooit raken.
+                Guard("portrait", () => Portrait.Arm(_session.Id, _session.CampaignId));
+
                 if (cfg.Consent == "unset" && !string.IsNullOrWhiteSpace(cfg.Endpoint))
                 {
                     AskConsent(cfg);
@@ -142,7 +145,8 @@ namespace BannerSnort
         {
             var text =
                 "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) to " +
-                cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + ".\n\n" +
+                cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + "." +
+                (cfg.Portrait ? " It also sends an image of your character, as the game renders it." : "") + "\n\n" +
                 "No Steam name, e-mail address or information about your PC is sent. " +
                 "Your password and page code are stored in:\n" + Config.FilePath + "\n\n" +
                 "Do you want to turn on uploading? You can change this later in that file.";

@@ -24,6 +24,9 @@
   <ItemGroup>
     <!-- Alleen om tegen te compileren. De game levert deze DLL's zelf; er gaat niets mee in de mod. -->
     <PackageReference Include="Bannerlord.ReferenceAssemblies.Core" Version="$(GameVersion)" PrivateAssets="all" IncludeAssets="compile" />
+    <!-- TaleWorlds.MountAndBlade.View (module Native) voor het portret: ThumbnailCacheManager.
+         System.Drawing komt als impliciete framework-referentie van de SDK mee. -->
+    <PackageReference Include="Bannerlord.ReferenceAssemblies.Native" Version="$(GameVersion)" PrivateAssets="all" IncludeAssets="compile" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.1" PrivateAssets="all" IncludeAssets="compile" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>

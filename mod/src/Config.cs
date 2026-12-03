@@ -36,6 +36,13 @@ namespace BannerSnort
 
         public int MinSecondsBetweenUploads = 60;
 
+        /// <summary>
+        /// Laat het spel één keer per sessie een portret van je personage renderen. Komt altijd als
+        /// portrait.jpg naast last-upload.json, en wordt meegestuurd als uploaden aan staat.
+        /// Standaard uit: nog niet in het spel getest, en een crash in de engine valt buiten elke try/catch.
+        /// </summary>
+        public bool Portrait = false;
+
         // ------------------------------------------------------------------
 
         private static Config _current;
@@ -103,10 +110,14 @@ namespace BannerSnort
         private static Config Load()
         {
             Config c = null;
+            string text = null;
             try
             {
                 if (File.Exists(FilePath))
-                    c = JsonConvert.DeserializeObject<Config>(File.ReadAllText(FilePath));
+                {
+                    text = File.ReadAllText(FilePath);
+                    c = JsonConvert.DeserializeObject<Config>(text);
+                }
             }
             catch (Exception e)
             {
@@ -115,6 +126,8 @@ namespace BannerSnort
             if (c == null) c = new Config();
 
             var changed = false;
+            // Een nieuwe instelling zichtbaar maken in een bestaand bestand, met de standaardwaarde.
+            if (text != null && text.IndexOf("\"Portrait\"", StringComparison.Ordinal) < 0) changed = true;
             if (string.IsNullOrWhiteSpace(c.PageId)) { c.PageId = RandomCode(16, 0); changed = true; }
             if (string.IsNullOrWhiteSpace(c.UploadKey)) { c.UploadKey = RandomCode(40, 0); changed = true; }
             if (string.IsNullOrWhiteSpace(c.ViewPassword)) { c.ViewPassword = RandomCode(16, 4); changed = true; }
