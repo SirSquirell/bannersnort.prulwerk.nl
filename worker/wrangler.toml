@@ -10,6 +10,8 @@ workers_dev = true
 ALLOWED_ORIGINS = "https://bannersnort.prulwerk.nl"
 # Noodrem: zet op "1" om alle uploads te weigeren (bijvoorbeeld als de gratis limiet in zicht komt).
 PAUSED = "0"
+# Tijdelijk tot de Workshop-release: hoogste aantal pagina's; leeg of "0" = geen grens.
+MAX_PAGES = "1"
 
 [[d1_databases]]
 binding = "DB"

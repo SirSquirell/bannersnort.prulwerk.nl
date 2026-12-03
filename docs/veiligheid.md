@@ -117,11 +117,16 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
 - [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren. Moet er zijn vóór de
       site deellinks toont: via een deellink kan iemand een zelfgekozen portret laten zien.
+      Tot de release afgedekt door `MAX_PAGES` (zie onder): vreemden kunnen geen pagina aanmaken.
 - [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
       aanvaller kan nu met ongeveer 31 eigen pagina's de database vullen, en met ongeveer 10 de
       schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want
       `ipKey` gebruikt het volledige adres en met IPv6 heeft een aanvaller er veel. Dit bestond al
       vóór het portret.
+      Tot de release afgedekt door `MAX_PAGES`.
+- [ ] Vóór de Workshop-release `MAX_PAGES` in `worker/wrangler.toml` leeg maken (nu "1": alleen de
+      pagina van de eigenaar) en opnieuw uitrollen. Daarna gelden de remmen en de punten hierboven
+      weer volledig.
 - [ ] Uitloggen trekt het token alleen in de browser in; een gekopieerd token blijft 30 dagen
       geldig, tot een nieuw wachtwoord. Overwegen: een route "log overal uit" die de tokengeneratie
       per pagina ophoogt, of een kortere `TOKEN_TTL`.

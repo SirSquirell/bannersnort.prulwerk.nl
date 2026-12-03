@@ -457,6 +457,36 @@ r = await call('POST', '/v1/ingest', { auth: KEY, body: upload() });
 assert.equal(r.status, 503);
 env.PAUSED = '0';
 
+// --- MAX_PAGES: nieuwe pagina's dicht, bestaande blijven uploaden
+{
+  const count = () => sqlite.prepare('SELECT COUNT(*) AS c FROM pages').get().c;
+  const limitRows = () => sqlite.prepare('SELECT COUNT(*) AS c FROM limits').get().c;
+  const fresh = (n, ip = '8.8.8.8') => ({ ip, auth: 'M'.repeat(40), body: upload({ page: `MMMMMMMMMMMMMM${n}`, viewHash: viewHash('x', 'y') }) });
+  const before = count();
+  env.MAX_PAGES = String(before); // zoals "1" op een lege database: de grens is bereikt
+  const rows = limitRows();
+  r = await call('POST', '/v1/ingest', fresh('AB'));
+  assert.equal(r.status, 403, 'nieuwe pagina boven MAX_PAGES geweigerd');
+  assert.equal(count(), before, 'geen pagina aangemaakt');
+  assert.equal(limitRows(), rows, 'geweigerd verbruikt geen rem-teller');
+  forgetThrottle();
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1') }) });
+  assert.equal(r.status, 200, 'bestaande pagina blijft uploaden');
+  env.MAX_PAGES = String(before + 1);
+  r = await call('POST', '/v1/ingest', fresh('AB'));
+  assert.equal(r.status, 200, 'onder de grens lukt een nieuwe pagina');
+  r = await call('POST', '/v1/ingest', fresh('AC'));
+  assert.equal(r.status, 403, 'daarna weer dicht');
+  for (const [i, v] of ['0', '', 'abc', '-1', '1.5', undefined].entries()) {
+    if (v === undefined) delete env.MAX_PAGES; else env.MAX_PAGES = v;
+    r = await call('POST', '/v1/ingest', fresh('B' + 'CDEFGH'[i], `9.9.9.${i}`));
+    assert.equal(r.status, 200, `MAX_PAGES ${JSON.stringify(v)} is geen grens`);
+  }
+  delete env.MAX_PAGES;
+  sqlite.exec(`DELETE FROM pages WHERE id LIKE 'MMMMMMMMMMMMMM%'`);
+  sqlite.exec(`DELETE FROM sessions WHERE page_id LIKE 'MMMMMMMMMMMMMM%'`);
+}
+
 // --- geen ruwe IP-adressen in de database
 const keys = sqlite.prepare('SELECT key FROM limits').all().map((x) => x.key).join(' ');
 assert.ok(!/\d+\.\d+\.\d+\.\d+/.test(keys), 'geen ruwe IP-adressen opgeslagen');

@@ -113,6 +113,13 @@ async function ingest(request, env) {
 
   if (!page) {
     // Eerste upload van een nieuwe pagina: de sleutel die nu meekomt is voortaan de enige geldige.
+    // Tijdelijke grens tot de Workshop-release: MAX_PAGES (geheel getal > 0) is het hoogste aantal
+    // pagina's. Leeg, "0" of geen getal betekent geen grens. Geweigerd telt niet mee voor de remmen.
+    const maxPages = /^[0-9]{1,9}$/.test(String(env.MAX_PAGES ?? '').trim()) ? Number(String(env.MAX_PAGES).trim()) : 0;
+    if (maxPages > 0) {
+      const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first();
+      if (n >= maxPages) throw new HttpError(403, 'nieuwe pagina\'s staan nog dicht');
+    }
     const ip = await ipKey(request, env);
     await hit(env, `np:${ip}`, NEW_PAGES_PER_IP_PER_DAY, 86400, 'te veel nieuwe pagina\'s vanaf dit adres');
     await hit(env, 'np:all', NEW_PAGES_PER_DAY, 86400, 'vandaag kunnen er geen nieuwe pagina\'s meer bij');
