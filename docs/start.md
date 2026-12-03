@@ -110,6 +110,13 @@ speler regelt het in `config.json`: `Bank` op `auto` (standaard: gebruik wat gev
 of een eigen module-id met klasse en veld voor een bankmod die wij niet kennen. Een instelscherm in
 het spel kan later, als het zonder extra afhankelijkheid lukt.
 
+Daarnaast biedt BannerSnort zelf een klein publiek aanspreekpunt, zodat andere mods hun waarde
+kunnen aanmelden zonder dat wij hun code hoeven te lezen: een statische klasse `BannerSnortApi` met
+`Register(string key, string label, Func<double> read)`. Aangemelde waarden komen per dag in de
+reeks onder `extra.<key>` en de site tekent er vanzelf een lijn voor. Dezelfde regels: alleen lezen,
+elke aanroep in een Guard, maximaal 10 sleutels, sleutel alleen kleine letters en cijfers, label
+maximaal 40 tekens. Reflectie blijft nodig voor bankmods die ons aanspreekpunt niet gebruiken.
+
 Klaar als: `bank` in `last-upload.json` gelijk is aan het saldo dat de bankmod in het spel toont.
 
 ### Daarna
