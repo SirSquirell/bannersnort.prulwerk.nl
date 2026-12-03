@@ -16,11 +16,14 @@ const LOGIN_FAILS_PER_PAGE = 60;        // per uur, alle IP's samen
 const INACTIVE_DAYS = 120;
 const MAX_NOTES = 20000;
 const SHARE_CREATES_PER_HOUR = 20;      // nieuwe deellinks per pagina per uur
+const MAX_PORTRAIT = 60 * 1024;         // bytes JPEG
+const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
 const RE_SHARE = /^[A-Za-z0-9_-]{43}$/;
+const RE_BASE64 = /^[A-Za-z0-9+/]+=*$/;
 const RE_HASH = /^[0-9a-f]{64}$/;
 
 export default {
@@ -60,6 +63,7 @@ async function route(request, env) {
   if (path === '' || path === '/v1') return json({ service: 'bannersnort', ok: true });
   if (path === '/v1/ingest' && m === 'POST') return ingest(request, env);
   if (path === '/v1/login' && m === 'POST') return login(request, env);
+  if (path === '/v1/portrait' && m === 'PUT') return putPortrait(request, env, url);
 
   // Openbare spiegel (alleen lezen) via deellink-token in het pad. Notities zitten hier nooit in.
   const sh = path.match(/^\/v1\/shared\/([^/]+)\/(state|sessions|session)$/);
@@ -105,7 +109,7 @@ async function ingest(request, env) {
 
   const now = unix();
   const uploadHash = await sha256(key);
-  let page = await env.DB.prepare('SELECT * FROM pages WHERE id = ?').bind(pageId).first();
+  let page = await env.DB.prepare('SELECT id, upload_hash, last_upload_at FROM pages WHERE id = ?').bind(pageId).first();
 
   if (!page) {
     // Eerste upload van een nieuwe pagina: de sleutel die nu meekomt is voortaan de enige geldige.
@@ -158,6 +162,62 @@ async function ingest(request, env) {
   }
   await env.DB.batch(stmts);
   return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL });
+}
+
+// Portret van de hoofdheld: één per pagina, overschreven, als base64 in de rij van pages.
+async function putPortrait(request, env, url) {
+  if (env.PAUSED === '1') throw new HttpError(503, 'uploads staan tijdelijk uit', { 'Retry-After': '3600' });
+  const key = bearer(request);
+  if (!key || key.length < 32 || key.length > 128) throw new HttpError(401, 'geen geldige uploadsleutel');
+  const pageId = url.searchParams.get('page') || '';
+  const campaign = url.searchParams.get('campaign') || '';
+  if (!RE_PAGE.test(pageId)) throw new HttpError(400, 'ongeldige paginacode');
+  if (campaign.length < 1 || campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  if (declared > MAX_PORTRAIT) throw new HttpError(413, 'portret is te groot');
+
+  // Sleutel en rem eerst, dan pas de body lezen. Onbekende pagina en foute sleutel zijn niet te onderscheiden.
+  const now = unix();
+  const uploadHash = await sha256(key);
+  const page = await env.DB.prepare('SELECT upload_hash, portrait_at FROM pages WHERE id = ?').bind(pageId).first();
+  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+  const wait = (page.portrait_at || 0) + PORTRAIT_INTERVAL - now;
+  if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
+
+  const bytes = await readCapped(request, MAX_PORTRAIT);
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new HttpError(400, 'geen JPEG');
+
+  // Eén atomaire UPDATE: twee gelijktijdige uploads kunnen de rem niet allebei passeren.
+  const res = await env.DB.prepare(
+    `UPDATE pages SET portrait = ?, portrait_campaign = ?, portrait_at = ?
+     WHERE id = ? AND upload_hash = ? AND (portrait_at IS NULL OR portrait_at <= ?)`
+  ).bind(toBase64(bytes), campaign, now, pageId, uploadHash, now - PORTRAIT_INTERVAL).run();
+  if (!res || !res.meta || res.meta.changes !== 1) throw new HttpError(429, 'te snel', { 'Retry-After': String(PORTRAIT_INTERVAL) });
+  return json({ ok: true });
+}
+
+async function readCapped(request, max) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) { await reader.cancel(); throw new HttpError(413, 'portret is te groot'); }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.byteLength; }
+  return out;
+}
+
+function toBase64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(s);
 }
 
 function summarize(data) {
@@ -283,19 +343,32 @@ async function requireToken(request, env) {
 // ---------------------------------------------------------------- lezen voor de site
 
 async function state(env, page, campaign) {
+  let row;
+  let at;
   if (campaign !== null && campaign !== undefined) {
     // Laatste upload van één campagne. campaignId staat in de samenvatting; maximaal 40 rijen per pagina, dus geen index nodig.
     if (typeof campaign !== 'string' || campaign.length < 1 || campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
-    const row = await env.DB.prepare(
-      "SELECT data, updated_at FROM sessions WHERE page_id = ? AND json_extract(summary, '$.campaignId') = ? ORDER BY updated_at DESC LIMIT 1"
+    row = await env.DB.prepare(
+      "SELECT data, updated_at, json_extract(summary, '$.campaignId') AS cid FROM sessions WHERE page_id = ? AND json_extract(summary, '$.campaignId') = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(page.id, campaign).first();
     if (!row) return json({ empty: true });
-    return raw(`{"lastUploadAt":${row.updated_at},"data":${row.data}}`);
+    at = row.updated_at;
+  } else {
+    if (!page.latest_session) return json({ empty: true });
+    row = await env.DB.prepare(
+      "SELECT data, json_extract(summary, '$.campaignId') AS cid FROM sessions WHERE page_id = ? AND id = ?"
+    ).bind(page.id, page.latest_session).first();
+    if (!row) return json({ empty: true });
+    at = page.last_upload_at;
   }
-  if (!page.latest_session) return json({ empty: true });
-  const row = await env.DB.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').bind(page.id, page.latest_session).first();
-  if (!row) return json({ empty: true });
-  return raw(`{"lastUploadAt":${page.last_upload_at},"data":${row.data}}`);
+  // Het portret hoort bij één campagne: alleen meesturen als het die van deze sessie is.
+  // De voorwaarde zit in de query, dus een ander portret wordt niet eens gelezen.
+  let portrait = '';
+  if (typeof row.cid === 'string' && row.cid) {
+    const p = await env.DB.prepare('SELECT portrait FROM pages WHERE id = ? AND portrait_campaign = ?').bind(page.id, row.cid).first();
+    if (p && typeof p.portrait === 'string' && RE_BASE64.test(p.portrait)) portrait = p.portrait;
+  }
+  return raw(`{"lastUploadAt":${at}${portrait ? `,"portrait":"${portrait}"` : ''},"data":${row.data}}`);
 }
 
 async function sessions(env, page) {

@@ -10,7 +10,10 @@ CREATE TABLE IF NOT EXISTS pages (
   latest_session  TEXT,
   notes           TEXT NOT NULL DEFAULT '',
   share_hash      TEXT,                  -- sha256 van het deellink-token (token zelf wordt niet bewaard); NULL = deellink uit
-  share_created_at INTEGER
+  share_created_at INTEGER,
+  portrait        TEXT,                  -- base64 van één JPEG (hooguit 60 kB), door de dienst zelf gemaakt
+  portrait_campaign TEXT,                -- campagne waar het portret bij hoort
+  portrait_at     INTEGER                -- tijdstip van de laatste portretupload (rem: 1 per 10 minuten)
 );
 
 CREATE INDEX IF NOT EXISTS pages_by_share ON pages (share_hash);

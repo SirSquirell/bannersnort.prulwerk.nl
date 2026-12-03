@@ -13,17 +13,18 @@ const stmt = (sql, args = []) => ({
   bind: (...a) => stmt(sql, a),
   first: async () => sqlite.prepare(sql).get(...args) ?? null,
   all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
-  run: async () => { sqlite.prepare(sql).run(...args); return { success: true }; },
+  run: async () => { const r = sqlite.prepare(sql).run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
 });
 const DB = { prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); } };
 const env = { DB, TOKEN_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://bannersnort.prulwerk.nl', PAUSED: '0' };
 
 const ORIGIN = 'https://bannersnort.prulwerk.nl';
-async function call(method, path, { body, auth, ip = '1.2.3.4', origin = ORIGIN } = {}) {
-  const headers = { 'CF-Connecting-IP': ip, Origin: origin };
+async function call(method, path, { body, auth, ip = '1.2.3.4', origin = ORIGIN, type, headers: extra = {} } = {}) {
+  const headers = { 'CF-Connecting-IP': ip, Origin: origin, ...extra };
+  if (type) headers['Content-Type'] = type;
   if (auth) headers.Authorization = `Bearer ${auth}`;
   const res = await worker.fetch(new Request(`https://api.test${path}`, {
-    method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    method, headers, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body),
   }), env);
   let data = null;
   try { data = await res.json(); } catch { /* leeg */ }
@@ -319,6 +320,118 @@ assert.deepEqual(stored.session.events.slice(0, 3).map((e) => e.hullId), ['dromo
 assert.equal(stored.session.events[3].hullId, '<keep>', 'andere eventtypen blijven ongemoeid');
 assert.deepEqual(stored.snapshot.fleet.ships, [{ name: 'a', hullId: 'dromon_hull', class: 'heavy' }, { name: 'b' }, {}, 'raar', null], 'schepen: foute hullId en class weggelaten');
 
+// --- portret van de hoofdheld
+const jpeg = (n = 1000) => { const b = new Uint8Array(n).fill(7); b.set([0xff, 0xd8, 0xff, 0xe0]); return b; };
+const b64 = (b) => Buffer.from(b).toString('base64');
+const pq = (page = PAGE, campaign = 'c1') => `/v1/portrait?page=${page}&campaign=${campaign}`;
+const putP = (o = {}) => call('PUT', o.q || pq(), { body: o.body ?? jpeg(), auth: o.auth ?? KEY, type: 'image/jpeg' });
+const storedPortrait = (page = PAGE) => sqlite.prepare('SELECT portrait FROM pages WHERE id = ?').get(page).portrait;
+const pagesBefore = sqlite.prepare('SELECT COUNT(*) AS c FROM pages').get().c;
+r = await call('PUT', pq(), { body: jpeg(), type: 'image/jpeg' });
+assert.equal(r.status, 401, 'portret zonder sleutel');
+r = await putP({ q: '/v1/portrait?page=abc&campaign=c1' });
+assert.equal(r.status, 400, 'ongeldige paginacode bij portret');
+r = await putP({ q: pq(PAGE, '') });
+assert.equal(r.status, 400, 'lege campagne');
+r = await putP({ q: pq(PAGE, 'x'.repeat(81)) });
+assert.equal(r.status, 400, 'te lange campagne');
+r = await putP({ auth: 'Z'.repeat(40) });
+assert.equal(r.status, 403, 'verkeerde sleutel bij portret');
+const wrongKeyMsg = r.data.error;
+r = await putP({ q: pq('ZZZZZZZZZZZZZZZY') });
+assert.equal(r.status, 403, 'onbekende pagina bij portret');
+assert.equal(r.data.error, wrongKeyMsg, 'zelfde melding voor onbekende pagina en foute sleutel');
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM pages').get().c, pagesBefore, 'portretroute maakt geen pagina aan');
+r = await putP({ body: jpeg(60 * 1024 + 1) });
+assert.equal(r.status, 413, 'portret te groot (eerlijke Content-Length)');
+{ // gelogen Content-Length: de echte lengte telt (aanroepbaar zonder fetch-regels van Request)
+  const lie = (body, len) => worker.fetch({ method: 'PUT', url: `https://api.test${pq()}`,
+    headers: new Headers({ Authorization: `Bearer ${KEY}`, 'Content-Length': String(len) }),
+    body: new Response(body).body }, env);
+  assert.equal((await lie(jpeg(61 * 1024), 100)).status, 413, 'portret te groot (gelogen Content-Length)');
+  assert.equal((await lie(jpeg(60 * 1024 + 1), 0)).status, 413, 'te groot met Content-Length 0');
+}
+r = await putP({ body: new TextEncoder().encode('GIF89a nope nope') });
+assert.equal(r.status, 400, 'geen JPEG');
+r = await putP({ body: new Uint8Array(0) });
+assert.equal(r.status, 400, 'leeg portret');
+assert.equal(storedPortrait(), null, 'afgewezen uploads laten niets achter');
+env.PAUSED = '1';
+r = await putP();
+assert.equal(r.status, 503, 'noodrem geldt ook voor portretten');
+assert.ok(Number(r.headers.get('Retry-After')) > 0);
+env.PAUSED = '0';
+const mine = jpeg(60 * 1024); // precies op de grens
+r = await putP({ body: mine });
+assert.equal(r.status, 200, 'goed portret van precies 60 kB');
+assert.deepEqual(r.data, { ok: true });
+assert.equal(storedPortrait(), b64(mine), 'opgeslagen als base64');
+r = await putP({ body: jpeg(3000) });
+assert.equal(r.status, 429, 'tweede portret direct erna geremd');
+assert.ok(Number(r.headers.get('Retry-After')) > 0 && Number(r.headers.get('Retry-After')) <= 600);
+assert.equal(storedPortrait(), b64(mine), 'geremd portret overschrijft niet');
+
+r = await call('POST', '/v1/share', { auth: token3 });
+const shareP = r.data.token;
+r = await call('GET', '/v1/state', { auth: token3 });
+assert.equal(r.data.portrait, b64(mine), 'portret in /v1/state');
+assert.equal(r.data.data.session.campaignId, 'c1', 'data blijft meekomen');
+assert.ok(r.data.lastUploadAt > 0);
+r = await call('GET', `/v1/shared/${shareP}/state`);
+assert.equal(r.data.portrait, b64(mine), 'portret via deellink');
+r = await call('GET', '/v1/state?campaign=c1', { auth: token3 });
+assert.equal(r.data.portrait, b64(mine), 'portret bij ?campaign= van de juiste campagne');
+r = await call('GET', `/v1/shared/${shareP}/state?campaign=c1`);
+assert.equal(r.data.portrait, b64(mine), 'portret via deellink met campagne');
+r = await call('GET', '/v1/state?campaign=c2', { auth: token3 });
+assert.equal(r.status, 200);
+assert.equal(r.data.portrait, undefined, 'andere campagne krijgt geen portret');
+assert.equal(r.data.data.snapshot.hero.name, 'Tweede');
+r = await call('GET', `/v1/shared/${shareP}/state?campaign=c2`);
+assert.equal(r.data.portrait, undefined, 'andere campagne via deellink geen portret');
+r = await call('GET', '/v1/state?campaign=c1', { auth: token3 });
+assert.ok(!('empty' in r.data), 'c1 bestaat');
+r = await call('GET', '/v1/sessions', { auth: token3 });
+assert.ok(!JSON.stringify(r.data).includes(b64(mine).slice(0, 40)), 'portret zit niet in de sessielijst');
+r = await call('GET', '/v1/session?id=20261203-190500-abc123', { auth: token3 });
+assert.ok(!JSON.stringify(r.data).includes(b64(mine).slice(0, 40)), 'portret zit niet in een sessie');
+
+// overschrijven na de rem; een nieuwe campagne vervangt het portret
+sqlite.exec('UPDATE pages SET portrait_at = portrait_at - 601');
+const second = jpeg(2000);
+r = await putP({ q: pq(PAGE, 'c2'), body: second });
+assert.equal(r.status, 200, 'na 10 minuten mag het weer');
+assert.equal(storedPortrait(), b64(second), 'overschreven, niet bijgehouden');
+r = await call('GET', '/v1/state?campaign=c1', { auth: token3 });
+assert.equal(r.data.portrait, undefined, 'portret van c2 staat niet bij c1');
+r = await call('GET', '/v1/state?campaign=c2', { auth: token3 });
+assert.equal(r.data.portrait, b64(second), 'portret van c2 staat bij c2');
+r = await call('GET', '/v1/state?campaign=' + 'x'.repeat(81), { auth: token3 });
+assert.equal(r.status, 400);
+
+// de andere pagina ziet niets, ook niet met dezelfde campagne-id
+r = await call('GET', '/v1/state', { auth: token2 });
+assert.equal(r.status, 200);
+assert.equal(r.data.portrait, undefined, 'andere pagina ziet het portret niet');
+r = await call('GET', '/v1/state?campaign=c2', { auth: token2 });
+assert.equal(r.data.portrait, undefined, 'andere pagina ziet het portret niet met campagne');
+r = await call('POST', '/v1/share', { auth: token2 });
+r = await call('GET', `/v1/shared/${r.data.token}/state?campaign=c1`);
+assert.equal(r.data.portrait, undefined, 'deellink van de andere pagina toont het portret niet');
+// pagina 2 mag met haar eigen sleutel haar eigen portret zetten, en dat raakt pagina 1 niet
+r = await putP({ q: pq(PAGE2, 'c1'), auth: 'Q'.repeat(40), body: jpeg(500) });
+assert.equal(r.status, 200);
+assert.equal(storedPortrait(), b64(second), 'portret van pagina 1 ongemoeid');
+r = await putP({ q: pq(PAGE2, 'c1'), auth: KEY, body: jpeg(500) });
+assert.equal(r.status, 403, 'sleutel van pagina 1 werkt niet op pagina 2');
+r = await call('DELETE', '/v1/share', { auth: token2 });
+// ingest raakt het portret niet
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1') }) });
+assert.equal(r.status, 200);
+assert.equal(storedPortrait(), b64(second), 'een upload van de stand wist het portret niet');
+r = await call('DELETE', '/v1/share', { auth: token3 });
+
 // --- rem op nieuwe pagina's per adres
 let last;
 for (let i = 0; i < 6; i++) {
@@ -352,5 +465,9 @@ assert.equal(r.status, 200);
 r = await call('GET', `/v1/shared/${shareLast2}/state`, { ip: '4.4.4.4' });
 assert.equal(r.status, 404, 'pagina verwijderen ruimt de deellink op');
 assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(PAGE).c, 0, 'eigen data gewist');
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM pages WHERE portrait IS NOT NULL AND id = ?').get(PAGE).c, 0, 'portret weg na DELETE /v1/page');
+r = await call('GET', '/v1/state', { auth: token3 });
+assert.equal(r.status, 401, 'oude token werkt niet meer na wissen');
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM pages WHERE portrait IS NOT NULL').get().c, 0, 'geen portret meer in de database (ook pagina 2 is opgeruimd)');
 
 console.log('alle tests geslaagd');
