@@ -35,7 +35,10 @@ en per speler `config.json` op hun eigen pc.
 
 Getest:
 - `worker/`: `node worker/test.mjs` slaagt tegen een nagebootste D1 (inloggen, remmen, scheiding
-  tussen spelers, opruimen). Nog niet uitgerold bij Cloudflare.
+  tussen spelers, opruimen). Uitgerold op 3 december op
+  `https://bannersnort-api.prijswacht-worker.workers.dev` (D1 `bannersnort` in WEUR, `TOKEN_SECRET`
+  gezet). `GET /v1` en een foute login geven het juiste antwoord. Het adres staat nog niet op de
+  vier plekken uit stap 4. Een latere schemawijziging moet als `ALTER TABLE` op de live database.
 - `worker/` (3 december, later op de dag): ook de clanvelden voor de look, campagnes
   (`/v1/state?campaign=`) en deellinks (`/v1/share`, `/v1/shared/<token>/…`). De
   veiligheidsreview is verwerkt en de tests slagen.
