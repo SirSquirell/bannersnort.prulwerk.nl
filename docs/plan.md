@@ -257,6 +257,22 @@ Mathijs heeft gespeeld (stap 1 hierboven is gedaan). Zijn feedback, en wat de re
 - Volgorde: eerst financiën en bank (loopt), dan wereldblok, relaties en beleid in de mod, dan
   de dienst, dan de site in één keer.
 
+### Sparren met een AI (5 december)
+
+Mathijs wil op Plans met Claude of ChatGPT over zijn volgende zetten sparren, met al zijn data erbij.
+Keuze van de regisseur: een overdracht, geen chat in de site. Twee knoppen zetten een briefing op het
+klembord (instructie, notities, Attention, advies van de site, laatste 5 sessies, laatste 30 events,
+de snapshot als JSON zonder portret) en openen een nieuw gesprek bij claude.ai of chatgpt.com.
+Zonder klembord (http) verschijnt een dialoog om zelf te kopiëren. Code: `site/src/briefing.js`.
+
+- Waarom geen model in de dienst: de API van Claude of OpenAI kost geld per vraag; Workers AI is
+  gratis maar geeft met een groot model ruwweg 25 gesprekken per dag voor alle spelers samen, en
+  kent Bannerlord slecht. Geen nieuwe route en geen CSP-wijziging.
+- Aannames per speler: werkt zonder rijk, fiefs, sessies of notities; namen uit mods gaan als tekst
+  mee. Lange lijsten (lords, notables, clans) worden pas boven 40.000 tekens ingekort, eigen rijk en
+  rijken in oorlog eerst.
+- Later, als het nodig blijkt: een chat in de site via Workers AI, met die daglimiet.
+
 ## Beelden
 
 Codex maakt de beelden via de beeldmaker; de stand staat in `docs/beelden.md`. Het embleem is de

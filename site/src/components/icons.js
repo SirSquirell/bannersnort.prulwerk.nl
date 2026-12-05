@@ -42,4 +42,5 @@ export {
   Sailing as ShipIcon,
   Flag as FlagshipIcon,
   Refresh as RetryIcon,
+  OpenInNew as OpenInNewIcon,
 } from '@mui/icons-material';
