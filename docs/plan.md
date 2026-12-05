@@ -32,6 +32,22 @@ dorpen, workshops, karavanen, koninkrijk met actief beleid en lopende besluiten,
 eigen rijk, alle oorlogsparen tussen koninkrijken (`warPairs`), quests, gevangen helden in de hoofdparty, de tien beste vrienden en tien ergste
 vijanden onder de heren buiten de eigen clan.
 
+Voor de clanadviseur (wie past waar, 5 december, nog steeds `schema: 1`, alles optioneel):
+- elk skill-item (`hero.skills`, `members[].skills`, `members[].focus`, `world.wanderers[].skills`)
+  heeft naast `name` en `value` ook `id`: de ruwe `SkillObject.StringId` (`Steward`, `OneHanded`),
+  niet vertaald en niet in kleine letters. De site matcht op `id`;
+- `members[]` en `fiefs[]` hebben `cultureId` (kleine letters) en `culture` (vertaald);
+- `fiefs[].loyaltyWhy`: de regels van de loyaliteitstooltip (`SettlementLoyaltyModel.CalculateLoyaltyChange(town, true).GetLines()`),
+  `{ name, value }` op 2 decimalen, regels van 0 weg, hooguit 20;
+- `world.wanderers[]`: nog niet geworven wanderers (geen clan, niet gevangen, geen kind, niet
+  `NotSpawned` of `Disabled`), hoogste level eerst, hooguit 60. Per held `name`, `cultureId`,
+  `culture`, `level`, `age`, `settlement` (wat de encyclopedie als "last seen" toont,
+  `LastKnownClosestSettlement`, anders `CurrentSettlement`), `skills` (top 6) en `price` (de
+  wervingsprijs uit `CompanionHiringPriceCalculationModel`, pas als de kaart klaar is). Rond 440 B
+  per held: 30 tot 40 wanderers (vanilla) is 13 tot 18 kB, de grens van 60 is ongeveer 26 kB. Zit in het
+  zware blok `world`, dus alleen in de nieuwste sessie; de dienst moet `wanderers` nog doorlaten
+  in `cleanWorld`.
+
 Voor de look van de site heeft het `clan`-blok acht optionele velden (nog steeds `schema: 1`):
 `cultureId` en `kingdomId` (de ruwe `StringId` in kleine letters; `kingdomId` is `null` zonder
 koninkrijk), en `color`, `color2`, `kingdomColor`, `kingdomColor2`, `cultureColor`,

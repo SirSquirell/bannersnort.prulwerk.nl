@@ -202,11 +202,11 @@ namespace BannerSnort
             var arr = new JArray();
             // 1.5.7: Skills staat in de namespace TaleWorlds.CampaignSystem.Extensions.
             var top = TaleWorlds.CampaignSystem.Extensions.Skills.All
-                .Select(s => new { Name = S(s.Name), Value = h.GetSkillValue(s) })
+                .Select(s => new { Skill = s, Value = h.GetSkillValue(s) })
                 .Where(s => s.Value > 0)
                 .OrderByDescending(s => s.Value)
                 .Take(count);
-            foreach (var s in top) arr.Add(new JObject { ["name"] = s.Name, ["value"] = s.Value });
+            foreach (var s in top) arr.Add(SkillItem(s.Skill, s.Value));
             return arr;
         }
 
@@ -223,11 +223,26 @@ namespace BannerSnort
             var dev = h.HeroDeveloper;
             if (dev == null) return arr;
             var all = TaleWorlds.CampaignSystem.Extensions.Skills.All
-                .Select(s => new { Name = S(s.Name), Value = dev.GetFocus(s) })
+                .Select(s => new { Skill = s, Value = dev.GetFocus(s) })
                 .Where(s => s.Value > 0)
                 .OrderByDescending(s => s.Value);
-            foreach (var s in all) arr.Add(new JObject { ["name"] = s.Name, ["value"] = s.Value });
+            foreach (var s in all) arr.Add(SkillItem(s.Skill, s.Value));
             return arr;
+        }
+
+        /// <summary>
+        /// Eén skill-regel: id, name, value. id is SkillObject.StringId zoals het spel hem heeft
+        /// (1.5.7: MBObjectBase.StringId, bv. "Steward", "OneHanded"), dus niet in kleine letters en
+        /// niet vertaald: de site matcht op id, want name is vertaald. Valt id of name weg, dan blijft
+        /// de rest van de regel staan.
+        /// </summary>
+        private static JObject SkillItem(SkillObject skill, int value)
+        {
+            var o = new JObject();
+            Try(o, "id", () => skill.StringId);
+            Try(o, "name", () => S(skill.Name));
+            o["value"] = value;
+            return o;
         }
 
         private static JObject ClanBlock()
@@ -348,6 +363,9 @@ namespace BannerSnort
                 Try(o, "name", () => S(hero.Name));
                 Try(o, "age", () => (int)hero.Age);
                 Try(o, "level", () => hero.Level);
+                // 1.5.7: Hero.Culture is een openbaar veld (CultureObject); StringId van MBObjectBase.
+                Try(o, "cultureId", () => hero.Culture == null ? null : Id(hero.Culture.StringId));
+                Try(o, "culture", () => hero.Culture == null ? null : S(hero.Culture.Name));
                 Try(o, "isMain", () => hero == Hero.MainHero);
                 Try(o, "isChild", () => hero.IsChild);
                 Try(o, "isCompanion", () => hero.IsPlayerCompanion);
@@ -377,10 +395,14 @@ namespace BannerSnort
                 var o = new JObject();
                 Try(o, "name", () => S(town.Name));
                 Try(o, "type", () => town.IsTown ? "town" : "castle");
+                // 1.5.7: Town.Culture is een openbare getter (CultureObject).
+                Try(o, "cultureId", () => town.Culture == null ? null : Id(town.Culture.StringId));
+                Try(o, "culture", () => town.Culture == null ? null : S(town.Culture.Name));
                 Try(o, "prosperity", () => R(town.Prosperity));
                 Try(o, "prosperityChange", () => Math.Round(town.ProsperityChange, 2));
                 Try(o, "loyalty", () => R(town.Loyalty));
                 Try(o, "loyaltyChange", () => Math.Round(town.LoyaltyChange, 2));
+                Try(o, "loyaltyWhy", () => LoyaltyWhy(town));
                 Try(o, "security", () => R(town.Security));
                 Try(o, "securityChange", () => MapReady ? (JToken)Math.Round(town.SecurityChange, 2) : null);
                 Try(o, "food", () => R(town.FoodStocks));
@@ -405,6 +427,33 @@ namespace BannerSnort
                     return v;
                 });
                 arr.Add(o);
+            }
+            return arr;
+        }
+
+        private const int MaxLoyaltyLines = 20;
+
+        /// <summary>
+        /// De regels achter de loyaliteitsverandering per dag, zoals de tooltip in het spel ze toont.
+        /// 1.5.7: SettlementLoyaltyModel.CalculateLoyaltyChange(Town, bool includeDescriptions) →
+        /// ExplainedNumber; ExplainedNumber.GetLines() → List&lt;(string, float)&gt;. Met
+        /// includeDescriptions = true komen de namen mee. Het model rekent in een nieuw, lokaal
+        /// ExplainedNumber en zet niets in het spel: Town.LoyaltyChange (hierboven) en
+        /// Town.LoyaltyChangeExplanation lezen hetzelfde model bij elke weergave. Via
+        /// Campaign.Current.Models komt het actieve model mee, ook dat van een andere mod.
+        /// Regels die op 0,00 uitkomen vallen weg, hooguit MaxLoyaltyLines.
+        /// </summary>
+        private static JArray LoyaltyWhy(Town town)
+        {
+            var change = Campaign.Current.Models.SettlementLoyaltyModel.CalculateLoyaltyChange(town, true);
+            var arr = new JArray();
+            foreach (var line in change.GetLines())
+            {
+                if (arr.Count >= MaxLoyaltyLines) break;
+                var value = Math.Round(line.Item2, 2);
+                if (value == 0) continue;
+                var name = line.Item1;
+                TryAdd(arr, "loyalty line", () => new JObject { ["name"] = S(name), ["value"] = value });
             }
             return arr;
         }
@@ -781,7 +830,81 @@ namespace BannerSnort
             Try(o, "kingdoms", () => WorldKingdoms());
             Try(o, "clans", () => WorldClans());
             Try(o, "rules", () => WorldRules());
+            Try(o, "wanderers", () => Wanderers());
             return o;
+        }
+
+        /// <summary>
+        /// Rond 440 B per wanderer (6 skills met id, name en value), dus hooguit ongeveer 26 kB.
+        /// Gekozen door de regisseur (5 december): 60 in plaats van 150, name blijft in de skills.
+        /// </summary>
+        private const int MaxWanderers = 60;
+        private static bool _wandererCapLogged;
+
+        /// <summary>
+        /// Wanderers die nog niemand heeft geworven, voor de clanadviseur (wie past waar). Filter:
+        /// Hero.AllAliveHeroes met IsWanderer, zonder clan (een geworven wanderer hoort bij een clan),
+        /// niet gevangen, geen kind, en niet NotSpawned of Disabled (die staan nog niet of niet meer
+        /// in de wereld en zijn dus niet te vinden). Hoogste level eerst, hooguit MaxWanderers.
+        /// Alle velden via TryC: false en null vallen weg, dat houdt een rij klein.
+        /// </summary>
+        private static JArray Wanderers()
+        {
+            var list = new List<Hero>();
+            foreach (var h in Hero.AllAliveHeroes)
+            {
+                try
+                {
+                    if (h == null || !h.IsWanderer || h.Clan != null || h.IsPrisoner || h.IsChild) continue;
+                    if (h.HeroState == Hero.CharacterStates.NotSpawned || h.HeroState == Hero.CharacterStates.Disabled) continue;
+                    list.Add(h);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("wanderer filter", e);
+                }
+            }
+            if (list.Count > MaxWanderers && !_wandererCapLogged)
+            {
+                _wandererCapLogged = true;
+                Log.Info("world: " + list.Count + " wanderers, only the " + MaxWanderers + " highest level are sent");
+            }
+            var priceModel = MapReady ? Campaign.Current.Models.CompanionHiringPriceCalculationModel : null;
+            var arr = new JArray();
+            foreach (var h0 in list.OrderByDescending(x => SafeLevel(x)).Take(MaxWanderers))
+            {
+                var h = h0;
+                var o = new JObject();
+                TryC(o, "name", () => S(h.Name));
+                TryC(o, "cultureId", () => h.Culture == null ? null : Id(h.Culture.StringId));
+                TryC(o, "culture", () => h.Culture == null ? null : S(h.Culture.Name));
+                TryC(o, "level", () => h.Level);
+                TryC(o, "age", () => (int)h.Age);
+                // De plek die de encyclopedie toont: HeroHelper.GetLastSeenText(Hero) bouwt "last seen
+                // near ..." uit Hero.LastKnownClosestSettlement (1.5.7: openbare getter, Settlement).
+                // Dat is wat de speler in het spel ziet, ook als de wanderer intussen verder is
+                // getrokken. Is die nog leeg (nooit gezien), dan CurrentSettlement (openbare getter),
+                // zodat de site toch een plek heeft; zonder beide valt het veld weg.
+                TryC(o, "settlement", () =>
+                {
+                    var place = h.LastKnownClosestSettlement ?? h.CurrentSettlement;
+                    return place == null ? null : S(place.Name);
+                });
+                TryC(o, "skills", () => TopSkills(h, 6));
+                // De wervingsprijs zoals het gesprek in de taverne hem noemt: 1.5.7
+                // CompanionHiringPriceCalculationModel.GetCompanionHiringPrice(Hero) → int. Het model
+                // rekent met de waarde van de uitrusting op de markt van de stad en de perks van de
+                // speler, en zet niets. Zonder stad zoekt het de dichtstbijzijnde, en dat leunt op de
+                // afstandscache van de kaart; daarom pas na MapReady (zie daar).
+                if (priceModel != null) TryC(o, "price", () => priceModel.GetCompanionHiringPrice(h));
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        private static int SafeLevel(Hero h)
+        {
+            try { return h.Level; } catch { return 0; }
         }
 
         private static JArray WorldKingdoms()
