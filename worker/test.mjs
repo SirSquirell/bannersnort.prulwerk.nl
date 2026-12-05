@@ -436,6 +436,25 @@ assert.deepEqual(sn.policyInfo[1], {}, 'beleid: hoofdletter-id, naam als getal e
 assert.equal(sn.policyInfo.length, 100, 'hooguit 100 beleidsregels');
 assert.deepEqual(sn.kingdom, { name: 'Vlandia', playerInfluence: 12.5, policyProposalCost: 100, armies: 2 }, 'kingdom: kost afgerond, rest blijft');
 assert.equal(sn.clan.role, 'mercenary');
+// wanderers: goede komt door, foute velden/items vallen weg, grenzen gelden
+const wandOk = { name: 'Arzagos', cultureId: 'khuzait', culture: 'Khuzait', level: 12, age: 31, settlement: 'Ortysia', price: 1500,
+  skills: [{ id: 'Steward', name: 'Steward', value: 120 }, { id: 'OneHanded', name: 'One Handed', value: 80.5 }] };
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { wanderers: [
+  { ...wandOk, price: 1500.6, extra: 'weg' },
+  { name: 5, cultureId: 'Bad Id', culture: 'x'.repeat(90), level: '3', age: Infinity, settlement: null, price: NaN,
+    skills: [{ id: 'Bad-Id!', name: 'x', value: 1 }, { id: 'Ok', name: 'Ok', value: 'veel' }, { id: '<b>', value: 1 }, 'raar', null,
+      { id: 'Trade', value: 5 }, { id: 'S'.repeat(41), name: 'x', value: 1 }] },
+  { name: 'Geen lijst', skills: 'tekst' }, 'raar', null, [1],
+  ...many(70, (i) => ({ name: `w${i}`, skills: many(12, (j) => ({ id: `S${j}`, name: 's', value: j })) })),
+] } } });
+const wd = st.data.snapshot.world.wanderers;
+assert.deepEqual(wd[0], { ...wandOk, price: 1501 }, 'goede wanderer komt door, prijs afgerond, onbekend veld weg');
+assert.deepEqual(wd[1], { culture: 'x'.repeat(80), skills: [{ id: 'Trade', name: '', value: 5 }] }, 'foute velden en skills weg');
+assert.deepEqual(wd[2], { name: 'Geen lijst' }, 'skills als tekst weg');
+assert.equal(wd.length, 60 - 3, 'hooguit 60 invoeritems, daarna vallen er 3 niet-objecten weg');
+assert.equal(wd.at(-1).skills.length, 8, 'hooguit 8 skills');
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { wanderers: 'tekst' } } });
+assert.ok(!('wanderers' in st.data.snapshot.world), 'wanderers in verkeerde vorm weg');
 st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, relations: [1], world: 'tekst', policyInfo: { id: 'x' },
   kingdom: { name: 'K', playerInfluence: '12', policyProposalCost: null }, clan: { name: 'x', role: 'king' } } });
 assert.ok(!('relations' in st.data.snapshot) && !('world' in st.data.snapshot) && !('policyInfo' in st.data.snapshot), 'blokken in de verkeerde vorm weg');

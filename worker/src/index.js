@@ -394,6 +394,26 @@ function cleanRelations(rel) {
   });
 }
 
+// Wanderers die nog niet geworven zijn. Skill-id's zijn SkillObject.StringId's met hoofdletters.
+const MAX_WANDERERS = 60;
+const MAX_WANDERER_SKILLS = 8;
+const RE_SKILL_ID = /^[A-Za-z0-9_]{1,40}$/;
+const F_WANDERER = { name: 80, cultureId: ID, culture: 80, level: NUM, age: NUM, settlement: 80, price: NUM };
+
+function cleanWanderers(arr) {
+  if (!Array.isArray(arr)) return undefined;
+  return arr.slice(0, MAX_WANDERERS).filter(isObj).map((x) => {
+    const out = pick(x, F_WANDERER);
+    if (out.price !== undefined) out.price = Math.round(out.price);
+    if (Array.isArray(x.skills)) {
+      out.skills = x.skills.slice(0, MAX_WANDERER_SKILLS)
+        .filter((s) => isObj(s) && typeof s.id === 'string' && RE_SKILL_ID.test(s.id) && finite(s.value))
+        .map((s) => ({ id: s.id, name: str(s.name, 80), value: s.value }));
+    }
+    return out;
+  });
+}
+
 function cleanWorld(w) {
   if (!isObj(w)) return undefined;
   const kingdoms = Array.isArray(w.kingdoms)
@@ -403,6 +423,7 @@ function cleanWorld(w) {
     kingdoms,
     clans: pickList(w.clans, MAX_WORLD_CLANS, F_WORLD_CLAN),
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
+    wanderers: cleanWanderers(w.wanderers),
   });
 }
 
