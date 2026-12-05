@@ -26,7 +26,7 @@ import { Logo } from './Badge.jsx';
 import Ornament from './Ornament.jsx';
 import { NUM, displaySx, clampLines, TierProgress, toneColor } from './bits.jsx';
 import {
-  NowIcon, SessionsIcon, RealmIcon, FamilyIcon, PlansIcon, HistoryIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
+  NowIcon, SessionsIcon, RealmIcon, FamilyIcon, CompanionsIcon, PlansIcon, HistoryIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
   ExpandIcon, CheckIcon, CampaignIcon, GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon,
 } from './icons.js';
 import { DEMO_OLD, DEMO_BAD } from '../api.js';
@@ -39,11 +39,13 @@ export const NAV = [
   { key: 'sessions', Icon: SessionsIcon },
   { key: 'realm', Icon: RealmIcon },
   { key: 'family', Icon: FamilyIcon },
+  { key: 'companions', Icon: CompanionsIcon },
   { key: 'plans', Icon: PlansIcon },
   { key: 'history', Icon: HistoryIcon },
 ];
+// Telefoon: vier tabs in de onderbalk, de rest onder More (zes knoppen passen niet op 390 breed).
 const PRIMARY_TABS = ['now', 'sessions', 'realm', 'family'];
-const MORE_TABS = ['plans', 'history'];
+const MORE_TABS = ['companions', 'plans', 'history'];
 const DRAWER = 256;
 
 export function ModeToggle({ mode, setMode }) {

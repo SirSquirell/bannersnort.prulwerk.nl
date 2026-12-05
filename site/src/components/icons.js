@@ -12,6 +12,7 @@ export {
   History as SessionsIcon,
   Castle as RealmIcon,
   FamilyRestroom as FamilyIcon,
+  Diversity3 as CompanionsIcon,
   Flag as PlansIcon,
   AutoStories as HistoryIcon,
   MoreHoriz as MoreIcon,

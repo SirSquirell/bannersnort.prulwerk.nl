@@ -343,9 +343,29 @@
        "name": "Riding",
        "value": 1e+308
       },
-      null
+      null,
+      {
+       "id": {},
+       "name": "Steward",
+       "value": 50
+      },
+      {
+       "id": "Steward",
+       "name": 7,
+       "value": "9"
+      },
+      {
+       "id": "Medicine",
+       "value": 1e+308
+      },
+      {
+       "id": "__proto__",
+       "name": "Proto",
+       "value": 3
+      }
      ],
-     "focus": "no"
+     "focus": "no",
+     "cultureId": {}
     },
     {
      "name": 42,
@@ -406,7 +426,8 @@
      "underSiege": "maybe",
      "food": 1,
      "foodChange": 0,
-     "prosperityChange": 1e+308
+     "prosperityChange": 1e+308,
+     "loyaltyWhy": "x"
     },
     {
      "name": "Broken Keep",
@@ -417,7 +438,25 @@
      "food": 10,
      "foodChange": -2,
      "governor": null,
-     "building": ""
+     "building": "",
+     "loyaltyWhy": [
+      null,
+      {
+       "name": {},
+       "value": 1
+      },
+      {
+       "name": "Odd",
+       "value": "2"
+      },
+      {
+       "name": "Real",
+       "value": -1
+      }
+     ],
+     "cultureId": [
+      "vlandia"
+     ]
     },
     null,
     "fief"
@@ -541,6 +580,46 @@
     "influence": {
      "x": 1
     }
+   },
+   "world": {
+    "wanderers": [
+     null,
+     "x",
+     {
+      "name": {},
+      "skills": [
+       {
+        "id": "Steward",
+        "value": 99
+       }
+      ]
+     },
+     {
+      "name": "Nameless skills",
+      "skills": "x",
+      "price": "free"
+     },
+     {
+      "name": "Wand",
+      "cultureId": 5,
+      "culture": {},
+      "settlement": [],
+      "price": -5,
+      "level": "x",
+      "skills": [
+       {
+        "id": "Steward",
+        "name": "Steward",
+        "value": 70
+       },
+       {
+        "id": "constructor",
+        "value": 4
+       },
+       null
+      ]
+     }
+    ]
    }
   }
  },

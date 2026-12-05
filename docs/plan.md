@@ -289,6 +289,20 @@ Zonder klembord (http) verschijnt een dialoog om zelf te kopiëren. Code: `site/
   rijken in oorlog eerst.
 - Later, als het nodig blijkt: een chat in de site via Workers AI, met die daglimiet.
 
+### Tab Companions (5 december)
+
+Op vraag van Mathijs (governor zoeken voor een fief met dalende loyaliteit). Per fief de
+loyaliteitsregels uit het spel en de beste kandidaat voor governor (hoogste Steward, uit de clan en
+uit `world.wanderers`), en per rol de top 3 uit de clan en de top 3 wanderers. Code:
+`site/src/companions.js`, `site/src/views/Companions.jsx`.
+
+Aannames per speler:
+- skills matchen op `id`; een oude mod zonder `id` werkt alleen als het spel Engels is, anders lege staat;
+- de hoofdheld kan geen governor zijn en staat dus niet bij de kandidaten per fief, wel bij de rollen;
+- "same culture" is alleen een markering: het effect van cultuur op loyaliteit staat niet in de data;
+- een onbekende skill of cultuur uit een mod wordt als tekst getoond of genegeerd;
+- wanderers: de 60 met het hoogste level. Een sterke Steward met een laag level kan buiten de lijst vallen.
+
 ## Beelden
 
 Codex maakt de beelden via de beeldmaker; de stand staat in `docs/beelden.md`. Het embleem is de

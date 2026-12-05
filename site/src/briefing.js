@@ -5,6 +5,7 @@
 import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
+import { bestRoleSkill } from './companions.js';
 
 // Doel: onder ~40.000 tekens, zodat de briefing in elke chat past en het model hem helemaal leest.
 const MAX = 40000;
@@ -16,6 +17,12 @@ const SESSIONS = 5;
 // relations.notables (tot 200) en world.clans (tot 200) inkorten tot de relevantste. Die lijsten
 // zijn in een echt spel verreweg het grootst; de rest van de snapshot is klein of al begrensd.
 const TRIMS = [null, { lords: 60, clans: 40, notables: 30 }, { lords: 25, clans: 15, notables: 10 }];
+// world.wanderers (alle nog niet geworven wanderers in de wereld, ~150 in een echt spel, elk met zes
+// skills) gaat altijd terug naar de 20 relevantste, ook als de briefing kort genoeg is: relevant is
+// de hoogste waarde in een van de rolskills (Steward, Medicine, Engineering, Scouting, Leadership,
+// Tactics; zie ROLE_SKILL_IDS in companions.js). Meer dan 20 helpt het model niet bij de vraag wie
+// je moet werven, en zo blijft er ruimte voor de rest.
+const WANDERERS = 20;
 
 // Velden die nooit mee mogen: het portret, en voor de zekerheid alles wat naar een login riekt.
 // De dienst bewaart de paginacode niet in de upload, maar een latere wijziging mag hier niet lekken.
@@ -147,11 +154,18 @@ export function briefing(snap, notes, extra = {}) {
   ].join('\n\n');
 
   const cleaned = obj(clean(s));
+  const allWanderers = obj(cleaned.world).wanderers;
+  const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;
+  if (wanderersCut) cleaned.world = { ...cleaned.world, wanderers: keep(allWanderers, WANDERERS, () => 0, bestRoleSkill) };
   const full = JSON.stringify(cleaned);
   let out = '';
   for (let i = 0; i < TRIMS.length; i += 1) {
     const json = i ? JSON.stringify(trim(cleaned, TRIMS[i])) : full;
-    out = `${head}\n\n## ${B().state}\n${json !== full ? `${B().trimmed}\n` : ''}\`\`\`json\n${json}\n\`\`\`\n`;
+    const remarks = [
+      wanderersCut ? B().wanderersTrimmed(WANDERERS, allWanderers.length) : null,
+      json !== full ? B().trimmed : null,
+    ].filter(Boolean).map((x) => `${x}\n`).join('');
+    out = `${head}\n\n## ${B().state}\n${remarks}\`\`\`json\n${json}\n\`\`\`\n`;
     if (out.length <= MAX) break;
   }
   return out;

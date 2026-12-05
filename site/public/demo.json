@@ -821,18 +821,22 @@
     "culture": "Empire",
     "skills": [
      {
+      "id": "OneHanded",
       "name": "One Handed",
       "value": 212
      },
      {
+      "id": "Riding",
       "name": "Riding",
       "value": 188
      },
      {
+      "id": "Leadership",
       "name": "Leadership",
       "value": 141
      },
      {
+      "id": "Trade",
       "name": "Trade",
       "value": 126
      }
@@ -922,6 +926,8 @@
      "name": "Adwa",
      "age": 31,
      "level": 24,
+     "cultureId": "empire",
+     "culture": "Empire",
      "isMain": true,
      "isChild": false,
      "isCompanion": false,
@@ -933,60 +939,74 @@
      "leadsParty": true,
      "skills": [
       {
+       "id": "OneHanded",
        "name": "One Handed",
        "value": 212
       },
       {
+       "id": "Riding",
        "name": "Riding",
        "value": 188
       },
       {
+       "id": "Leadership",
        "name": "Leadership",
        "value": 141
       },
       {
+       "id": "Trade",
        "name": "Trade",
        "value": 126
       },
       {
+       "id": "Tactics",
        "name": "Tactics",
        "value": 96
       },
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 88
       },
       {
+       "id": "Athletics",
        "name": "Athletics",
        "value": 74
       },
       {
+       "id": "Steward",
        "name": "Steward",
        "value": 61
       }
      ],
      "focus": [
       {
+       "id": "OneHanded",
        "name": "One Handed",
        "value": 5
       },
       {
+       "id": "Riding",
        "name": "Riding",
        "value": 4
       },
       {
+       "id": "Leadership",
        "name": "Leadership",
        "value": 3
       },
       {
+       "id": "Trade",
        "name": "Trade",
        "value": 3
       },
       {
+       "id": "Tactics",
        "name": "Tactics",
        "value": 2
       },
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 1
       }
@@ -996,6 +1016,8 @@
      "name": "Hasra the Swift",
      "age": 28,
      "level": 17,
+     "cultureId": "aserai",
+     "culture": "Aserai",
      "isMain": false,
      "isChild": false,
      "isCompanion": true,
@@ -1006,36 +1028,44 @@
      "leadsParty": true,
      "skills": [
       {
+       "id": "Scouting",
        "name": "Scouting",
        "value": 140
       },
       {
+       "id": "Riding",
        "name": "Riding",
        "value": 120
       },
       {
+       "id": "Bow",
        "name": "Bow",
        "value": 104
       },
       {
+       "id": "Tactics",
        "name": "Tactics",
        "value": 66
       },
       {
+       "id": "Athletics",
        "name": "Athletics",
        "value": 58
       }
      ],
      "focus": [
       {
+       "id": "Scouting",
        "name": "Scouting",
        "value": 4
       },
       {
+       "id": "Riding",
        "name": "Riding",
        "value": 3
       },
       {
+       "id": "Bow",
        "name": "Bow",
        "value": 3
       }
@@ -1045,6 +1075,8 @@
      "name": "Odval Coalbiter",
      "age": 44,
      "level": 19,
+     "cultureId": "khuzait",
+     "culture": "Khuzait",
      "isMain": false,
      "isChild": false,
      "isCompanion": true,
@@ -1055,32 +1087,39 @@
      "governorOf": "Lycaron",
      "skills": [
       {
+       "id": "Steward",
        "name": "Steward",
        "value": 165
       },
       {
+       "id": "Engineering",
        "name": "Engineering",
        "value": 98
       },
       {
+       "id": "Trade",
        "name": "Trade",
        "value": 71
       },
       {
+       "id": "Leadership",
        "name": "Leadership",
        "value": 52
       }
      ],
      "focus": [
       {
+       "id": "Steward",
        "name": "Steward",
        "value": 5
       },
       {
+       "id": "Engineering",
        "name": "Engineering",
        "value": 3
       },
       {
+       "id": "Trade",
        "name": "Trade",
        "value": 1
       }
@@ -1090,6 +1129,8 @@
      "name": "Tessa of the Wastes",
      "age": 25,
      "level": 14,
+     "cultureId": "battania",
+     "culture": "Battania",
      "isMain": false,
      "isChild": false,
      "isCompanion": true,
@@ -1098,24 +1139,29 @@
      "prisoner": true,
      "skills": [
       {
+       "id": "Medicine",
        "name": "Medicine",
        "value": 110
       },
       {
+       "id": "Polearm",
        "name": "Polearm",
        "value": 82
       },
       {
+       "id": "Athletics",
        "name": "Athletics",
        "value": 40
       }
      ],
      "focus": [
       {
+       "id": "Medicine",
        "name": "Medicine",
        "value": 4
       },
       {
+       "id": "Polearm",
        "name": "Polearm",
        "value": 2
       }
@@ -1125,6 +1171,8 @@
      "name": "Ira",
      "age": 29,
      "level": 12,
+     "cultureId": "empire",
+     "culture": "Empire",
      "isMain": false,
      "isChild": false,
      "isCompanion": false,
@@ -1134,20 +1182,24 @@
      "settlement": "Lycaron",
      "skills": [
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 90
       },
       {
+       "id": "Steward",
        "name": "Steward",
        "value": 45
       }
      ],
      "focus": [
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 3
       },
       {
+       "id": "Steward",
        "name": "Steward",
        "value": 1
       }
@@ -1157,6 +1209,8 @@
      "name": "Elys",
      "age": 26,
      "level": 9,
+     "cultureId": "empire",
+     "culture": "Empire",
      "isMain": false,
      "isChild": false,
      "isCompanion": false,
@@ -1166,16 +1220,19 @@
      "settlement": "Lycaron",
      "skills": [
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 72
       },
       {
+       "id": "Medicine",
        "name": "Medicine",
        "value": 40
       }
      ],
      "focus": [
       {
+       "id": "Charm",
        "name": "Charm",
        "value": 2
       }
@@ -1185,6 +1242,8 @@
      "name": "Lucon",
      "age": 0,
      "level": 0,
+     "cultureId": "empire",
+     "culture": "Empire",
      "isMain": false,
      "isChild": true,
      "isCompanion": false,
@@ -1202,8 +1261,28 @@
      "type": "town",
      "prosperity": 4210.0,
      "prosperityChange": 3.1,
+     "cultureId": "empire",
+     "culture": "Empire",
      "loyalty": 44.0,
      "loyaltyChange": -0.8,
+     "loyaltyWhy": [
+      {
+       "name": "Owner culture",
+       "value": -1
+      },
+      {
+       "name": "Policy: Senate",
+       "value": -0.5
+      },
+      {
+       "name": "Governor perks",
+       "value": 0.3
+      },
+      {
+       "name": "Project: Festivals and Games",
+       "value": 0.4
+      }
+     ],
      "security": 52.0,
      "securityChange": 0.4,
      "food": 62.0,
@@ -1226,8 +1305,24 @@
      "type": "castle",
      "prosperity": 820.0,
      "prosperityChange": 0.6,
+     "cultureId": "battania",
+     "culture": "Battania",
      "loyalty": 21.0,
      "loyaltyChange": -1.9,
+     "loyaltyWhy": [
+      {
+       "name": "Owner culture",
+       "value": -1
+      },
+      {
+       "name": "Low security",
+       "value": -0.4
+      },
+      {
+       "name": "Policy: Senate",
+       "value": -0.5
+      }
+     ],
      "security": 28.0,
      "securityChange": -0.5,
      "food": 140.0,
@@ -1443,6 +1538,18 @@
      { "name": "Wolfskins", "id": "wolfskins", "kingdomId": "sturgia", "tier": 2, "strength": 420, "fiefs": 0, "leader": "Ormid", "leaderRelation": -60, "leaderRelationWithRuler": 10, "isMercenary": true, "isMinorFaction": true, "isPlayer": false },
      { "name": "Mestrios", "id": "mestrios", "kingdomId": "empire", "tier": 6, "strength": 2800, "fiefs": 5, "leader": "Lucon", "leaderRelation": 30, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
      { "name": "Wanderers of the Steppe", "id": "wanderers", "kingdomId": null, "tier": 2, "strength": 300, "fiefs": 0, "leader": "Ingalther", "leaderRelation": 0, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false }
+    ],
+    "wanderers": [
+     { "name": "Sorrel of the Fens", "cultureId": "battania", "culture": "Battania", "level": 15, "age": 34, "settlement": "Duncarrow", "price": 1450, "skills": [{ "id": "Steward", "name": "Steward", "value": 132 }, { "id": "Trade", "name": "Trade", "value": 88 }, { "id": "Charm", "name": "Charm", "value": 61 }, { "id": "Medicine", "name": "Medicine", "value": 40 }, { "id": "Riding", "name": "Riding", "value": 35 }, { "id": "Athletics", "name": "Athletics", "value": 30 }] },
+     { "name": "Yusra Ink-Hand", "cultureId": "aserai", "culture": "Aserai", "level": 13, "age": 27, "settlement": "Sel Qadra", "price": 1200, "skills": [{ "id": "Medicine", "name": "Medicine", "value": 148 }, { "id": "Steward", "name": "Steward", "value": 74 }, { "id": "Charm", "name": "Charm", "value": 52 }, { "id": "Riding", "name": "Riding", "value": 40 }, { "id": "Bow", "name": "Bow", "value": 33 }, { "id": "Trade", "name": "Trade", "value": 30 }] },
+     { "name": "Teodric the Mason", "cultureId": "vlandia", "culture": "Vlandia", "level": 16, "age": 41, "settlement": "Harrowmere", "price": 1800, "skills": [{ "id": "Engineering", "name": "Engineering", "value": 161 }, { "id": "Crafting", "name": "Crafting", "value": 95 }, { "id": "Steward", "name": "Steward", "value": 70 }, { "id": "TwoHanded", "name": "Two Handed", "value": 60 }, { "id": "Athletics", "name": "Athletics", "value": 44 }, { "id": "Crossbow", "name": "Crossbow", "value": 41 }] },
+     { "name": "Nadja Stormeye", "cultureId": "sturgia", "culture": "Sturgia", "level": 14, "age": 30, "settlement": "Velkovo", "price": 1300, "skills": [{ "id": "Scouting", "name": "Scouting", "value": 152 }, { "id": "Bow", "name": "Bow", "value": 110 }, { "id": "Athletics", "name": "Athletics", "value": 80 }, { "id": "Riding", "name": "Riding", "value": 54 }, { "id": "Tactics", "name": "Tactics", "value": 50 }, { "id": "Medicine", "name": "Medicine", "value": 31 }] },
+     { "name": "Borvik Two-Coins", "cultureId": "empire", "culture": "Empire", "level": 12, "age": 38, "settlement": "Lycaron", "price": 950, "skills": [{ "id": "Trade", "name": "Trade", "value": 140 }, { "id": "Steward", "name": "Steward", "value": 118 }, { "id": "Roguery", "name": "Roguery", "value": 72 }, { "id": "Charm", "name": "Charm", "value": 66 }, { "id": "OneHanded", "name": "One Handed", "value": 40 }, { "id": "Riding", "name": "Riding", "value": 30 }] },
+     { "name": "Kalden the Patient", "cultureId": "khuzait", "culture": "Khuzait", "level": 18, "age": 45, "settlement": "Ammasar", "price": 2100, "skills": [{ "id": "Leadership", "name": "Leadership", "value": 128 }, { "id": "Tactics", "name": "Tactics", "value": 121 }, { "id": "Riding", "name": "Riding", "value": 115 }, { "id": "Bow", "name": "Bow", "value": 98 }, { "id": "Scouting", "name": "Scouting", "value": 70 }, { "id": "Steward", "name": "Steward", "value": 55 }] },
+     { "name": "Hvalr Saltbeard", "cultureId": "nord", "culture": "Nords", "level": 17, "age": 36, "settlement": "Tarn Hollow", "price": 1650, "skills": [{ "id": "Leadership", "name": "Leadership", "value": 128 }, { "id": "Tactics", "name": "Tactics", "value": 84 }, { "id": "TwoHanded", "name": "Two Handed", "value": 120 }, { "id": "Athletics", "name": "Athletics", "value": 90 }, { "id": "Throwing", "name": "Throwing", "value": 60 }, { "id": "Engineering", "name": "Engineering", "value": 45 }] },
+     { "name": "Liane Greywater", "cultureId": "vlandia", "culture": "Vlandia", "level": 10, "age": 23, "settlement": "Harrowmere", "skills": [{ "id": "Medicine", "name": "Medicine", "value": 96 }, { "id": "Charm", "name": "Charm", "value": 60 }, { "id": "Steward", "name": "Steward", "value": 48 }, { "id": "Athletics", "name": "Athletics", "value": 35 }, { "id": "Crossbow", "name": "Crossbow", "value": 30 }, { "id": "Riding", "name": "Riding", "value": 25 }] },
+     { "name": "Aya the Lantern", "cultureId": "darshi", "culture": "Darshi", "level": 11, "age": 29, "settlement": "Qal Varesh", "price": 1100, "skills": [{ "id": "alchemy", "name": "Alchemy", "value": 120 }, { "id": "Medicine", "name": "Medicine", "value": 104 }, { "id": "Engineering", "name": "Engineering", "value": 62 }, { "id": "Scouting", "name": "Scouting", "value": 58 }, { "id": "Charm", "name": "Charm", "value": 40 }, { "id": "Polearm", "name": "Polearm", "value": 30 }] },
+     { "name": "Gerrit Blackthorn", "cultureId": "battania", "culture": "Battania", "level": 13, "age": 33, "settlement": "Duncarrow", "price": 1250, "skills": [{ "id": "Scouting", "name": "Scouting", "value": 118 }, { "id": "Bow", "name": "Bow", "value": 125 }, { "id": "Roguery", "name": "Roguery", "value": 70 }, { "id": "Athletics", "name": "Athletics", "value": 66 }, { "id": "Tactics", "name": "Tactics", "value": 44 }, { "id": "Steward", "name": "Steward", "value": 30 }] }
     ],
     "rules": { "kingdomMinTier": 3, "kingdomMinFiefs": 1, "kingdomMinTroops": 100 }
    },

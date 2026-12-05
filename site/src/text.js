@@ -106,6 +106,7 @@ const en = {
     sessions: 'Sessions',
     realm: 'Realm',
     family: 'Family',
+    companions: 'Companions',
     plans: 'Plans',
     history: 'History',
     more: 'More',
@@ -595,6 +596,53 @@ const en = {
     died: 'died',
   },
 
+  // ---------------------------------------------------------------- companions en rollen
+  companions: {
+    governors: 'Governors',
+    governorsSub: 'Best candidate for each fief, ranked by Steward',
+    noFiefs: 'You hold no fiefs yet. Governors appear here once you do.',
+    loyalty: 'Loyalty',
+    governor: 'Governor',
+    skillValue: (skill, v) => `${skill} ${v}`,
+    why: 'What moves loyalty',
+    bestClan: 'Best in your clan',
+    bestWanderer: 'Best to recruit',
+    noClanCandidate: (skill) => `No one free in your clan has ${skill} listed.`,
+    noWandererCandidate: (skill) => `No wanderer with ${skill} found.`,
+    current: 'current governor',
+    sameCulture: 'same culture',
+    cultureNote: 'Same culture is only marked, not ranked: your data does not show how much a governor’s culture affects loyalty.',
+    roles: 'Who fits each role',
+    rolesSub: 'Top 3 in your clan and among wanderers you can recruit',
+    rolesSubClan: 'Top 3 in your clan',
+    role: {
+      steward: 'Governor & Quartermaster',
+      surgeon: 'Surgeon',
+      engineer: 'Engineer',
+      scout: 'Scout',
+      leader: 'Party leader',
+    },
+    rankedBy: (skills) => `Ranked by ${skills}`,
+    then: ', then ',
+    // Engelse naam van een skill als de data er geen naam voor heeft (sleutel: id uit het spel).
+    skills: {
+      Steward: 'Steward', Medicine: 'Medicine', Engineering: 'Engineering',
+      Scouting: 'Scouting', Leadership: 'Leadership', Tactics: 'Tactics',
+    },
+    inClan: 'In your clan',
+    toRecruit: 'Wanderers to recruit',
+    you: 'you',
+    prisoner: 'prisoner',
+    governorOf: (f) => `governor of ${f}`,
+    leads: (p) => `leads ${p}`,
+    inParty: (p) => `in ${p}`,
+    inSettlement: (s) => `in ${s}`,
+    price: (g) => `${g} gold`,
+    noOneClan: 'No one in your clan has this skill listed.',
+    noWanderer: 'No wanderer with this skill found.',
+    noWanderersData: 'Wanderers you can recruit appear here with a newer version of the mod.',
+  },
+
   // ---------------------------------------------------------------- plannen
   plans: {
     heading: 'Next moves',
@@ -647,6 +695,7 @@ const en = {
       day: (d) => `day ${d}`,
       state: 'Full state (JSON)',
       trimmed: 'Some long lists (lords, clans, notables) were shortened to the most relevant entries to keep this briefing short.',
+      wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {
         gold: 'gold', bank: 'bank', netWorth: 'net worth', troops: 'troops', wounded: 'wounded', prisoners: 'prisoners',
