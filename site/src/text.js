@@ -513,6 +513,45 @@ const en = {
     relationAria: (v) => `Relation ${v}`,
     opinionShort: (v) => `ruler ${v}`,
     sortBy: (c) => `Sort by ${c}`,
+    // Korte koppen in de tabel; de uitleg staat in de tooltip (tip).
+    atWarCol: 'At war',
+    opinionCol: 'Opinion of ruler',
+    clanKingdom: 'Clan · kingdom',
+    rulerSub: 'ruler',
+    leaderSub: 'clan leader',
+    tip: {
+      name: 'The lord. Hover over or focus a name for a summary.',
+      clan: 'Their clan. Clan tier, mercenary service and captivity are shown under the name.',
+      kingdom: 'The kingdom their clan belongs to. A mercenary clan shows the kingdom it fights for.',
+      clanKingdom: 'Their clan, and below it the kingdom the clan belongs to (for mercenaries: the kingdom they fight for).',
+      relation: (limits) => `Their relation with you, from -100 to +100, as the game shows it. For lords who do not lead their clan the game uses the relation between the clan leaders.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
+      leader: 'Ruler: leads the kingdom. Yes: leads their clan and votes on kingdom decisions.',
+      war: 'Yes when their faction is at war with yours.',
+      opinion: 'Their relation with the ruler of their own kingdom. Low means a clan that may leave, or that you could win over. Empty for rulers and lords without a kingdom.',
+    },
+    // Samenvatting bij een naam (tooltip). Alleen tekst uit de data.
+    sum: {
+      clan: 'Clan', kingdom: 'Kingdom', relation: 'Relation with you', leader: 'Clan leader', war: 'At war with you',
+      opinion: 'Opinion of their ruler', no: 'No', standing: { friend: 'friend', neutral: 'neutral', enemy: 'enemy' },
+    },
+    sortLabel: 'Sort by',
+    reverse: 'Reverse order',
+    showMore: (k, left) => `Show ${k} more (${left} left)`,
+    scrollLabel: 'Relations table',
+    // Kopiëren als Markdown (zie tables.js).
+    copyAll: 'Copy table',
+    copyFiltered: 'Copy filtered',
+    copied: (count) => `Table copied: ${count} lords.`,
+    mdTitle: (shown, total) => (shown === total ? `Lords and their relation with me (${total})` : `Lords and their relation with me (filtered: ${shown} of ${total})`),
+    dialogTitle: 'Relations table',
+    dialogText: 'Copy this Markdown table and paste it where you need it, for example into your AI chat.',
+    dialogLabel: 'Relations table as Markdown',
+    // De Markdown-tabel zelf: koppen en waarden. Ook dit ziet de speler bij het plakken.
+    md: {
+      lordCols: ['Name', 'Clan', 'Kingdom', 'Relation', 'Leader', 'At war with you', 'Opinion of their ruler', 'Clan tier', 'Notes'],
+      notableCols: ['Name', 'Settlement', 'Occupation', 'Relation', 'Power'],
+      ruler: 'ruler', clanLeader: 'clan leader', yes: 'yes', mercenary: 'mercenary', prisoner: 'prisoner',
+    },
     notables: 'Notables in your fiefs',
     notablesSub: 'Their support decides who you can recruit there',
     notable: 'Notable',
@@ -694,7 +733,11 @@ const en = {
       noEvents: '(none)',
       day: (d) => `day ${d}`,
       state: 'Full state (JSON)',
-      trimmed: 'Some long lists (lords, clans, notables) were shortened to the most relevant entries to keep this briefing short.',
+      trimmed: 'The list of clans (world.clans) was shortened to the most relevant entries to keep this briefing short.',
+      relations: 'Relations (full)',
+      relationsNote: 'All lords and notables, taken out of the JSON below to save space. Relation is their relation with me (-100 to +100, as the game shows it). Opinion of their ruler is their relation with the ruler of their own kingdom. An empty cell means unknown or not applicable. Friend and enemy thresholds are in relations.limits.',
+      lords: (count) => `Lords (${count})`,
+      notables: (count) => `Notables in my fiefs (${count})`,
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {

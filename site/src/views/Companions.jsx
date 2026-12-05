@@ -166,7 +166,7 @@ export default function Companions() {
   const wanderers = hasWanderers(snap);
   const roles = roleView(snap);
   return (
-    <Stack spacing={2}>
+    <Stack spacing={2} useFlexGap>
       <GovernorsCard snap={snap} wanderers={wanderers} />
       <Box component="section" aria-labelledby="roles-title">
         <Box sx={{ mt: 1, mb: 1.5 }}>

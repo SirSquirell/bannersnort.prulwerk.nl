@@ -1,6 +1,6 @@
 // Tab Realm: advies voor je positie, koninkrijk, beleid met oordeel, besluiten, gevangenen,
 // oorlogen, betrekkingen (tabel met filters), notabelen en clans per rijk.
-import { useId, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useId, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -17,14 +17,18 @@ import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableSortLabel from '@mui/material/TableSortLabel';
+import Tooltip from '@mui/material/Tooltip';
+import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Lines, Empty, NUM, toneColor } from '../components/bits.jsx';
-import { WarnIcon, ExpandIcon } from '../components/icons.js';
+import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton } from '../components/bits.jsx';
+import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
+import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, n, signed } from '../format.js';
 import { warInfo, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
+import { lordsMarkdown } from '../tables.js';
 
 const mark = (
   <WarnIcon sx={{ fontSize: 18, color: 'warning.main', flexShrink: 0 }} aria-label={T.realm.open} />
@@ -46,11 +50,19 @@ export default function Realm() {
   const world = obj(snap.world);
 
   return (
-    <Stack spacing={2}>
+    // useFlexGap: zonder zet Stack de marge van elk kind op 0, ook de negatieve marge van Grid, en
+    // schuift het raster 16 pixels naar rechts buiten de kaart ernaast (zichtbaar tot 5 december).
+    <Stack spacing={2} useFlexGap>
       {tips.length ? <AdviceCard tips={tips} /> : null}
 
+      {/* Opbouw (5 december). Twee kolommen pas vanaf lg (1200 breed): daaronder staat links de
+          navigatie en blijft er maar 650-940 pixels over, te smal voor beleid naast het rijk.
+          De volgorde werkt in twee kolommen en in één: links het rijk, de besluiten en de oorlogen
+          (kort, en de wereld in één oogopslag), rechts het lange beleid en de gevangenen. Op de
+          telefoon komen ze in die volgorde onder elkaar. Daarna de relatietabel over de volle
+          breedte: die heeft de ruimte nodig en is het meest gebruikte deel van de tab. */}
       <Grid container spacing={2} alignItems="flex-start">
-        <Grid item xs={12} md={5}>
+        <Grid item xs={12} lg={5}>
           <Stack spacing={2}>
             <SectionCard title={kname || T.realm.noKingdom} titleId="card-kingdom"
               subheader={kname ? [ROLE_LABEL[role], str(k.ruler) ? T.realm.ruledBy(k.ruler) : null].filter(Boolean).join(' · ') : null}>
@@ -70,14 +82,6 @@ export default function Realm() {
                 {has(snap.decisions) ? <Lines items={decisions.map((d, i) => ({ key: i, main: d, icon: mark }))} empty={T.realm.noDecisions} /> : <Empty />}
               </SectionCard>
             ) : null}
-            <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
-              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction) }))} empty={T.realm.noPrisoners} /> : <Empty />}
-            </SectionCard>
-          </Stack>
-        </Grid>
-        <Grid item xs={12} md={7}>
-          <Stack spacing={2}>
-            <PoliciesCard snap={snap} kname={kname} />
             <SectionCard title={T.realm.wars} noPad={wi.mine.length > 0} titleId="card-wars">
               {wi.mine.length ? (
                 <TableContainer>
@@ -94,7 +98,7 @@ export default function Realm() {
                       {rows.map((r, i) => (
                         <TableRow key={i} sx={{ '&:last-child td': { borderBottom: 0 } }}>
                           <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: r.own ? 500 : 400, overflowWrap: 'anywhere' }}>{txt(r.name)}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: r.own ? 500 : 400, overflowWrap: 'break-word' }}>{txt(r.name)}</Typography>
                             {str(r.ruler) ? <Typography variant="caption" color="text.secondary">{r.ruler}</Typography> : null}
                           </TableCell>
                           <TableCell align="right" sx={NUM}>{n(r.fiefs)}</TableCell>
@@ -117,14 +121,22 @@ export default function Realm() {
             </SectionCard>
           </Stack>
         </Grid>
+        <Grid item xs={12} lg={7}>
+          <Stack spacing={2}>
+            <PoliciesCard snap={snap} kname={kname} />
+            <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
+              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction) }))} empty={T.realm.noPrisoners} /> : <Empty />}
+            </SectionCard>
+          </Stack>
+        </Grid>
       </Grid>
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
 
       {Array.isArray(rel.notables) || Array.isArray(world.clans) ? (
         <Grid container spacing={2} alignItems="flex-start">
-          {Array.isArray(rel.notables) ? <Grid item xs={12} md={5}><NotablesCard notables={arr(rel.notables)} /></Grid> : null}
-          {Array.isArray(world.clans) ? <Grid item xs={12} md={Array.isArray(rel.notables) ? 7 : 12}><ClansCard snap={snap} /></Grid> : null}
+          {Array.isArray(rel.notables) ? <Grid item xs={12} lg={5}><NotablesCard notables={arr(rel.notables)} /></Grid> : null}
+          {Array.isArray(world.clans) ? <Grid item xs={12} lg={Array.isArray(rel.notables) ? 7 : 12}><ClansCard snap={snap} /></Grid> : null}
         </Grid>
       ) : null}
     </Stack>
@@ -272,24 +284,24 @@ const relTone = (v, limits) => {
   return st === 'friend' ? 'up' : st === 'enemy' ? 'down' : null;
 };
 
-// Balkje van -100 tot +100 met het midden als nul.
+// Balkje van -100 tot +100 met het midden als nul. Pas vanaf md: daaronder kost het te veel breedte.
 function RelBar({ value, tone }) {
   if (!isNum(value)) return null;
   const v = Math.max(-100, Math.min(100, value));
   const color = tone === 'up' ? 'success.main' : tone === 'down' ? 'error.main' : 'text.secondary';
   return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 64, height: 6, borderRadius: 3, bgcolor: 'action.hover', flexShrink: 0 }}>
+    <Box aria-hidden="true" sx={{ position: 'relative', width: 64, height: 6, borderRadius: 3, bgcolor: 'action.hover', flexShrink: 0, display: { xs: 'none', md: 'block' } }}>
       <Box sx={{ position: 'absolute', left: '50%', top: -2, bottom: -2, width: '1px', bgcolor: 'divider' }} />
       <Box sx={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 3, bgcolor: color, left: v < 0 ? `${50 + v / 2}%` : '50%', width: `${Math.abs(v) / 2}%` }} />
     </Box>
   );
 }
 
-function RelValue({ value, limits }) {
+function RelValue({ value, limits, bar = true }) {
   const tone = relTone(value, limits);
   return (
     <Stack direction="row" alignItems="center" spacing={1} justifyContent="flex-end">
-      <RelBar value={value} tone={tone ?? (isNum(value) && value > 0 ? 'up' : isNum(value) && value < 0 ? 'down' : null)} />
+      {bar ? <RelBar value={value} tone={tone ?? (isNum(value) && value > 0 ? 'up' : isNum(value) && value < 0 ? 'down' : null)} /> : null}
       <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, minWidth: 32, textAlign: 'right', color: toneColor(tone) }} aria-label={isNum(value) ? T.rel.relationAria(signed(value)) : undefined}>
         {isNum(value) ? signed(value) : T.dash}
       </Typography>
@@ -300,19 +312,28 @@ function RelValue({ value, limits }) {
 // Sleutel voor het rijkfilter; '-' voor heren zonder rijk (een lege waarde toont MUI Select niet).
 const kingdomKey = (x) => str(x.kingdomId) || str(x.kingdom) || '-';
 
-// Kolommen: hoe ze sorteren. Ontbrekende waarden staan altijd onderaan.
-const COLS = [
-  { id: 'name', label: T.rel.name, get: (x) => str(x.name) },
-  { id: 'clan', label: T.rel.clan, get: (x) => str(x.clan) },
-  { id: 'kingdom', label: T.rel.kingdom, get: (x) => str(x.kingdom) },
-  { id: 'relation', label: T.rel.relation, get: (x) => (isNum(x.relation) ? x.relation : null), num: true },
-  { id: 'leader', label: T.rel.leader, get: (x) => (yes(x.isRuler) ? 2 : yes(x.isClanLeader) ? 1 : 0), num: true },
-  { id: 'war', label: T.rel.atWar, get: (x) => (yes(x.atWarWithYou) ? 1 : 0), num: true },
-  { id: 'opinion', label: T.rel.opinion, get: (x) => (isNum(x.relationWithRuler) ? x.relationWithRuler : null), num: true },
-];
+// Kolommen: kop, uitleg (tooltip) en hoe ze sorteren. Ontbrekende waarden staan altijd onderaan.
+// short is de kop in de tabel, label de volledige naam (sorteerkeuze op de telefoon).
+const COLS = {
+  name: { label: T.rel.name, tip: () => T.rel.tip.name, get: (x) => str(x.name) },
+  clan: { label: T.rel.clan, tip: () => T.rel.tip.clan, get: (x) => str(x.clan) },
+  kingdom: { label: T.rel.kingdom, tip: () => T.rel.tip.kingdom, get: (x) => str(x.kingdom) },
+  relation: { label: T.rel.relation, tip: (limits) => T.rel.tip.relation(limits), get: (x) => (isNum(x.relation) ? x.relation : null), num: true },
+  leader: { label: T.rel.leader, tip: () => T.rel.tip.leader, get: (x) => (yes(x.isRuler) ? 2 : yes(x.isClanLeader) ? 1 : 0), num: true },
+  war: { label: T.rel.atWar, short: T.rel.atWarCol, tip: () => T.rel.tip.war, get: (x) => (yes(x.atWarWithYou) ? 1 : 0), num: true },
+  opinion: { label: T.rel.opinion, short: T.rel.opinionCol, tip: () => T.rel.tip.opinion, get: (x) => (isNum(x.relationWithRuler) ? x.relationWithRuler : null), num: true },
+};
+// Welke kolommen bij welke breedte (gekozen 5 december):
+// - WIDE, vanaf lg (1200): alle zeven, met clan en rijk elk in een eigen kolom.
+// - MID, sm tot lg (600-1199, inhoud 560-940 breed): clan en rijk samen in één kolom (rijk eronder),
+//   en "clanleider" verhuist naar de regel onder de naam. Het filter "Clan leaders only" blijft.
+// - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze.
+const WIDE = ['name', 'clan', 'kingdom', 'relation', 'leader', 'war', 'opinion'];
+const MID = ['name', 'clan', 'relation', 'war', 'opinion'];
+const PHONE_PAGE = 50; // kaarten per keer op de telefoon: 600 kaarten tegelijk zijn traag en eindeloos
 
 function sortRows(rows, col, dir) {
-  const c = COLS.find((x) => x.id === col) || COLS[3];
+  const c = COLS[col] || COLS.relation;
   const sign = dir === 'asc' ? 1 : -1;
   return rows.slice().sort((a, b) => {
     const va = c.get(a);
@@ -325,21 +346,142 @@ function sortRows(rows, col, dir) {
 }
 
 function Toggle({ on, onClick, label }) {
-  return <Chip label={label} onClick={onClick} aria-pressed={on} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} />;
+  return <Chip label={label} onClick={onClick} aria-pressed={on} color={on ? 'primary' : 'default'} variant={on ? 'filled' : 'outlined'} sx={{ height: 36 }} />;
 }
+
+const flags = (x) => [isNum(x.clanTier) ? T.rel.tier(n(x.clanTier)) : null, yes(x.isMercenary) ? T.rel.mercenary : null, yes(x.isPrisoner) ? T.rel.prisoner : null].filter(Boolean).join(' · ');
+const leaderText = (x) => (yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.yes : null);
+
+// Tekst die kan worden afgekapt: één regel met ellipsis, en alleen dan de volledige tekst als
+// tooltip (gemeten bij hover). Met het toetsenbord staat dezelfde tekst in de tooltip van de naam.
+function Clip({ text, caption, max }) {
+  const [over, setOver] = useState(false);
+  return (
+    <Tooltip title={over ? text : ''} placement="top-start" enterDelay={300} describeChild>
+      <Typography variant={caption ? 'caption' : 'body2'} component="div" noWrap color={caption ? 'text.secondary' : undefined}
+        onMouseOver={(e) => setOver(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)} sx={{ maxWidth: max }}>
+        {text}
+      </Typography>
+    </Tooltip>
+  );
+}
+
+// Samenvatting van één heer in de tooltip van zijn naam. Alleen tekst uit de data, geen HTML.
+// De tooltip heeft omgekeerde kleuren (zie MuiTooltip in theme/build.js), dus hier geen eigen
+// tekstkleuren: alles erft de kleur van de tooltip.
+function LordSummary({ x, limits }) {
+  const S = T.rel.sum;
+  const st = standing(x.relation, limits);
+  const rows = [
+    [S.clan, [str(x.clan) || T.dash, isNum(x.clanTier) ? `(${T.rel.tier(n(x.clanTier))})` : null].filter(Boolean).join(' ')],
+    [S.kingdom, [str(x.kingdom) || T.rel.noKingdom, yes(x.isMercenary) ? `(${T.rel.mercenary})` : null].filter(Boolean).join(' ')],
+    [S.relation, isNum(x.relation) ? [signed(x.relation), st ? `(${S.standing[st]})` : null].filter(Boolean).join(' ') : T.dash],
+    [S.leader, leaderText(x) || S.no],
+    [S.war, yes(x.atWarWithYou) ? T.rel.yes : S.no],
+    [S.opinion, isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash],
+  ];
+  return (
+    <Box sx={{ py: 0.5, maxWidth: 280 }}>
+      <Typography variant="body2" component="div" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+        {x.name}{yes(x.isPrisoner) ? ` (${T.rel.prisoner})` : ''}
+      </Typography>
+      <Box component="dl" sx={{ m: 0, mt: 0.5, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25 }}>
+        {rows.map(([k, v]) => (
+          <Box key={k} sx={{ display: 'contents' }}>
+            <Box component="dt" sx={{ fontWeight: 500 }}>{k}</Box>
+            <Box component="dd" sx={{ m: 0, overflowWrap: 'anywhere', ...NUM }}>{v}</Box>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+// De naam is focusbaar, zodat de samenvatting ook met het toetsenbord komt. Op een aanraakscherm
+// komt de tooltip pas na lang drukken (standaard van MUI), dus tikken en scrollen hindert hij niet.
+const nameSx = (t) => ({
+  ...t.typography.body2, fontWeight: 500, overflowWrap: 'break-word', borderRadius: '2px', cursor: 'default',
+  '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+});
+
+// Eén rij, gememoriseerd: bij typen in het zoekveld of een ander filter worden alleen nieuwe rijen
+// opgebouwd. Met 600 heren en drie tooltips per rij scheelt dat merkbaar.
+const LordRow = memo(function LordRow({ x, wide, limits }) {
+  const sub = [wide ? null : (yes(x.isRuler) ? T.rel.rulerSub : yes(x.isClanLeader) ? T.rel.leaderSub : null), flags(x) || null].filter(Boolean).join(' · ');
+  return (
+    <TableRow hover>
+      <TableCell sx={{ minWidth: 150 }}>
+        <Tooltip title={<LordSummary x={x} limits={limits} />} placement="right-start" enterDelay={400} enterNextDelay={200} describeChild>
+          <Box component="span" tabIndex={0} sx={nameSx}>{x.name}</Box>
+        </Tooltip>
+        {sub ? <Typography variant="caption" color="text.secondary" component="div">{sub}</Typography> : null}
+      </TableCell>
+      {wide ? (
+        <>
+          <TableCell><Clip text={txt(x.clan)} max={{ lg: 170, xl: 260 }} /></TableCell>
+          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: 170, xl: 260 }} /></TableCell>
+        </>
+      ) : (
+        <TableCell>
+          <Clip text={txt(x.clan)} max={{ xs: 150, md: 180 }} />
+          <Clip text={txt(x.kingdom, T.rel.noKingdom)} caption max={{ xs: 150, md: 180 }} />
+        </TableCell>
+      )}
+      <TableCell align="right"><RelValue value={x.relation} limits={limits} /></TableCell>
+      {wide ? <TableCell align="right"><Typography variant="body2" color={leaderText(x) ? 'text.primary' : 'text.secondary'}>{leaderText(x) || T.dash}</Typography></TableCell> : null}
+      <TableCell align="right">
+        <Typography variant="body2" sx={{ color: yes(x.atWarWithYou) ? 'error.main' : 'text.secondary', fontWeight: yes(x.atWarWithYou) ? 500 : 400 }}>
+          {yes(x.atWarWithYou) ? T.rel.yes : T.dash}
+        </Typography>
+      </TableCell>
+      <TableCell align="right">
+        <Typography variant="body2" sx={{ ...NUM, color: isNum(x.relationWithRuler) && x.relationWithRuler < 0 ? 'warning.main' : 'text.primary' }}>
+          {isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash}
+        </Typography>
+      </TableCell>
+    </TableRow>
+  );
+});
+
+// Kaart op de telefoon: alles wat de tabel toont, zonder tooltip (er wordt niets afgekapt).
+const LordCard = memo(function LordCard({ x, limits, first }) {
+  return (
+    <Box sx={{ px: 2, py: 1.5, borderTop: first ? 0 : 1, borderColor: 'divider' }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1.5}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
+          <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
+            {[str(x.clan), str(x.kingdom) || T.rel.noKingdom].filter(Boolean).join(' · ')}
+          </Typography>
+        </Box>
+        <RelValue value={x.relation} limits={limits} bar={false} />
+      </Stack>
+      <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, ...NUM }}>
+        {[yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.leader : null, flags(x) || null,
+          isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null].filter(Boolean).join(' · ')}
+        {yes(x.atWarWithYou) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 500 }}>{' · ' + T.rel.atWar}</Box> : null}
+      </Typography>
+    </Box>
+  );
+});
 
 function RelationsTable({ snap }) {
   const theme = useTheme();
-  const narrow = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const rel = obj(snap.relations);
   const limits = relLimits(snap);
   const lords = useMemo(() => arr(rel.lords).filter((x) => str(x.name)), [rel.lords]);
   const [q, setQ] = useState('');
+  const needle = useDeferredValue(q.trim().toLowerCase()); // typen blijft vlot, de tabel volgt
   const [kingdom, setKingdom] = useState('*'); // '*' = alle rijken; ids zijn kleine letters, cijfers en _
   const [stand, setStand] = useState('all');
   const [leaders, setLeaders] = useState(false);
   const [war, setWar] = useState(false);
   const [sort, setSort] = useState({ col: 'relation', dir: 'desc' });
+  const [limit, setLimit] = useState(PHONE_PAGE);
+  const [copied, setCopied] = useState('');
+  const [fallback, setFallback] = useState('');
 
   const kingdoms = useMemo(() => {
     const m = new Map();
@@ -347,106 +489,112 @@ function RelationsTable({ snap }) {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [lords]);
 
-  const needle = q.trim().toLowerCase();
-  const shown = sortRows(lords.filter((x) => {
+  const filtering = Boolean(needle) || kingdom !== '*' || (limits && stand !== 'all') || leaders || war;
+  const shown = useMemo(() => sortRows(lords.filter((x) => {
     if (needle && !`${x.name} ${str(x.clan) || ''}`.toLowerCase().includes(needle)) return false;
     if (kingdom !== '*' && kingdomKey(x) !== kingdom) return false;
     if (limits && stand !== 'all' && standing(x.relation, limits) !== stand) return false;
     if (leaders && !yes(x.isClanLeader)) return false;
     if (war && !yes(x.atWarWithYou)) return false;
     return true;
-  }), sort.col, sort.dir);
+  }), sort.col, sort.dir), [lords, needle, kingdom, stand, leaders, war, limits, sort]);
 
   const cnt = obj(rel.counts);
   const counts = isNum(cnt.friends) && isNum(cnt.neutral) && isNum(cnt.enemies) ? T.rel.counts(n(cnt.friends), n(cnt.neutral), n(cnt.enemies)) : null;
-  const clickSort = (col) => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 'asc' ? 'desc' : 'asc') : COLS.find((c) => c.id === col).num ? 'desc' : 'asc' }));
+  const defaultDir = (col) => (COLS[col].num ? 'desc' : 'asc');
+  const clickSort = (col) => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 'asc' ? 'desc' : 'asc') : defaultDir(col) }));
 
-  const flags = (x) => [isNum(x.clanTier) ? T.rel.tier(n(x.clanTier)) : null, yes(x.isMercenary) ? T.rel.mercenary : null, yes(x.isPrisoner) ? T.rel.prisoner : null].filter(Boolean).join(' · ');
+  // Kopieert de tabel als Markdown, in de huidige sortering: alle heren, of alleen de gefilterde.
+  const copy = (rows) => {
+    const md = `${T.rel.mdTitle(rows.length, lords.length)}\n\n${lordsMarkdown(rows)}\n`;
+    setCopied('');
+    const p = copyText(md);
+    if (!p) { setFallback(md); return; }
+    p.then(() => setCopied(T.rel.copied(n(rows.length))), () => setFallback(md));
+  };
+
+  const cols = wide ? WIDE : MID;
+  const headLabel = (id) => (!wide && id === 'clan' ? T.rel.clanKingdom : COLS[id].short || COLS[id].label);
+  const headTip = (id) => (!wide && id === 'clan' ? T.rel.tip.clanKingdom : COLS[id].tip(limits));
+  const field = { flex: { xs: '1 1 140px', sm: '0 1 auto' } };
 
   return (
     <SectionCard title={T.realm.relations} subheader={counts} noPad titleId="card-relations">
-      <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1.5, pt: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1, pt: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.rel.search}
-          inputProps={{ 'aria-label': T.rel.search, maxLength: 60 }} sx={{ minWidth: 200, flex: { xs: '1 1 100%', sm: '0 1 240px' } }} />
-        <TextField select size="small" label={T.rel.kingdom} value={kingdom} onChange={(e) => setKingdom(e.target.value)} sx={{ minWidth: 170 }}>
+          inputProps={{ 'aria-label': T.rel.search, maxLength: 60 }} sx={{ flex: { xs: '1 1 100%', sm: '0 1 240px' }, minWidth: { sm: 200 } }} />
+        <TextField select size="small" label={T.rel.kingdom} value={kingdom} onChange={(e) => setKingdom(e.target.value)} sx={{ ...field, minWidth: 150 }}>
           <MenuItem value="*">{T.rel.allKingdoms}</MenuItem>
           {kingdoms.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
         </TextField>
         {limits ? (
-          <TextField select size="small" label={T.rel.standing} value={stand} onChange={(e) => setStand(e.target.value)} sx={{ minWidth: 130 }}>
+          <TextField select size="small" label={T.rel.standing} value={stand} onChange={(e) => setStand(e.target.value)} sx={{ ...field, minWidth: 120 }}>
             <MenuItem value="all">{T.rel.all}</MenuItem>
             <MenuItem value="friend">{T.rel.friend}</MenuItem>
             <MenuItem value="neutral">{T.rel.neutral}</MenuItem>
             <MenuItem value="enemy">{T.rel.enemy}</MenuItem>
           </TextField>
         ) : null}
+        {phone ? (
+          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
+            <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
+              {Object.keys(COLS).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+            </TextField>
+            <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
+              <ReverseIcon />
+            </IconButton>
+          </Stack>
+        ) : null}
         <Toggle on={leaders} onClick={() => setLeaders((v) => !v)} label={T.rel.leadersOnly} />
         <Toggle on={war} onClick={() => setWar((v) => !v)} label={T.rel.atWarOnly} />
-        <Typography variant="caption" color="text.secondary" role="status" sx={{ ...NUM, ml: { sm: 'auto' } }}>{T.rel.sub(n(shown.length), n(lords.length))}</Typography>
+      </Stack>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ px: 2, pb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Typography variant="caption" color="text.secondary" role="status" sx={{ ...NUM, mr: 'auto' }}>{T.rel.sub(n(shown.length), n(lords.length))}</Typography>
+        <Typography variant="caption" color="text.secondary" role="status">{copied}</Typography>
+        {filtering && shown.length ? <SmallButton onClick={() => copy(shown)} startIcon={<CopyIcon sx={{ fontSize: 18 }} />}>{T.rel.copyFiltered}</SmallButton> : null}
+        <SmallButton onClick={() => copy(sortRows(lords, sort.col, sort.dir))} disabled={!lords.length} startIcon={<CopyIcon sx={{ fontSize: 18 }} />}>{T.rel.copyAll}</SmallButton>
       </Stack>
 
-      {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noMatch}</Empty></Box> : narrow ? (
-        <Box sx={{ maxHeight: '70vh', overflowY: 'auto', borderTop: 1, borderColor: 'divider' }}>
-          {shown.map((x, i) => (
-            <Box key={i} sx={{ px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1.5}>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
-                  <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
-                    {[str(x.clan), str(x.kingdom) || T.rel.noKingdom].filter(Boolean).join(' · ')}
-                  </Typography>
-                </Box>
-                <RelValue value={x.relation} limits={limits} />
-              </Stack>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, ...NUM }}>
-                {[yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.leader : null, flags(x) || null,
-                  isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null].filter(Boolean).join(' · ')}
-                {yes(x.atWarWithYou) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 500 }}>{' · ' + T.rel.atWar}</Box> : null}
-              </Typography>
+      {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noMatch}</Empty></Box> : phone ? (
+        // Telefoon: geen eigen scrollgebied (dat vangt de duim), maar per 50 kaarten.
+        <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
+          {shown.slice(0, limit).map((x, i) => <LordCard key={i} x={x} limits={limits} first={i === 0} />)}
+          {shown.length > limit ? (
+            <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+              <SmallButton fullWidth onClick={() => setLimit((v) => v + PHONE_PAGE)} sx={{ borderColor: 'border.main', minHeight: 44 }}>
+                {T.rel.showMore(n(Math.min(PHONE_PAGE, shown.length - limit)), n(shown.length - limit))}
+              </SmallButton>
             </Box>
-          ))}
+          ) : null}
         </Box>
       ) : (
-        <TableContainer sx={{ maxHeight: '70vh' }}>
-          <Table stickyHeader size="small" aria-labelledby="card-relations" sx={{ '& th': { bgcolor: 'background.paper' } }}>
+        // Tablet en breder: een echte tabel met vaste kop in een eigen scrollgebied, hooguit 70% van
+        // het scherm en nooit hoger dan 760 pixels, zodat de kaarten eronder bereikbaar blijven.
+        // Focusbaar, zodat het gebied ook met het toetsenbord scrollt.
+        <TableContainer tabIndex={0} role="region" aria-label={T.rel.scrollLabel}
+          sx={(t) => ({ maxHeight: 'min(70vh, 760px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
+          <Table stickyHeader size="small" aria-labelledby="card-relations"
+            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: wide ? 'nowrap' : 'normal' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
-                {COLS.map((c) => (
-                  <TableCell key={c.id} align={c.num ? 'right' : 'left'} sortDirection={sort.col === c.id ? sort.dir : false}>
-                    <TableSortLabel active={sort.col === c.id} direction={sort.col === c.id ? sort.dir : c.num ? 'desc' : 'asc'} onClick={() => clickSort(c.id)}>
-                      {c.label}
-                    </TableSortLabel>
+                {cols.map((id) => (
+                  <TableCell key={id} align={COLS[id].num ? 'right' : 'left'} sortDirection={sort.col === id ? sort.dir : false}>
+                    <Tooltip title={headTip(id)} placement="top" enterDelay={300} describeChild>
+                      <TableSortLabel active={sort.col === id} direction={sort.col === id ? sort.dir : defaultDir(id)} onClick={() => clickSort(id)}>
+                        {headLabel(id)}
+                      </TableSortLabel>
+                    </Tooltip>
                   </TableCell>
                 ))}
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((x, i) => (
-                <TableRow key={i} hover>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
-                    {flags(x) ? <Typography variant="caption" color="text.secondary" component="div">{flags(x)}</Typography> : null}
-                  </TableCell>
-                  <TableCell><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(x.clan)}</Typography></TableCell>
-                  <TableCell><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(x.kingdom, T.rel.noKingdom)}</Typography></TableCell>
-                  <TableCell align="right"><RelValue value={x.relation} limits={limits} /></TableCell>
-                  <TableCell align="right"><Typography variant="body2">{yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.yes : T.dash}</Typography></TableCell>
-                  <TableCell align="right">
-                    <Typography variant="body2" sx={{ color: yes(x.atWarWithYou) ? 'error.main' : 'text.secondary', fontWeight: yes(x.atWarWithYou) ? 500 : 400 }}>
-                      {yes(x.atWarWithYou) ? T.rel.yes : T.dash}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="body2" sx={{ ...NUM, color: isNum(x.relationWithRuler) && x.relationWithRuler < 0 ? 'warning.main' : 'text.primary' }}>
-                      {isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} />)}
             </TableBody>
           </Table>
         </TableContainer>
       )}
+      <CopyDialog text={fallback} onClose={() => setFallback('')} title={T.rel.dialogTitle} intro={T.rel.dialogText} label={T.rel.dialogLabel} />
     </SectionCard>
   );
 }

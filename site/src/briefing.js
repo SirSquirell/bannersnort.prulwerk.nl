@@ -6,17 +6,20 @@ import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
 import { bestRoleSkill } from './companions.js';
+import { lordsMarkdown, notablesMarkdown } from './tables.js';
 
-// Doel: onder ~40.000 tekens, zodat de briefing in elke chat past en het model hem helemaal leest.
-const MAX = 40000;
+// Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
+// model de volledige tabel ziet); als Markdown-tabel kost een echt spel met 600 heren zo'n 45.000
+// tekens, een derde van dezelfde lijst als JSON. Dat past nog in Claude en ChatGPT.
+const MAX = 120000;
 // Laatste 30 events, altijd: een sessie kan er 400 hebben, en het verloop van eerdere sessies
 // staat al in de sessiesamenvattingen.
 const EVENTS = 30;
 const SESSIONS = 5;
-// Daarna, alleen als de briefing te lang is: relations.lords (tot 600 in de mod),
-// relations.notables (tot 200) en world.clans (tot 200) inkorten tot de relevantste. Die lijsten
-// zijn in een echt spel verreweg het grootst; de rest van de snapshot is klein of al begrensd.
-const TRIMS = [null, { lords: 60, clans: 40, notables: 30 }, { lords: 25, clans: 15, notables: 10 }];
+// relations.lords (tot 600 in de mod) en relations.notables (tot 200) gaan nooit meer ingekort mee:
+// ze staan als Markdown-tabel in een eigen sectie (zie relationsSection) en niet in de JSON.
+// Vangnet, alleen als de briefing dan nog te lang is: world.clans (tot 200) inkorten tot de relevantste.
+const TRIMS = [null, { clans: 40 }, { clans: 15 }];
 // world.wanderers (alle nog niet geworven wanderers in de wereld, ~150 in een echt spel, elk met zes
 // skills) gaat altijd terug naar de 20 relevantste, ook als de briefing kort genoeg is: relevant is
 // de hoogste waarde in een van de rolskills (Steward, Medicine, Engineering, Scouting, Leadership,
@@ -53,7 +56,6 @@ function clean(v, depth = 0) {
 
 // Getal zonder opmaak van de browser: "171650" leest voor een model eenduidiger dan "171.650".
 const num = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
-const absRel = (x) => (isNum(x.relation) ? Math.abs(x.relation) : -1);
 
 // Sorteert op een rang (laag eerst) en daarbinnen op een maat (hoog eerst), en houdt de eerste max.
 function keep(list, max, rank, measure) {
@@ -65,8 +67,8 @@ function keep(list, max, rank, measure) {
     .map((e) => e.x);
 }
 
-// Relevant: vorsten en clanleiders van het eigen rijk, dan clanleiders van rijken in oorlog met je
-// rijk, dan de rest van het eigen rijk, dan andere clanleiders. Daarbinnen de sterkste relatie.
+// Relevant: de eigen clan, dan clans van het eigen rijk, dan van rijken in oorlog met je rijk, dan de
+// rest. Daarbinnen de sterkste clan.
 function trim(snap, limits) {
   if (!limits) return snap;
   const c = obj(snap.clan);
@@ -78,21 +80,10 @@ function trim(snap, limits) {
   const warIds = new Set(myK && Array.isArray(myK.wars) ? myK.wars.filter((x) => typeof x === 'string') : []);
   const atWar = (x) => yes(x.atWarWithYou) || (str(x.kingdom) && warNames.has(x.kingdom)) || (str(x.kingdomId) && warIds.has(x.kingdomId));
 
-  const lordRank = (x) => {
-    if (yes(x.isRuler) || (yes(x.isClanLeader) && mine(x))) return 0;
-    if (yes(x.isClanLeader) && atWar(x)) return 1;
-    if (mine(x)) return 2;
-    if (yes(x.isClanLeader)) return 3;
-    return 4;
-  };
   const clanRank = (x) => (yes(x.isPlayer) ? 0 : mine(x) ? 1 : atWar(x) ? 2 : 3);
 
   const out = { ...snap };
-  const rel = obj(snap.relations);
   const world = obj(snap.world);
-  if (Array.isArray(rel.lords) || Array.isArray(rel.notables)) {
-    out.relations = { ...rel, lords: keep(rel.lords, limits.lords, lordRank, absRel), notables: keep(rel.notables, limits.notables, () => 0, absRel) };
-  }
   if (Array.isArray(world.clans)) {
     out.world = { ...world, clans: keep(world.clans, limits.clans, clanRank, (x) => (isNum(x.strength) ? x.strength : -1)) };
   }
@@ -126,6 +117,18 @@ function sessionLine(s) {
   return line ? `- ${line}` : null;
 }
 
+// Alle heren en notabelen als Markdown-tabel, dezelfde als "Copy table" op Realm. null zonder lijsten
+// (oude mod: alleen friends en enemies, die blijven in de JSON).
+function relationsSection(rel) {
+  const lords = Array.isArray(rel.lords) ? rel.lords.filter((x) => obj(x) === x && str(x.name)) : null;
+  const notables = Array.isArray(rel.notables) ? rel.notables.filter((x) => obj(x) === x && str(x.name)) : null;
+  if (!lords && !notables) return null;
+  const parts = [`## ${B().relations}`, B().relationsNote];
+  if (lords) parts.push(`### ${B().lords(lords.length)}\n${lordsMarkdown(lords)}`);
+  if (notables) parts.push(`### ${B().notables(notables.length)}\n${notablesMarkdown(notables)}`);
+  return parts.join('\n\n');
+}
+
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
@@ -153,7 +156,14 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
   ].join('\n\n');
 
+  const relSection = relationsSection(obj(s.relations));
   const cleaned = obj(clean(s));
+  // De tabellen staan al in relSection; dubbel in de JSON zou de lengte verdubbelen.
+  if (relSection && cleaned.relations) {
+    const { lords, notables, ...restRel } = cleaned.relations;
+    if (Object.keys(restRel).length) cleaned.relations = restRel;
+    else delete cleaned.relations;
+  }
   const allWanderers = obj(cleaned.world).wanderers;
   const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;
   if (wanderersCut) cleaned.world = { ...cleaned.world, wanderers: keep(allWanderers, WANDERERS, () => 0, bestRoleSkill) };
@@ -165,7 +175,7 @@ export function briefing(snap, notes, extra = {}) {
       wanderersCut ? B().wanderersTrimmed(WANDERERS, allWanderers.length) : null,
       json !== full ? B().trimmed : null,
     ].filter(Boolean).map((x) => `${x}\n`).join('');
-    out = `${head}\n\n## ${B().state}\n${remarks}\`\`\`json\n${json}\n\`\`\`\n`;
+    out = `${head}\n\n${relSection ? `${relSection}\n\n` : ''}## ${B().state}\n${remarks}\`\`\`json\n${json}\n\`\`\`\n`;
     if (out.length <= MAX) break;
   }
   return out;

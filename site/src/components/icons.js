@@ -44,4 +44,6 @@ export {
   Flag as FlagshipIcon,
   Refresh as RetryIcon,
   OpenInNew as OpenInNewIcon,
+  ContentCopy as CopyIcon,
+  SwapVert as ReverseIcon,
 } from '@mui/icons-material';
