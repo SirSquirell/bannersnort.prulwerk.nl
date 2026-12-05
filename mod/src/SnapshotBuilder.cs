@@ -23,10 +23,37 @@ namespace BannerSnort
         /// OnSessionLaunched, vóór de kaartweergave klaar is: de afstandscache tussen nederzettingen
         /// (DefaultMapDistanceModel._navigationCache, gezet door SettlementPositionScript.OnInit in
         /// SandBox.View) en de weercache bestaan dan nog niet. MobileParty.Speed en Town.SecurityChange
-        /// rekenen daarmee en gaven daardoor een NullReferenceException. Tot dit waar is blijven die
-        /// twee velden weg. TrackerBehavior zet het.
+        /// rekenen daarmee en gaven daardoor een NullReferenceException. Bij het verlaten van de
+        /// campagne geldt hetzelfde: dan wordt de kaart al afgebroken. TrackerBehavior zet dit op false
+        /// bij OnSessionLaunched en in FlushOnExit, en op true bij het eerste HourlyTick.
+        /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
+        /// gelezen waarde mee, of valt het veld weg als er nog geen is.
         /// </summary>
         internal static bool MapReady;
+
+        // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief met
+        // de StringId van de nederzetting). Alleen in het geheugen, alleen op de game-thread.
+        private static readonly Dictionary<string, JToken> Remembered = new Dictionary<string, JToken>();
+
+        /// <summary>Nieuwe sessie: kaart nog niet klaar, en waarden van een vorige save gelden niet meer.</summary>
+        internal static void ResetMap()
+        {
+            MapReady = false;
+            Remembered.Clear();
+        }
+
+        /// <summary>
+        /// Leest een veld dat via de kaart rekent (weer, terrein, afstand, navigatie). Is de kaart klaar,
+        /// dan lezen en onthouden; anders de onthouden waarde, of null (veld valt weg, zonder fout).
+        /// </summary>
+        private static JToken MapValue(string key, Func<JToken> read)
+        {
+            JToken v;
+            if (!MapReady) return Remembered.TryGetValue(key, out v) ? v.DeepClone() : null;
+            v = read();
+            if (v == null) Remembered.Remove(key); else Remembered[key] = v.DeepClone();
+            return v;
+        }
 
         private static void Try(JObject o, string key, Func<JToken> read)
         {
@@ -289,10 +316,12 @@ namespace BannerSnort
             Try(o, "sizeLimit", () => p.Party.PartySizeLimit);
             Try(o, "morale", () => R(p.Morale));
             Try(o, "food", () => R(p.Food));
-            Try(o, "foodChange", () => Math.Round(p.FoodChange, 2));
-            Try(o, "foodDays", () => p.GetNumDaysForFoodToLast());
+            // FoodChange (en dus foodDays) leest via DefaultMobilePartyFoodConsumptionModel.CalculatePerkEffects
+            // het terrein onder de party (MapSceneWrapper.GetFaceTerrainType(CurrentNavigationFace)).
+            Try(o, "foodChange", () => MapValue("foodChange", () => Math.Round(p.FoodChange, 2)));
+            Try(o, "foodDays", () => MapValue("foodDays", () => p.GetNumDaysForFoodToLast()));
             Try(o, "wage", () => p.TotalWage);
-            Try(o, "speed", () => MapReady ? (JToken)Math.Round(p.Speed, 2) : null);
+            Try(o, "speed", () => MapValue("speed", () => Math.Round(p.Speed, 2)));
             Try(o, "army", () => p.Army == null ? null : S(p.Army.Name));
             Try(o, "inSettlement", () => p.CurrentSettlement == null ? null : S(p.CurrentSettlement.Name));
             Try(o, "lastSettlement", () => p.LastVisitedSettlement == null ? null : S(p.LastVisitedSettlement.Name));
@@ -404,7 +433,7 @@ namespace BannerSnort
                 Try(o, "loyaltyChange", () => Math.Round(town.LoyaltyChange, 2));
                 Try(o, "loyaltyWhy", () => LoyaltyWhy(town));
                 Try(o, "security", () => R(town.Security));
-                Try(o, "securityChange", () => MapReady ? (JToken)Math.Round(town.SecurityChange, 2) : null);
+                Try(o, "securityChange", () => MapValue("securityChange:" + town.Settlement.StringId, () => Math.Round(town.SecurityChange, 2)));
                 Try(o, "food", () => R(town.FoodStocks));
                 Try(o, "foodChange", () => Math.Round(town.FoodChange, 2));
                 Try(o, "militia", () => R(town.Militia));
