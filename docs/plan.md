@@ -373,6 +373,14 @@ Na de test van 0.2.0:
 7. Mod houdt rekening met `minInterval` uit het antwoord van de dienst.
 8. Betere waarschuwingen op de data die er al is: dalende relaties, fiefs zonder governor, lege kas.
 
+Meer data voor het meedenken (12 december, elk eerst Poort A, dan alpha; alleen wat de speler in het spel ook ziet):
+9a. Karaktertrekken van lords (Honor, Mercy, Valor, Generosity, Calculating) en huwelijkskandidaten. Voeden Kingdom politics en het advies.
+9b. Rekruten per notable (welke troepen, welke relatie nodig).
+9c. Stand per oorlog: duur, verliezen, tribute, wapenstilstand.
+9d. Dorpsproductie en workshops te koop per stad, samen met de prijzen per stad.
+9e. Klein: toernooien, quests bij notables, lords in gevangenschap met losgeld.
+Elk nieuw blok krijgt ook een regel in `advice()` als er een duidelijke zet uit volgt; de rest gaat via de briefing en via de regisseur, die de upload zelf leest.
+
 Vóór de Workshop (fase 6, één blok):
 9. Privacytekst in de Workshop-beschrijving, de vraag in het spel ook in het Nederlands.
 10. Meldpunt voor misbruik en een pagina kunnen blokkeren.
