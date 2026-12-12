@@ -103,9 +103,9 @@ Getest:
     licht. Een kapotte of ontbrekende waarde geeft de badge.
 
 Niet getest:
-- **De mod is nog nooit in het spel gestart.** Dat geldt voor alles, ook voor de velden en events
-  die er op 3 december bij kwamen (zie `docs/plan.md`). Runtime is elk veld apart afgeschermd, dus
-  één fout veld haalt de rest niet onderuit; weggevallen velden staan in `bannersnort.log`.
+- **Mod 0.1.0 draait in het spel** (uploads van herman sinds 3 december). **0.2.0 nog niet**: zie
+  de backlog in `docs/plan.md`. Runtime is elk veld apart afgeschermd, dus één fout veld haalt de
+  rest niet onderuit; weggevallen velden staan in `bannersnort.log`.
 - **Het portret is nooit in het spel gerenderd.** `Portrait` staat standaard op `false` in
   `config.json`: een native render kan het spel laten crashen buiten try/catch om. Na een
   geslaagde test door Mathijs gaat de standaard naar `true`; de stappen staan in `docs/start.md`.

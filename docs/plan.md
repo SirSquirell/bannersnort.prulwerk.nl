@@ -305,6 +305,77 @@ Aannames per speler:
 - een onbekende skill of cultuur uit een mod wordt als tekst getoond of genegeerd;
 - wanderers: de 60 met het hoogste level. Een sterke Steward met een laag level kan buiten de lijst vallen.
 
+### Rijkspolitiek (12 december)
+
+Op vraag van Mathijs bij "Create Faction" (Secession / Abdication, 100 influence): "hoe weet ik of ik
+hier een kans heb". Kaart "Kingdom politics" op Realm en een sectie in de briefing, uit `world.clans`.
+Code: `site/src/politics.js` (`kingdomPolitics`), `PoliticsCard` in `site/src/views/Realm.jsx`.
+
+De regel ("vriendelijk" = boven `relations.limits.friendAbove`, zonder drempels boven 0):
+- **Ruler's side:** de heersende clan, en clans waarvan de leider vriendelijk is met de vorst en de
+  vorst hoger heeft dan jou;
+- **Could back you:** de leider heeft jou hoger dan de vorst, en is vriendelijk met jou of heeft een
+  negatieve relatie met de vorst (aangescherpt op 12 december na toetsing aan het spel van Mathijs:
+  leiders als +7 / -46 vielen eerst onder Undecided);
+- **Undecided:** de rest, ook bij een gelijke stand of een ontbrekende relatie.
+- Voor de vorst een spiegelbeeld op één getal: Loyal (boven de vriend-drempel), Against you (onder de
+  vijand-drempel), Wavering (ertussen of onbekend).
+
+Aannames per speler:
+- het rijk komt uit `clan.kingdomId`, anders uit de eigen rij (`isPlayer`) in `world.clans`; zonder
+  `world`-blok (oude mod), zonder rijk of zonder andere clans in het rijk is er geen kaart en geen sectie;
+- een rijk uit een mod werkt gewoon: alles gaat op `kingdomId`, de naam is alleen tekst;
+- de heersende clan herkennen we aan de naam (`world.kingdoms[].rulingClan`), anders aan de leider
+  gelijk aan `rulerName`; twee clans met dezelfde naam (mods) kunnen dat verwarren;
+- huurlingen (`isMercenary`) staan apart en tellen niet mee in de sommen. Of ze in het spel meedoen
+  aan zo'n factie weten we niet, dus de site zegt alleen "mercenary";
+- de regels van het factiesysteem staan niet in de 1.5.7-referentiebestanden (vermoedelijk een
+  nieuwere versie of een mod) en niet in de data. Daarom geen voorspelling, en de kaart zegt dat;
+- `world.clans` heeft hooguit 200 clans, sterkste eerst: een heel zwakke eigen clan kan ontbreken,
+  dan staan tier uit `clan.tier` en sterkte als streepje;
+- de kaart staat er ook voor een huurling-speler (in een rijk, niet de vorst); of een huurling een
+  factie mag beginnen weten we niet.
+
+## Backlog (refinement 12 december)
+
+Volgorde gekozen door de regisseur. **M** = Mathijs moet iets doen, de rest doet de regisseur met de agents.
+
+Nu:
+1. **M** 0.2.0 testen op herman. Daarna beta 0.2.0 en het label op `main`.
+2. **M** Enforce HTTPS in GitHub (Settings → Pages). Inloggen en het klembord hangen hieraan.
+3. Kaart "Kingdom politics" op Realm afmaken en live zetten (site, geen mod).
+4. Poort A voor prijzen per stad (onderzoek, loopt).
+
+Na de test van 0.2.0:
+5. Prijzen per stad als alpha `a0.3.0` op de werkbranch, als Poort A "ja" zegt.
+6. **M** Portret in het spel testen; daarna staat `Portrait` standaard op `true`.
+7. Mod houdt rekening met `minInterval` uit het antwoord van de dienst.
+8. Betere waarschuwingen op de data die er al is: dalende relaties, fiefs zonder governor, lege kas.
+
+Vóór de Workshop (fase 6, één blok):
+9. Privacytekst in de Workshop-beschrijving, de vraag in het spel ook in het Nederlands.
+10. Meldpunt voor misbruik en een pagina kunnen blokkeren.
+11. Opslaglimiet van D1 nakijken en de remmen erop afstemmen.
+12. Token ook in de dienst intrekken bij uitloggen.
+13. Workshop-regels van TaleWorlds en Steam nakijken.
+14. `MAX_PAGES` openzetten, als laatste stap.
+
+Geparkeerd (YAGNI tot er vraag naar is):
+- Deellinks in de site (de dienst kan het al).
+- Kaart met posities (API in War Sails onzeker).
+- Schepen buiten de hoofdparty.
+- Nieuwe beelden en looks (alleen op de Mac of herman).
+- Zelf hosten, versleuteling aan de kant van de speler.
+
+## Versies: alpha, beta, release (12 december)
+
+Bannerlord kent in `SubModule.xml` zelf de voorvoegsels `a` (alpha), `b` (beta) en `v` (release). Wij gebruiken ze zo:
+- **alpha (`a0.3.0`)**: groen in `build mod`, nog nooit in het spel gestart. Alleen van de werkbranch, nooit op `main`.
+- **beta (`b0.3.0`)**: Mathijs heeft hem op herman gespeeld en de upload klopt (de regisseur controleert dat in D1). Pas dan naar `main`.
+- **release (`v1.0.0`)**: de Workshop-versie.
+
+`SubModule.ModVersion` (zonder voorvoegsel, bv. `0.3.0-alpha`) gaat mee in elke upload als `mod`; zo is per sessie te zien welke build draaide. De site is één versie: hij kan tegen ontbrekende velden.
+
 ## Beelden
 
 Codex maakt de beelden via de beeldmaker; de stand staat in `docs/beelden.md`. Het embleem is de
