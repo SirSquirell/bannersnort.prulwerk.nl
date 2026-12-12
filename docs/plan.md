@@ -336,6 +336,27 @@ Aannames per speler:
 - de kaart staat er ook voor een huurling-speler (in een rijk, niet de vorst); of een huurling een
   factie mag beginnen weten we niet.
 
+## Prijzen per stad (Poort A, 12 december): ja
+
+Het spel houdt zelf bij welke prijzen de speler kent: trade rumors, dezelfde lijst als de tooltip
+"Trade rumors" in het inventarisscherm. Lezen via `Campaign.GetCampaignBehavior<ITradeRumorCampaignBehavior>().TradeRumors`
+(1.5.7): per rumor `Settlement`, `ItemCategory` (een ItemObject), `BuyPrice`, `SellPrice`, `RumorEndTime`.
+Alleen via de interface typen: de methoden die iets veranderen zitten op de concrete klasse. Kopiëren
+op de game-thread in `SnapshotBuilder`; geen modelberekening. `Town.GetItemPrice` valt af (alle
+steden = meer dan de speler weet).
+
+Contract (optioneel, `schema: 1`): `world.trade = { items: [{id, name}], towns: [{id, name, goods: [{item, buy, sell, until}]}] }`.
+Alleen `IsTradeGood`, verlopen rumors weg, per stad en goed de nieuwste, hooguit 60 steden en 40
+goederen per stad. Realistisch 15-25 kB, slechtst 100 kB; zit in `world`, dus alleen de nieuwste sessie.
+De dienst moet `trade` in `cleanWorld` doorlaten.
+
+Site, kleinste vorm: één tabel per goed met goedkoopste koopstad, duurste verkoopstad, marge en hoe
+lang de info nog geldt; alleen goederen met twee of meer steden; in de briefing de top 10 marges.
+
+Na te kijken op herman (`dump_il.ps1`): of binnengaan van een stad rumors maakt, welke `rumorLife`
+het spel gebruikt, en of het blok klopt met de tooltip in het spel. Bouwen als alpha `a0.3.0` na de
+test van 0.2.0 (backlog punt 5).
+
 ## Backlog (refinement 12 december)
 
 Volgorde gekozen door de regisseur. **M** = Mathijs moet iets doen, de rest doet de regisseur met de agents.
