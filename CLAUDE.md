@@ -50,6 +50,24 @@ en per speler `config.json` op hun eigen pc.
   niet: het zou elke andere speler buitensluiten en is een tweede manier om in te loggen; deze
   grens geeft hetzelfde ("alleen ik") zonder extra login.
 
+## Sinds 5 december (live op `main`, dienst uitgerold)
+
+- **Plans:** knoppen "Discuss with Claude/ChatGPT" zetten een briefing op het klembord
+  (`site/src/briefing.js`): notities, Attention, advies, sessies, events, alle lords en notables
+  als Markdown-tabel en de snapshot zonder portret. Geen taalmodel in de dienst; besluit in `docs/plan.md`.
+- **Tab Companions:** governor per fief met `loyaltyWhy`, en per rol de top 3 uit de clan en uit
+  `world.wanderers` (`site/src/companions.js`).
+- **Realm:** relatietabel responsive, tooltips, "Copy table".
+- **Mod:** stuurt `world.wanderers` (hooguit 60), cultuur bij leden en fiefs, `loyaltyWhy`, skill-`id`.
+  Groen in `build mod`, nog niet in het spel gedraaid: de upload van 6 december kwam van de oude mod.
+- **Dienst:** `cleanWanderers` laat `world.wanderers` door (getest), uitgerold op 5 december.
+- **Cloudflare vanuit de cloud:** het token staat als network secret voor `api.cloudflare.com` in de
+  cloudomgeving "bannersnort". Wrangler: `CLOUDFLARE_API_TOKEN=proxy-injected` en
+  `CLOUDFLARE_ACCOUNT_ID` uit `GET /accounts`. De regisseur leest de laatste upload ook zelf via de D1-API
+  om Mathijs strategisch advies te geven (op zijn verzoek, 5 december).
+- **Werkwijze:** Mathijs (5 december): "jij doet alles". De regisseur zet zelf naar `main` en rolt
+  zelf uit; alleen het spel starten en de mod op herman zetten blijft bij Mathijs.
+
 ## Stand van zaken (3 december 2026)
 
 Getest:
