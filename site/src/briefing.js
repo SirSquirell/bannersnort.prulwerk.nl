@@ -1,12 +1,14 @@
 // De briefing voor een eigen gesprek met Claude of ChatGPT: platte tekst, zonder React.
 // De site praat zelf met geen enkel taalmodel; de speler plakt deze tekst in zijn eigen chat.
 // Alles komt uit de upload van de gekozen campagne en wat de app al geladen heeft. Er wordt
-// niets extra opgehaald. Gamedata gaat als tekst mee, ook namen van culturen of facties uit mods.
+// niets extra opgehaald. Gamedata gaat als tekst mee, ook namen van culturen of facties uit mods:
+// elke regel met gamedata gaat door item(), de tabellen door cell() en de rest zit in de JSON. Alleen
+// de notities van de speler zelf mogen meerdere regels houden.
 import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
 import { bestRoleSkill } from './companions.js';
-import { lordsMarkdown, notablesMarkdown } from './tables.js';
+import { flat, lordsMarkdown, notablesMarkdown } from './tables.js';
 
 // Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
 // model de volledige tabel ziet); als Markdown-tabel kost een echt spel met 600 heren zo'n 45.000
@@ -91,6 +93,10 @@ function trim(snap, limits) {
 }
 
 const B = () => T.plans.brief;
+
+// Eén regel met gamedata als lijstpunt. flat (tables.js) haalt regeleinden en codeblokken weg; een #
+// vooraan krijgt een \, want "- # x" leest in Markdown nog als kop binnen het lijstpunt.
+const item = (text) => `- ${flat(text).replace(/^#/, '\\#')}`;
 const ORDER = Object.keys(T.plans.brief.metrics);
 
 // Eén sessie als regel: dagen, de getallen van begin naar eind, gevechten, handel en events.
@@ -114,7 +120,7 @@ function sessionLine(s) {
   if (plot(s.events) && s.events) more.push(B().eventCount(num(s.events)));
   const body = [bits.join(', '), more.join('; ')].filter(Boolean).join('; ');
   const line = [head, body].filter(Boolean).join(': ');
-  return line ? `- ${line}` : null;
+  return line ? item(line) : null;
 }
 
 // Alle heren en notabelen als Markdown-tabel, dezelfde als "Copy table" op Realm. null zonder lijsten
@@ -132,7 +138,7 @@ function relationsSection(rel) {
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
-  return `- ${when.length ? `${when.join(', ')}: ` : ''}${what}`;
+  return item(`${when.length ? `${when.join(', ')}: ` : ''}${what}`);
 }
 
 // snap: de snapshot van de gekozen campagne. notes: de tekst uit het notitieveld (ook niet-opgeslagen).
@@ -142,8 +148,8 @@ export function briefing(snap, notes, extra = {}) {
   const s = obj(snap);
   const goal = typeof notes === 'string' && notes.trim() ? notes.trim() : B().noGoal;
 
-  const al = alerts(s).map((a) => `- [${a.level === 'bad' ? B().urgent : B().warning}] ${a.text}`);
-  const adv = advice(s).map((a) => `- ${a.text}${a.basis ? ` (${B().basis(a.basis)})` : ''}`);
+  const al = alerts(s).map((a) => item(`[${a.level === 'bad' ? B().urgent : B().warning}] ${a.text}`));
+  const adv = advice(s).map((a) => item(`${a.text}${a.basis ? ` (${B().basis(a.basis)})` : ''}`));
   const sess = arr(extra.sessions).slice(0, SESSIONS).reverse().map(sessionLine).filter(Boolean);
   const events = arr(extra.events).slice(-EVENTS).map(eventLine);
 

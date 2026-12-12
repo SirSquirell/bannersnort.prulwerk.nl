@@ -1,12 +1,20 @@
 // Markdown-tabellen van de betrekkingen, voor de knop "Copy table" op Realm en voor de briefing.
 // Eén functie voor beide, zodat wat de speler kopieert en wat het model leest hetzelfde is.
-// Platte tekst, zonder React. Gamedata blijft tekst: alleen | en regeleinden worden onschadelijk
-// gemaakt, zodat een naam uit een mod de tabel niet kan breken.
+// Platte tekst, zonder React. Gamedata blijft tekst: alleen regeleinden, codeblokken en | worden
+// onschadelijk gemaakt, zodat een naam uit een mod de tabel niet kan breken.
 import { T } from './text.js';
 import { isNum, plot, str, yes } from './format.js';
 
-// Eén cel: geen regeleinde (breekt de rij), | en \ ge-escaped (breken de kolommen).
-const cell = (v) => (typeof v === 'string' ? v : '').replace(/[\r\n\t]+/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
+// Gamedata plat voor Markdown, op één plek voor de tabellen en de briefing: regeleinden en tabs worden
+// een spatie (geen nieuwe regel, dus geen kop, lijst of rij), en een reeks van 3 of meer backticks of
+// tildes wordt één teken (geen codeblok). Een naam uit een mod kan zo de opbouw niet breken.
+export const flat = (v) => (typeof v === 'string' ? v : '')
+  .replace(/[\r\n\t\v\f\u0085\u2028\u2029]+/g, ' ')
+  .replace(/`{3,}/g, "'")
+  .replace(/~{3,}/g, '~')
+  .trim();
+// Eén cel: plat (zie flat), | en \ ge-escaped (breken de kolommen).
+const cell = (v) => flat(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 // Getal zonder opmaak van de browser en met een gewoon minteken: "+64", "-12", "0".
 const sgn = (v) => (plot(v) ? (v > 0 ? `+${Math.round(v)}` : String(Math.round(v))) : '');
 const int = (v) => (plot(v) ? String(Math.round(v)) : '');
