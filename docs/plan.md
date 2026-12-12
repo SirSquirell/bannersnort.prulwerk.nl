@@ -314,8 +314,8 @@ Code: `site/src/politics.js` (`kingdomPolitics`), `PoliticsCard` in `site/src/vi
 De regel ("vriendelijk" = boven `relations.limits.friendAbove`, zonder drempels boven 0):
 - **Ruler's side:** de heersende clan, en clans waarvan de leider vriendelijk is met de vorst en de
   vorst hoger heeft dan jou;
-- **Could back you:** de leider heeft jou hoger dan de vorst, en is vriendelijk met jou of heeft een
-  negatieve relatie met de vorst (aangescherpt op 12 december na toetsing aan het spel van Mathijs:
+- **Could back you:** de leider heeft jou hoger dan de vorst, en is vriendelijk met jou of staat op 0
+  of hoger met jou en negatief met de vorst (aangescherpt op 12 december na toetsing aan het spel van Mathijs:
   leiders als +7 / -46 vielen eerst onder Undecided);
 - **Undecided:** de rest, ook bij een gelijke stand of een ontbrekende relatie.
 - Voor de vorst een spiegelbeeld op één getal: Loyal (boven de vriend-drempel), Against you (onder de

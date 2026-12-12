@@ -8,6 +8,7 @@ import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
 import { bestRoleSkill } from './companions.js';
+import { kingdomPolitics } from './politics.js';
 import { flat, lordsMarkdown, notablesMarkdown } from './tables.js';
 
 // Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
@@ -135,6 +136,27 @@ function relationsSection(rel) {
   return parts.join('\n\n');
 }
 
+// Rijkspolitiek (politics.js), dezelfde groepen als de kaart op Realm. null zonder rijk of zonder world-blok.
+// Elke regel met een clannaam gaat door item(); koppen en uitleg zijn eigen tekst.
+function politicsSection(snap) {
+  const p = kingdomPolitics(snap);
+  if (!p) return null;
+  const P = T.politics;
+  const val = (v) => (plot(v) ? num(v) : '');
+  const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
+  const f = p.limits ? p.limits.friendAbove : 0;
+  const rule = p.mode === 'ruler' ? P.ruleRuler(f, p.limits ? p.limits.enemyBelow : 0) : P.rule(f);
+  const parts = [`## ${B().politics}`, `${B().politicsNote}\n${rule}`, item(B().politicsMine(val(p.me.tier), val(p.me.strength)))];
+  const groups = p.mercs.count ? [...p.groups, p.mercs] : p.groups;
+  groups.forEach((g) => {
+    const lines = g.clans.map((c) => item(B().politicsClan(c.name, val(c.tier), val(c.strength), sgn(c.leaderRelation),
+      p.mode === 'ruler' ? null : sgn(c.leaderRelationWithRuler), c.name === p.rulingClan)));
+    const head = `### ${B().politicsGroup(P.groups[g.key], g.count, num(g.strength))}`;
+    parts.push(`${head}\n${g.key === 'mercs' ? `${P.mercNote}\n` : ''}${lines.length ? lines.join('\n') : B().noEvents}`);
+  });
+  return parts.join('\n\n');
+}
+
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
@@ -158,9 +180,10 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().goal}\n${goal}`,
     `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
+    politicsSection(s),
     `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
     `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 
   const relSection = relationsSection(obj(s.relations));
   const cleaned = obj(clean(s));

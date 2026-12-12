@@ -47,6 +47,7 @@ const en = {
     holding: (c, s) => `${s} ${c === 1 ? 'holding' : 'holdings'}`,
     ship: (c, s) => `${s} ${c === 1 ? 'ship' : 'ships'}`,
     minute: (c, s) => `${s} ${c === 1 ? 'minute' : 'minutes'}`,
+    clan: (c, s) => `${s} ${c === 1 ? 'clan' : 'clans'}`,
   },
   ago: {
     unknown: 'unknown',
@@ -620,6 +621,39 @@ const en = {
     basisPropose: (why) => `policy rating: ${why}`,
   },
 
+  // ---------------------------------------------------------------- rijkspolitiek (zie politics.js)
+  politics: {
+    heading: 'Kingdom politics',
+    sub: (k) => (k ? `Who in ${k} leans to you, and who to the ruler` : 'Who in your kingdom leans to you, and who to the ruler'),
+    subRuler: (k) => (k ? `Where the clans of ${k} stand with you` : 'Where the clans of your kingdom stand with you'),
+    groups: {
+      backYou: 'Could back you', rulerSide: 'Ruler’s side', undecided: 'Undecided',
+      loyal: 'Loyal', wavering: 'Wavering', against: 'Against you',
+      mercs: 'Mercenaries',
+    },
+    groupLine: (clans, strength) => `${clans} · strength ${strength}`,
+    you: 'you',
+    youLine: (tier, strength) => `Your clan: tier ${tier} · strength ${strength}`,
+    compare: (yours, theirs) => `Could back you plus your own clan: strength ${yours}. Ruler’s side: strength ${theirs}.`,
+    compareRuler: (yours, theirs) => `Loyal plus your own clan: strength ${yours}. Against you: strength ${theirs}.`,
+    rule: (f) => `Could back you: the clan leader rates you higher than the ruler, and either likes you (above ${f}) or is at 0 or more with you and below 0 with the ruler. Ruler’s side: the ruling clan, and leaders above ${f} with the ruler who rate the ruler higher than you. Undecided: the rest, also when a relation is unknown.`,
+    ruleRuler: (f, e) => `Loyal: the clan leader’s relation with you is above ${f}. Against you: below ${e}. Wavering: in between, or unknown.`,
+    noForecast: 'This sorts clans by relations only. It is not a forecast: the site does not know the game’s rules for factions or votes.',
+    mercNote: 'Mercenary clans serve for pay. They are listed apart and not counted.',
+    none: 'No clans.',
+    mercenary: 'mercenary',
+    rulingClan: 'ruling clan',
+    cols: { clan: 'Clan', tier: 'Tier', strength: 'Strength', you: 'With you', ruler: 'With ruler' },
+    tip: {
+      clan: 'The clan and its leader. Strongest first within each group.',
+      tier: 'Clan tier, 0 to 6.',
+      strength: 'The clan’s total military strength, as the game counts it.',
+      you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
+      ruler: 'The clan leader’s relation with the ruler of your kingdom. Empty for the ruling clan.',
+    },
+    scrollLabel: 'Kingdom politics table',
+  },
+
   // ---------------------------------------------------------------- familie
   family: {
     family: 'Family',
@@ -739,6 +773,11 @@ const en = {
       relationsNote: 'All lords and notables, taken out of the JSON below to save space. Relation is their relation with me (-100 to +100, as the game shows it). Opinion of their ruler is their relation with the ruler of their own kingdom. An empty cell means unknown or not applicable. Friend and enemy thresholds are in relations.limits.',
       lords: (count) => `Lords (${count})`,
       notables: (count) => `Notables in my fiefs (${count})`,
+      politics: 'Kingdom politics',
+      politicsNote: 'Clans of my kingdom grouped by their leader’s relations, worked out by the site. A rough reading, not a forecast: the rules for factions and votes are not in the data.',
+      politicsGroup: (label, count, strength) => `${label} (${count} ${count === 1 ? 'clan' : 'clans'}, strength ${strength})`,
+      politicsClan: (name, tier, strength, you, ruler, ruling) => [name, ruling ? 'ruling clan' : null, `tier ${tier || '?'}`, `strength ${strength || '?'}`, `with me ${you || '?'}`, ruler === null || ruling ? null : `with ruler ${ruler || '?'}`].filter(Boolean).join(', '),
+      politicsMine: (tier, strength) => `My clan: tier ${tier || '?'}, strength ${strength || '?'}`,
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {

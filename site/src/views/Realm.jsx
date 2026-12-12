@@ -1,5 +1,5 @@
 // Tab Realm: advies voor je positie, koninkrijk, beleid met oordeel, besluiten, gevangenen,
-// oorlogen, betrekkingen (tabel met filters), notabelen en clans per rijk.
+// oorlogen, rijkspolitiek, betrekkingen (tabel met filters), notabelen en clans per rijk.
 import { memo, useDeferredValue, useId, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -26,9 +26,10 @@ import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, has, obj, arr, strs, txt, str, yes, n, signed } from '../format.js';
+import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural } from '../format.js';
 import { warInfo, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { lordsMarkdown } from '../tables.js';
+import { kingdomPolitics } from '../politics.js';
 
 const mark = (
   <WarnIcon sx={{ fontSize: 18, color: 'warning.main', flexShrink: 0 }} aria-label={T.realm.open} />
@@ -130,6 +131,8 @@ export default function Realm() {
           </Stack>
         </Grid>
       </Grid>
+
+      <PoliticsCard snap={snap} />
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
 
@@ -595,6 +598,150 @@ function RelationsTable({ snap }) {
         </TableContainer>
       )}
       <CopyDialog text={fallback} onClose={() => setFallback('')} title={T.rel.dialogTitle} intro={T.rel.dialogText} label={T.rel.dialogLabel} />
+    </SectionCard>
+  );
+}
+
+/* ---------------------------------------------------------------- rijkspolitiek */
+
+// Kleur van de kop per groep: jouw kant groen, de andere kant rood, de rest gewoon.
+const GROUP_TONE = { backYou: 'up', loyal: 'up', rulerSide: 'down', against: 'down' };
+
+// Kop van een kolom met uitleg. Geen sortering (de groepen staan vast, sterkste eerst), dus een
+// focusbaar stukje tekst, zodat de tooltip ook met het toetsenbord komt.
+function HeadTip({ label, tip }) {
+  return (
+    <Tooltip title={tip} placement="top" enterDelay={300} describeChild>
+      <Box component="span" tabIndex={0} sx={(t) => ({
+        cursor: 'help', borderRadius: '2px', textDecoration: 'underline dotted', textUnderlineOffset: 3,
+        '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+      })}>{label}</Box>
+    </Tooltip>
+  );
+}
+
+// Relatie met de vorst zoals in de relatietabel: alleen onder 0 een waarschuwingskleur. Groen zou
+// hier lezen als "goed voor jou", en een vriend van de vorst is dat juist niet.
+const rulerTone = (v, fallback) => (isNum(v) && v < 0 ? 'warning.main' : fallback);
+
+const clanSub = (c, ruling) => [str(c.leader), c.name === ruling ? T.politics.rulingClan : null, yes(c.isMercenary) ? T.politics.mercenary : null].filter(Boolean).join(' · ');
+
+function GroupHead({ g }) {
+  return (
+    <>
+      <Typography variant="overline" component="h3" sx={{ display: 'block', lineHeight: 1.6, color: toneColor(GROUP_TONE[g.key], 'text.secondary') }}>
+        {T.politics.groups[g.key]}
+      </Typography>
+      <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>
+        {T.politics.groupLine(plural(g.count, 'clan'), n(g.strength))}
+      </Typography>
+      {g.key === 'mercs' ? <Typography variant="caption" color="text.secondary" component="div">{T.politics.mercNote}</Typography> : null}
+    </>
+  );
+}
+
+// Alleen voor een speler in een rijk (zie politics.js). Zonder rijk, oude mod of zonder andere clans: niets.
+function PoliticsCard({ snap }) {
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const p = useMemo(() => kingdomPolitics(snap), [snap]);
+  if (!p) return null;
+  const P = T.politics;
+  const ruler = p.mode === 'ruler';
+  const limits = p.limits;
+  const groups = p.mercs.count ? [...p.groups, p.mercs] : p.groups;
+  const f = limits ? limits.friendAbove : 0;
+  const cols = ruler ? ['clan', 'tier', 'strength', 'you'] : ['clan', 'tier', 'strength', 'you', 'ruler'];
+  const tip = (id) => (id === 'you' ? P.tip.you(limits) : P.tip[id]);
+
+  return (
+    <SectionCard title={P.heading} subheader={ruler ? P.subRuler(p.kingdom) : P.sub(p.kingdom)} noPad titleId="card-politics">
+      <Box sx={{ px: 2, pb: 1.5 }}>
+        <Box sx={{ px: 1.5, py: 1, mb: 1.5, borderRadius: 1, bgcolor: 'tint.bg', color: 'tint.on' }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{txt(p.me.name)} ({P.you})</Typography>
+          <Typography variant="caption" component="div" sx={NUM}>{P.youLine(n(p.me.tier), n(p.me.strength))}</Typography>
+        </Box>
+        <Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>
+          {ruler ? P.compareRuler(n(p.yours), n(p.theirs)) : P.compare(n(p.yours), n(p.theirs))}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.75 }}>
+          {ruler ? P.ruleRuler(f, limits ? limits.enemyBelow : 0) : P.rule(f)}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>{P.noForecast}</Typography>
+      </Box>
+
+      {phone ? (
+        // Telefoon: per groep een kop en daaronder kaarten, zoals de clans per rijk.
+        <Box sx={{ pb: 1 }}>
+          {groups.map((g) => (
+            <Box key={g.key} component="section" aria-label={P.groups[g.key]}>
+              <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><GroupHead g={g} /></Box>
+              {g.clans.length ? g.clans.map((c, i) => (
+                <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
+                      {[clanSub(c, p.rulingClan) || null, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ')}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                    <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
+                      {T.rel.leaderRel} {isNum(c.leaderRelation) ? signed(c.leaderRelation) : T.dash}
+                    </Typography>
+                    {!ruler ? (
+                      <Typography variant="caption" component="div" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.secondary') }}>
+                        {T.rel.leaderRuler} {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                </Stack>
+              )) : <Box sx={{ px: 2, pb: 1 }}><Empty>{P.none}</Empty></Box>}
+            </Box>
+          ))}
+        </Box>
+      ) : (
+        <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
+          <Table size="small" aria-labelledby="card-politics"
+            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child td': { borderBottom: 0 } }}>
+            <TableHead>
+              <TableRow>
+                {cols.map((id) => (
+                  <TableCell key={id} align={id === 'clan' ? 'left' : 'right'} sx={{ whiteSpace: 'nowrap' }}>
+                    <HeadTip label={P.cols[id]} tip={tip(id)} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            {groups.map((g) => (
+              <TableBody key={g.key}>
+                <TableRow>
+                  <TableCell component="th" scope="colgroup" colSpan={cols.length} sx={{ pt: 2 }}><GroupHead g={g} /></TableCell>
+                </TableRow>
+                {g.clans.length ? g.clans.map((c, i) => (
+                  <TableRow key={i} hover>
+                    <TableCell sx={{ minWidth: 160 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+                      {clanSub(c, p.rulingClan) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{clanSub(c, p.rulingClan)}</Typography> : null}
+                    </TableCell>
+                    <TableCell align="right" sx={NUM}>{n(c.tier)}</TableCell>
+                    <TableCell align="right" sx={NUM}>{n(c.strength)}</TableCell>
+                    <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} /></TableCell>
+                    {!ruler ? (
+                      <TableCell align="right">
+                        <Typography variant="body2" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.primary') }}>
+                          {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
+                        </Typography>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                )) : (
+                  <TableRow><TableCell colSpan={cols.length}><Typography variant="body2" color="text.secondary">{P.none}</Typography></TableCell></TableRow>
+                )}
+              </TableBody>
+            ))}
+          </Table>
+        </TableContainer>
+      )}
     </SectionCard>
   );
 }
