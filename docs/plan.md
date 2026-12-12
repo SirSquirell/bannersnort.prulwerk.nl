@@ -18,11 +18,11 @@ eerdere save binnen dezelfde spelstart, dan vervalt wat daarna gebeurde.
 | Fase | Wat | Klaar als | Stand |
 |---|---|---|---|
 | 0 | Opzet: code, tests, repo | Repo staat, dienst-tests slagen | gedaan |
-| 1 | Mod compileert en schrijft lokaal | `last-upload.json` klopt met het spel | compileert tegen 1.5.7.125802, nog niet in het spel getest |
-| 2 | Dienst uitgerold, mod uploadt | Data staat binnen een minuut online | code en tests staan, niet uitgerold |
-| 3 | Site live op het subdomein | Inloggen op het werk en je clan zien | pagina staat, DNS en Pages nog niet |
+| 1 | Mod compileert en schrijft lokaal | `last-upload.json` klopt met het spel | gedaan: Mathijs speelt ermee (3 december) |
+| 2 | Dienst uitgerold, mod uploadt | Data staat binnen een minuut online | gedaan (3 december) |
+| 3 | Site live op het subdomein | Inloggen op het werk en je clan zien | live; https hangt aan Enforce HTTPS |
 | 4 | Sessiesamenvattingen kloppen | Na een avond spelen een kloppend overzicht | zit in fase 1 tot 3, moet in het echt blijken |
-| 5 | Plannen | Kaart, prijzen per stad, betere waarschuwingen, de clanadviseur (zie onder) | nog niet begonnen |
+| 5 | Plannen | Kaart, prijzen per stad, betere waarschuwingen, de clanadviseur (zie onder) | adviseur, Companions en AI-briefing live; kaart en prijzen nog niet |
 | 6 | Workshop | Zie de lijst in `veiligheid.md` | nog niet begonnen |
 
 ## Wat de mod nu vastlegt
@@ -31,6 +31,8 @@ Stand: held, clan, party met troepen, clanleden (met alle skills en focuspunten)
 dorpen, workshops, karavanen, koninkrijk met actief beleid en lopende besluiten, oorlogen van het
 eigen rijk, alle oorlogsparen tussen koninkrijken (`warPairs`), quests, gevangen helden in de hoofdparty, de tien beste vrienden en tien ergste
 vijanden onder de heren buiten de eigen clan.
+
+Vanaf mod 0.2.0 (veld `mod` in de upload): wanderers, cultuur, `loyaltyWhy` en skill-`id` (zie hieronder).
 
 Voor de clanadviseur (wie past waar, 5 december, nog steeds `schema: 1`, alles optioneel):
 - elk skill-item (`hero.skills`, `members[].skills`, `members[].focus`, `world.wanderers[].skills`)

@@ -90,7 +90,7 @@ namespace BannerSnort
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = method;
             req.ContentType = contentType;
-            req.UserAgent = "BannerSnort/0.1";
+            req.UserAgent = "BannerSnort/" + SubModule.ModVersion;
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
             req.AllowAutoRedirect = false; // de sleutel mag nooit naar een ander adres meereizen

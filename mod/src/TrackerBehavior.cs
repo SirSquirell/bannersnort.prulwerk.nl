@@ -212,7 +212,7 @@ namespace BannerSnort
             var payload = new JObject
             {
                 ["schema"] = SchemaVersion,
-                ["mod"] = "0.1.0",
+                ["mod"] = SubModule.ModVersion,
                 ["page"] = cfg.PageId,
                 ["viewHash"] = cfg.ViewHash,
                 ["sentAt"] = Unix(),

@@ -11,6 +11,10 @@ namespace BannerSnort
     /// </summary>
     public class SubModule : MBSubModuleBase
     {
+        // De enige versie in de code: gaat mee in elke upload (`mod`) en in de User-Agent.
+        // Bij ophogen ook <Version> in SubModule.xml ("v" ervoor) en in BannerSnort.csproj aanpassen.
+        internal const string ModVersion = "0.2.0";
+
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {
             base.OnGameStart(game, gameStarterObject);
