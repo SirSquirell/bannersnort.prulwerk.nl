@@ -477,6 +477,32 @@ st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: 'tekst' } } }
 assert.ok(!('trade' in st.data.snapshot.world), 'trade in verkeerde vorm weg');
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: { items: 'x', towns: { a: 1 } } } } });
 assert.deepEqual(st.data.snapshot.world.trade, {}, 'items en towns in verkeerde vorm weg');
+// handelsroute: party.capacity/weight/x/y/cargo en trade gewicht, coördinaten, hostile
+st = await ingestAt({ snapshot: { key: { day: 2 }, party: { troops: 30, roster: [{ name: 'a' }], capacity: 812.6, weight: 143.26, x: 410.46, y: -20.04,
+  cargo: [{ item: 'grain', name: 'Grain', count: 40, weight: 1.2345, extra: 1 }, { item: 'Bad Id', name: 'x', count: 1 },
+    { item: 'fish', name: 'f'.repeat(90), count: 2 }, { item: 'neg', count: -1 }, { item: 'nul', count: 0 }, { item: 'frac', count: 1.5 },
+    { item: 'groot', count: 100001 }, { item: 'nan', count: NaN }, { item: 'txt', count: '5' }, { item: 'w1', count: 1, weight: -1 },
+    { item: 'w2', count: 1, weight: 'zwaar' }, { count: 1 }, 'raar', null, [1],
+    ...many(60, (i) => ({ item: `c${i}`, name: 'n', count: 1 }))] },
+  world: { trade: { items: [{ id: 'grain', name: 'Grain', weight: 10.456 }, { id: 'a', weight: -2 }, { id: 'b', weight: 'x' }, { id: 'c', weight: NaN }],
+    towns: [{ id: 'town_a', name: 'A', x: 100.46, y: -5.04, hostile: true }, { id: 'town_b', x: NaN, y: 'x', hostile: 'ja' }, { id: 'town_c', x: Infinity, hostile: false }] } } } });
+const pt = st.data.snapshot.party;
+const trd = st.data.snapshot.world.trade;
+assert.deepEqual([pt.troops, pt.roster.length], [30, 1], 'bestaande partyvelden blijven');
+assert.deepEqual([pt.capacity, pt.weight, pt.x, pt.y], [813, 143.3, 410.5, -20], 'party: afgerond');
+assert.deepEqual(pt.cargo[0], { item: 'grain', name: 'Grain', count: 40, weight: 1.23 }, 'cargo: goed item, weight 2 decimalen, onbekend veld weg');
+assert.deepEqual(pt.cargo[1], { item: 'fish', name: 'f'.repeat(80), count: 2 }, 'cargo: fout id weg, naam hooguit 80');
+assert.deepEqual(pt.cargo.slice(2, 4).map((c) => c.item), ['w1', 'w2'], 'cargo: foute count weg, foute weight laat alleen weight weg');
+assert.equal(pt.cargo.length, 29, 'hooguit 40 invoeritems, ongeldige vallen weg');
+assert.ok(!('weight' in pt.cargo[2]) && !('weight' in pt.cargo[3]), 'negatieve of tekst-weight weg');
+st = await ingestAt({ snapshot: { key: { day: 2 }, party: { cargo: many(60, (i) => ({ item: `c${i}`, count: 1 })) } } });
+assert.equal(st.data.snapshot.party.cargo.length, 40, 'hooguit 40 cargo-items');
+st = await ingestAt({ snapshot: { key: { day: 2 }, party: { capacity: -1, weight: NaN, x: 'a', y: Infinity, cargo: 'tekst' } } });
+assert.deepEqual(st.data.snapshot.party, {}, 'party met kapotte waarden: alles weg');
+st = await ingestAt({ snapshot: { key: { day: 2 }, party: 'tekst' } });
+assert.ok(!('party' in st.data.snapshot), 'party in verkeerde vorm weg');
+assert.deepEqual(trd.items, [{ id: 'grain', name: 'Grain', weight: 10.46 }, { id: 'a' }, { id: 'b' }, { id: 'c' }], 'trade items: weight afgerond, kapot weg');
+assert.deepEqual(trd.towns, [{ id: 'town_a', name: 'A', x: 100.5, y: -5, hostile: true }, { id: 'town_b' }, { id: 'town_c', hostile: false }], 'trade towns: x, y, hostile, kapot weg');
 // traits op lords en hero
 {
   const good = { honor: 3, mercy: -3, valor: 0, generosity: 1, calculating: -1 };

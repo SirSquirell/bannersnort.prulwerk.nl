@@ -291,6 +291,7 @@ function cleanSnapshot(snap) {
     else delete k.policyProposalCost;
     snap.kingdom = k;
   }
+  if (snap.party !== undefined) snap.party = cleanParty(snap.party);
   if (isObj(snap.hero) && snap.hero.traits !== undefined) {
     const traits = cleanTraits(snap.hero.traits);
     snap.hero = { ...snap.hero };
@@ -306,6 +307,31 @@ function cleanSnapshot(snap) {
   }
   if (!CLAN_ROLES.includes(clan.role)) delete clan.role;
   return { ...snap, clan };
+}
+
+// Het blok party blijft zoals het kwam (oude velden als roster blijven werken); alleen de velden voor de
+// handelsroute worden gecontroleerd. Een veld dat niet past valt weg.
+const MAX_CARGO = 40;
+const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+
+function cleanParty(p) {
+  if (!isObj(p)) return undefined;
+  const out = { ...p };
+  if (finite(out.capacity) && out.capacity >= 0) out.capacity = Math.round(out.capacity); else delete out.capacity;
+  if (finite(out.weight) && out.weight >= 0) out.weight = roundTo(out.weight, 1); else delete out.weight;
+  for (const f of ['x', 'y']) {
+    if (finite(out[f])) out[f] = roundTo(out[f], 1); else delete out[f];
+  }
+  if (Array.isArray(out.cargo)) {
+    out.cargo = out.cargo.slice(0, MAX_CARGO).filter(isObj).map((c) => {
+      if (typeof c.item !== 'string' || !RE_ID.test(c.item)) return undefined;
+      if (!Number.isInteger(c.count) || c.count < 1 || c.count > 100000) return undefined;
+      const row = { item: c.item, name: str(c.name, 80), count: c.count };
+      if (finite(c.weight) && c.weight >= 0) row.weight = roundTo(c.weight, 2);
+      return row;
+    }).filter(Boolean);
+  } else delete out.cargo;
+  return out;
 }
 
 function cleanFleet(fleet) {
@@ -440,10 +466,14 @@ const MAX_TRADE_GOODS = 40;
 
 function cleanTrade(t) {
   if (!isObj(t)) return undefined;
-  const items = pickList(t.items, MAX_TRADE_ITEMS, { id: ID, name: 80 })?.filter((i) => i.id);
+  const items = pickList(t.items, MAX_TRADE_ITEMS, { id: ID, name: 80, weight: NUM })?.filter((i) => i.id).map((i) => {
+    if (i.weight !== undefined) { if (i.weight >= 0) i.weight = roundTo(i.weight, 2); else delete i.weight; }
+    return i;
+  });
   const towns = Array.isArray(t.towns) ? t.towns.slice(0, MAX_TRADE_TOWNS).filter(isObj).map((x) => {
-    const town = pick(x, { id: ID, name: 80 });
+    const town = pick(x, { id: ID, name: 80, x: NUM, y: NUM, hostile: BOOL });
     if (!town.id) return undefined;
+    for (const f of ['x', 'y']) if (town[f] !== undefined) town[f] = roundTo(town[f], 1);
     if (Array.isArray(x.goods)) {
       town.goods = x.goods.slice(0, MAX_TRADE_GOODS).filter(isObj).map((g) => {
         if (typeof g.item !== 'string' || !RE_ID.test(g.item)) return undefined;
