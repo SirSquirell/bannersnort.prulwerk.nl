@@ -34,6 +34,26 @@ vijanden onder de heren buiten de eigen clan.
 
 Vanaf mod 0.2.0 (veld `mod` in de upload): wanderers, cultuur, `loyaltyWhy` en skill-`id` (zie hieronder).
 
+Vanaf mod `0.3.0-alpha` (13 december, groen gebouwd, nog niet in het spel gestart; nog steeds
+`schema: 1`, alles optioneel):
+- `world.trade`: prijzen per stad uit de trade rumors van het spel (zie "Prijzen per stad" verderop).
+  `{ items: [{id, name}], towns: [{id, name, goods: [{item, buy, sell, until}]}] }`. `id` van goed en
+  stad is de `StringId` in kleine letters, `buy` en `sell` hele getallen, `until` de campagnedag
+  (`CampaignTime.ToDays`, 1 decimaal) tot wanneer de info geldt. Alleen goederen met
+  `ItemCategory.IsTradeGood`; verlopen rumors (`until <= nu`) weg; per stad en goed de rumor die het
+  langst geldt. Steden met de nieuwste info eerst, hooguit 60, per stad hooguit 40 goederen, nieuwste
+  eerst. `items` alleen voor goederen die voorkomen. Zonder behavior of zonder geldige rumor ontbreekt
+  het blok. Rond 50 B per goed: realistisch 15 tot 25 kB, met de ongeveer 25 handelsgoederen van
+  vanilla in 60 steden hooguit zo'n 85 kB (de grens van 60 × 40 zou 130 kB zijn). Zit in `world`, dus
+  alleen in de nieuwste sessie;
+- `hero.traits` en `relations.lords[].traits`: `{ honor, mercy, valor, generosity, calculating }`
+  (`Hero.GetTraitLevel(DefaultTraits.X)`, vanilla -2 tot 2), alleen niet-nul waarden, zonder trekken
+  geen veld. Bij de heren alleen als het spel ze ook toont: de encyclopedie verbergt de gegevens van
+  een held die je niet kent ("You haven't met this hero yet"), via
+  `InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero)` (vermoedelijk `Hero.IsKnownToPlayer`).
+  De mod gebruikt datzelfde model. Rond 40 B per heer, bij 600 heren hooguit zo'n 24 kB extra;
+  `relations.lords` staat al in `HEAVY_PATHS`.
+
 Voor de clanadviseur (wie past waar, 5 december, nog steeds `schema: 1`, alles optioneel):
 - elk skill-item (`hero.skills`, `members[].skills`, `members[].focus`, `world.wanderers[].skills`)
   heeft naast `name` en `value` ook `id`: de ruwe `SkillObject.StringId` (`Steward`, `OneHanded`),
@@ -105,7 +125,8 @@ logregels) zijn Engels, omdat de mod publiek gaat.
 - **Kaart en posities.** War Sails heeft de positie-API veranderd; eerst zien wat er in 1.5.7 staat.
 - **Schepen buiten de hoofdparty.** Schepen van andere clanparty's en schepen die in een haven
   liggen (`Settlement.ShipStash`) komen niet in `fleet`; eerst in het spel zien wie dan eigenaar is.
-- **Prijzen per stad.** Vraagt een eigen opslag per bezochte stad; komt in fase 5.
+- **Prijzen per stad buiten de rumors.** `Town.GetItemPrice` voor alle steden zou meer tonen dan de
+  speler weet; de mod stuurt alleen de trade rumors (sinds `0.3.0-alpha`).
 - **Inkomsten en uitgaven per post.** De signatuur van het financiënmodel wisselt per versie.
 
 ## Portret van de hoofdheld (3 december)

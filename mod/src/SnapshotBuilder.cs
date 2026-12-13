@@ -4,6 +4,9 @@ using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CampaignBehaviors;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -194,7 +197,40 @@ namespace BannerSnort
             Try(o, "maxHp", () => h.MaxHitPoints);
             Try(o, "culture", () => S(h.Culture.Name));
             Try(o, "skills", () => TopSkills(h, 8));
+            // Eigen trekken ziet de speler altijd (karakterscherm), dus zonder de kennis-check van de heren.
+            Try(o, "traits", () => Traits(h));
             return o;
+        }
+
+        /// <summary>
+        /// De vijf zichtbare karaktertrekken als { "honor": 1, "calculating": -1 }, alleen niet-nul
+        /// waarden; zonder trekken null (dan valt het veld weg). 1.5.7:
+        /// TaleWorlds.CampaignSystem.CharacterDevelopment.DefaultTraits.Honor / Mercy / Valor /
+        /// Generosity / Calculating (statische getters, TraitObject) en Hero.GetTraitLevel(TraitObject) → int
+        /// (in vanilla -2 tot 2). Elke trek apart afgeschermd.
+        /// </summary>
+        private static JObject Traits(Hero h)
+        {
+            var o = new JObject();
+            Trait(o, "honor", h, () => DefaultTraits.Honor);
+            Trait(o, "mercy", h, () => DefaultTraits.Mercy);
+            Trait(o, "valor", h, () => DefaultTraits.Valor);
+            Trait(o, "generosity", h, () => DefaultTraits.Generosity);
+            Trait(o, "calculating", h, () => DefaultTraits.Calculating);
+            return o.Count == 0 ? null : o;
+        }
+
+        private static void Trait(JObject o, string key, Hero h, Func<TraitObject> trait)
+        {
+            try
+            {
+                var v = h.GetTraitLevel(trait());
+                if (v != 0) o[key] = v;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("trait " + key, e);
+            }
         }
 
         private static JArray TopSkills(Hero h, int count)
@@ -737,6 +773,22 @@ namespace BannerSnort
                 Log.Info("relations: " + lords.Count + " lords, only the first " + MaxLords + " by relation are sent");
             }
             var myFaction = Hero.MainHero.MapFaction;
+            // Trekken alleen van heren die de speler kent, zoals de encyclopedie: 1.5.7
+            // CampaignUIHelper.IsHeroInformationHidden(Hero, out TextObject) en
+            // EncyclopediaHeroPageVM.IsInformationHidden ("You haven't met this hero yet") leunen op
+            // Campaign.Current.Models.InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero) → bool
+            // (in de referentiebestanden zijn de bodies leeg; vermoedelijk Hero.IsKnownToPlayer plus de
+            // cheatvlag DefaultInformationRestrictionModel.IsDisabledByCheat, na te kijken met dump_il.ps1).
+            // Zonder model geen trekken: liever een veld minder dan iets wat het spel verbergt.
+            InformationRestrictionModel knowModel = null;
+            try
+            {
+                knowModel = Campaign.Current.Models.InformationRestrictionModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("information restriction model", e);
+            }
             var arr = new JArray();
             foreach (var l in lords.OrderByDescending(x => x.Value).Take(MaxLords))
             {
@@ -763,6 +815,8 @@ namespace BannerSnort
                 TryC(o, "isPrisoner", () => h.IsPrisoner);
                 TryC(o, "isMercenary", () => h.Clan != null && h.Clan.IsUnderMercenaryService);
                 TryC(o, "clanTier", () => h.Clan == null ? null : (JToken)h.Clan.Tier);
+                // Rond 40 B per heer met trekken; bij 600 heren hooguit zo'n 24 kB extra.
+                if (knowModel != null) TryC(o, "traits", () => knowModel.DoesPlayerKnowDetailsOf(h) ? Traits(h) : null);
                 arr.Add(o);
             }
             return arr;
@@ -831,7 +885,118 @@ namespace BannerSnort
             Try(o, "clans", () => WorldClans());
             Try(o, "rules", () => WorldRules());
             Try(o, "wanderers", () => Wanderers());
+            Try(o, "trade", () => Trade());
             return o;
+        }
+
+        private const int MaxTradeTowns = 60;
+        private const int MaxTradeGoods = 40;
+
+        /// <summary>
+        /// Prijzen per stad zoals de speler ze kent: de trade rumors van het spel, dezelfde lijst als de
+        /// tooltip "Trade rumors" in het inventarisscherm. Vorm:
+        /// { items: [{ id, name }], towns: [{ id, name, goods: [{ item, buy, sell, until }] }] }.
+        /// 1.5.7-signaturen:
+        /// - Campaign.GetCampaignBehavior&lt;T&gt;() → T (geen constraint op T);
+        /// - TaleWorlds.CampaignSystem.CampaignBehaviors.ITradeRumorCampaignBehavior.TradeRumors →
+        ///   IEnumerable&lt;TradeRumor&gt;. Alleen via de interface: de methoden die iets veranderen
+        ///   (AddTradeRumors, DeleteExpiredRumors) zitten op de concrete TradeRumorsCampaignBehavior;
+        /// - TaleWorlds.CampaignSystem.TradeRumor: velden Settlement (Settlement), ItemCategory
+        ///   (ItemObject, ondanks de naam), BuyPrice en SellPrice (int); getter RumorEndTime (CampaignTime);
+        /// - ItemObject.ItemCategory → ItemCategory, ItemCategory.IsTradeGood → bool;
+        /// - CampaignTime.ToDays → double, CampaignTime.Now (statisch).
+        /// Verlopen met een eigen vergelijking (eind &lt;= nu), niet TradeRumor.IsExpired(): dan hangt het
+        /// niet af van wat die methode in een volgende versie doet. Per stad en goed de rumor die het
+        /// langst geldt. Steden met de nieuwste info eerst, hooguit MaxTradeTowns; per stad hooguit
+        /// MaxTradeGoods goederen. items alleen voor goederen die in towns voorkomen. Geen behavior
+        /// (of geen geldige rumor) → null, dan valt het blok weg. Elke rumor apart afgeschermd.
+        /// </summary>
+        private static JObject Trade()
+        {
+            var behavior = Campaign.Current.GetCampaignBehavior<ITradeRumorCampaignBehavior>();
+            if (behavior == null) return null;
+            var source = behavior.TradeRumors;
+            if (source == null) return null;
+            // Eerst kopiëren: TradeRumors is een iterator over de lijst in het behavior.
+            var rumors = source.ToList();
+            var now = CampaignTime.Now.ToDays;
+            var best = new Dictionary<Settlement, Dictionary<ItemObject, TradeRumor>>();
+            foreach (var r0 in rumors)
+            {
+                var r = r0;
+                try
+                {
+                    if (r == null || r.Settlement == null || r.ItemCategory == null) continue;
+                    var cat = r.ItemCategory.ItemCategory;
+                    if (cat == null || !cat.IsTradeGood) continue;
+                    var end = r.RumorEndTime.ToDays;
+                    if (end <= now) continue;
+                    if (!best.TryGetValue(r.Settlement, out var goods))
+                    {
+                        goods = new Dictionary<ItemObject, TradeRumor>();
+                        best[r.Settlement] = goods;
+                    }
+                    if (!goods.TryGetValue(r.ItemCategory, out var old) || old.RumorEndTime.ToDays < end)
+                        goods[r.ItemCategory] = r;
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("trade rumor", e);
+                }
+            }
+            if (best.Count == 0) return null;
+            if (best.Count > MaxTradeTowns && !_tradeCapLogged)
+            {
+                _tradeCapLogged = true;
+                Log.Info("trade: " + best.Count + " towns with rumors, only the " + MaxTradeTowns + " newest are sent");
+            }
+
+            var items = new Dictionary<ItemObject, JObject>();
+            var towns = new JArray();
+            foreach (var kv in best.OrderByDescending(x => x.Value.Values.Max(r => SafeEnd(r))).Take(MaxTradeTowns))
+            {
+                var place = kv.Key;
+                var goodsMap = kv.Value;
+                TryAdd(towns, "trade town", () =>
+                {
+                    var townId = Id(place.StringId);
+                    if (townId == null) return null;
+                    var goods = new JArray();
+                    foreach (var g in goodsMap.OrderByDescending(x => SafeEnd(x.Value)).Take(MaxTradeGoods))
+                    {
+                        var item = g.Key;
+                        var r = g.Value;
+                        TryAdd(goods, "trade good", () =>
+                        {
+                            var id = Id(item.StringId);
+                            if (id == null) return null;
+                            if (!items.ContainsKey(item))
+                                items[item] = new JObject { ["id"] = id, ["name"] = S(item.Name) };
+                            return new JObject
+                            {
+                                ["item"] = id,
+                                ["buy"] = r.BuyPrice,
+                                ["sell"] = r.SellPrice,
+                                ["until"] = Math.Round(r.RumorEndTime.ToDays, 1)
+                            };
+                        });
+                    }
+                    if (goods.Count == 0) return null;
+                    var t = new JObject { ["id"] = townId };
+                    Try(t, "name", () => S(place.Name));
+                    t["goods"] = goods;
+                    return t;
+                });
+            }
+            if (towns.Count == 0) return null;
+            return new JObject { ["items"] = new JArray(items.Values), ["towns"] = towns };
+        }
+
+        private static bool _tradeCapLogged;
+
+        private static double SafeEnd(TradeRumor r)
+        {
+            try { return r.RumorEndTime.ToDays; } catch { return 0; }
         }
 
         /// <summary>
