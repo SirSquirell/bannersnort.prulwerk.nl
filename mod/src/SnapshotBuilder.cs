@@ -329,6 +329,18 @@ namespace BannerSnort
             Try(o, "foodDays", () => p.GetNumDaysForFoodToLast());
             Try(o, "wage", () => p.TotalWage);
             Try(o, "speed", () => MapReady ? (JToken)Math.Round(p.Speed, 2) : null);
+            // Voor de handelsroute in de site. 1.5.7: MobileParty.InventoryCapacity → int en
+            // MobileParty.TotalWeightCarried → float (openbare getters; ze rekenen via
+            // Campaign.Current.Models.InventoryCapacityModel, CalculateInventoryCapacity en
+            // CalculateTotalWeightCarried, met War Sails ook de schepen). TotalWeightCarried vult
+            // daarbij de eigen gewichtscache van de party (_totalWeightCarriedCache), net als het
+            // inventarisscherm; dat is geen waarde in het spel. Pas na MapReady, net als speed: de
+            // bodies zijn in de referentiebestanden leeg, dus niet te bewijzen dat ze vóór de
+            // kaartweergave werken, en zo valt alleen de eerste snapshot van een sessie zonder.
+            Try(o, "capacity", () => MapReady ? (JToken)p.InventoryCapacity : null);
+            Try(o, "weight", () => MapReady ? R(p.TotalWeightCarried) : null);
+            TryPos(o, "party position", () => Pos(p.Position));
+            Try(o, "cargo", () => Cargo(p));
             Try(o, "army", () => p.Army == null ? null : S(p.Army.Name));
             Try(o, "inSettlement", () => p.CurrentSettlement == null ? null : S(p.CurrentSettlement.Name));
             Try(o, "lastSettlement", () => p.LastVisitedSettlement == null ? null : S(p.LastVisitedSettlement.Name));
@@ -353,6 +365,93 @@ namespace BannerSnort
                 return arr;
             });
             return o;
+        }
+
+        private const int MaxCargo = 40;
+
+        /// <summary>
+        /// Handelsgoederen in de inventaris van de party, meeste eerst, hooguit MaxCargo:
+        /// [{ item, name, count, weight }]. Zelfde test als Trade(): ItemObject.ItemCategory.IsTradeGood.
+        /// 1.5.7: MobileParty.ItemRoster → ItemRoster (IEnumerable&lt;ItemRosterElement&gt;);
+        /// ItemRosterElement.EquipmentElement.Item → ItemObject en ItemRosterElement.Amount → int;
+        /// ItemObject.Weight → float (gewicht per stuk, zonder modifier). Hetzelfde goed kan met
+        /// verschillende modifiers meer dan eens in de roster staan; de aantallen worden opgeteld.
+        /// Zonder handelsgoederen een lege lijst. Elk element apart afgeschermd.
+        /// </summary>
+        private static JArray Cargo(MobileParty p)
+        {
+            var counts = new Dictionary<ItemObject, int>();
+            // Eerst kopiëren, zoals bij de trade rumors.
+            foreach (var e in p.ItemRoster.ToList())
+            {
+                try
+                {
+                    var item = e.EquipmentElement.Item;
+                    var amount = e.Amount;
+                    if (item == null || amount <= 0) continue;
+                    var cat = item.ItemCategory;
+                    if (cat == null || !cat.IsTradeGood) continue;
+                    counts.TryGetValue(item, out var n);
+                    counts[item] = n + amount;
+                }
+                catch (Exception ex)
+                {
+                    Log.ErrorOnce("cargo element", ex);
+                }
+            }
+            var arr = new JArray();
+            foreach (var kv in counts.OrderByDescending(x => x.Value).Take(MaxCargo))
+            {
+                var item = kv.Key;
+                var count = kv.Value;
+                TryAdd(arr, "cargo item", () =>
+                {
+                    var id = Id(item.StringId);
+                    if (id == null) return null;
+                    var c = new JObject { ["item"] = id };
+                    Try(c, "name", () => S(item.Name));
+                    c["count"] = count;
+                    Try(c, "weight", () => Math.Round(item.Weight, 2));
+                    return c;
+                });
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Een kaartpositie als Vec2, of null als hij ongeldig of (0, 0) is (een niet gezette
+        /// CampaignVec2). 1.5.7 (War Sails): MobileParty.Position en Settlement.Position /
+        /// Settlement.GatePosition zijn TaleWorlds.CampaignSystem.CampaignVec2 (struct, geen Vec2 meer);
+        /// CampaignVec2.ToVec2() → TaleWorlds.Library.Vec2 met openbare velden x en y;
+        /// Vec2.IsValid (getter) en Vec2.IsNonZero(). Bewust niet CampaignVec2.Face of IsValid(): die
+        /// kunnen de navmesh van de kaart raadplegen.
+        /// </summary>
+        private static TaleWorlds.Library.Vec2? Pos(CampaignVec2 p)
+        {
+            var v = p.ToVec2();
+            return v.IsValid && v.IsNonZero() ? v : (TaleWorlds.Library.Vec2?)null;
+        }
+
+        /// <summary>
+        /// Zet x en y (kaarteenheden, 1 decimaal) uit een positie, in een eigen try. Pas na MapReady:
+        /// de poortpositie van een nederzetting en de navmesh-cache in CampaignVec2 horen bij de
+        /// kaartscène (zie MapReady), en de bodies zijn in de referentiebestanden leeg. Zonder
+        /// geldige positie vallen beide weg.
+        /// </summary>
+        private static void TryPos(JObject o, string what, Func<TaleWorlds.Library.Vec2?> read)
+        {
+            if (!MapReady) return;
+            try
+            {
+                var v = read();
+                if (v == null) return;
+                o["x"] = R(v.Value.x);
+                o["y"] = R(v.Value.y);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field " + what, e);
+            }
         }
 
         /// <summary>
@@ -895,7 +994,13 @@ namespace BannerSnort
         /// <summary>
         /// Prijzen per stad zoals de speler ze kent: de trade rumors van het spel, dezelfde lijst als de
         /// tooltip "Trade rumors" in het inventarisscherm. Vorm:
-        /// { items: [{ id, name }], towns: [{ id, name, goods: [{ item, buy, sell, until }] }] }.
+        /// { items: [{ id, name, weight }], towns: [{ id, name, x, y, hostile, goods: [{ item, buy, sell, until }] }] }.
+        /// weight is het gewicht per stuk (ItemObject.Weight, zie Cargo). x en y zijn de positie van de
+        /// stad (Settlement.GatePosition, anders Settlement.Position; zie Pos en TryPos), in dezelfde
+        /// eenheid als party.x en party.y. hostile alleen als true: de factie van de stad
+        /// (Settlement.MapFaction → IFaction) is in oorlog met Hero.MainHero.MapFaction
+        /// (FactionManager.IsAtWarAgainstFaction(IFaction, IFaction) → bool), dan kan de speler er niet
+        /// handelen.
         /// 1.5.7-signaturen:
         /// - Campaign.GetCampaignBehavior&lt;T&gt;() → T (geen constraint op T);
         /// - TaleWorlds.CampaignSystem.CampaignBehaviors.ITradeRumorCampaignBehavior.TradeRumors →
@@ -951,6 +1056,16 @@ namespace BannerSnort
                 Log.Info("trade: " + best.Count + " towns with rumors, only the " + MaxTradeTowns + " newest are sent");
             }
 
+            IFaction mine = null;
+            try
+            {
+                mine = Hero.MainHero.MapFaction;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("trade own faction", e);
+            }
+
             var items = new Dictionary<ItemObject, JObject>();
             var towns = new JArray();
             foreach (var kv in best.OrderByDescending(x => x.Value.Values.Max(r => SafeEnd(r))).Take(MaxTradeTowns))
@@ -971,7 +1086,11 @@ namespace BannerSnort
                             var id = Id(item.StringId);
                             if (id == null) return null;
                             if (!items.ContainsKey(item))
-                                items[item] = new JObject { ["id"] = id, ["name"] = S(item.Name) };
+                            {
+                                var info = new JObject { ["id"] = id, ["name"] = S(item.Name) };
+                                Try(info, "weight", () => Math.Round(item.Weight, 2));
+                                items[item] = info;
+                            }
                             return new JObject
                             {
                                 ["item"] = id,
@@ -984,6 +1103,9 @@ namespace BannerSnort
                     if (goods.Count == 0) return null;
                     var t = new JObject { ["id"] = townId };
                     Try(t, "name", () => S(place.Name));
+                    TryPos(t, "trade town position", () => Pos(place.GatePosition) ?? Pos(place.Position));
+                    if (mine != null)
+                        TryC(t, "hostile", () => place.MapFaction != null && FactionManager.IsAtWarAgainstFaction(place.MapFaction, mine));
                     t["goods"] = goods;
                     return t;
                 });
