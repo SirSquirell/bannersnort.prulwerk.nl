@@ -374,6 +374,14 @@ De dienst moet `trade` in `cleanWorld` doorlaten.
 Site, kleinste vorm: één tabel per goed met goedkoopste koopstad, duurste verkoopstad, marge en hoe
 lang de info nog geldt; alleen goederen met twee of meer steden; in de briefing de top 10 marges.
 
+Aannames site (13 december, tab Trade en karaktertrekken): per speler verschillen de steden, goederen, prijzen en
+de taal van de namen; alles komt als tekst uit de upload. Een goed zonder naam in `items` toont zijn id als tekst,
+een stad zonder naam valt weg, verlopen of onzinnige prijzen vallen weg, en de marge telt alleen tussen twee
+verschillende steden. Zonder `trade` (oude mod) een lege staat; de tab staat er voor iedereen. Trekken: alleen de
+vijf bekende sleutels (Honor, Mercy, Valor, Generosity, Calculating), een onbekende sleutel uit een mod valt weg;
+zonder trekken geen kolom en geen regel. De leider van een clan in Kingdom politics wordt op naam gevonden in
+`relations.lords`; bij twee heren met dezelfde naam telt de eerste.
+
 Na te kijken op herman (`dump_il.ps1`): of binnengaan van een stad rumors maakt, welke `rumorLife`
 het spel gebruikt, en of het blok klopt met de tooltip in het spel. Bouwen als alpha `a0.3.0` na de
 test van 0.2.0 (backlog punt 5).

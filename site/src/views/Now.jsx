@@ -34,6 +34,7 @@ import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
 import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo } from '../model.js';
+import { traitText } from '../traits.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
 const below = (v, limit) => isNum(v) && v < limit;
@@ -89,7 +90,7 @@ export default function Now({ mobile }) {
 
   return (
     <Stack spacing={3}>
-      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tier} portrait={portrait} heroName={heroName} />
+      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tier} portrait={portrait} heroName={heroName} traits={traitText(hero.traits)} />
 
       {list.length ? (
         <Box component="section" aria-label={T.alert.heading}>

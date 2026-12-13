@@ -30,6 +30,7 @@ import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural } from '..
 import { warInfo, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
+import { traitText, traitList, traitsByName } from '../traits.js';
 
 const mark = (
   <WarnIcon sx={{ fontSize: 18, color: 'warning.main', flexShrink: 0 }} aria-label={T.realm.open} />
@@ -325,12 +326,16 @@ const COLS = {
   leader: { label: T.rel.leader, tip: () => T.rel.tip.leader, get: (x) => (yes(x.isRuler) ? 2 : yes(x.isClanLeader) ? 1 : 0), num: true },
   war: { label: T.rel.atWar, short: T.rel.atWarCol, tip: () => T.rel.tip.war, get: (x) => (yes(x.atWarWithYou) ? 1 : 0), num: true },
   opinion: { label: T.rel.opinion, short: T.rel.opinionCol, tip: () => T.rel.tip.opinion, get: (x) => (isNum(x.relationWithRuler) ? x.relationWithRuler : null), num: true },
+  // Karaktertrekken: geen sortering (vijf getallen hebben geen vanzelfsprekende volgorde).
+  traits: { label: T.rel.traits, tip: () => T.rel.tip.traits, nosort: true },
 };
 // Welke kolommen bij welke breedte (gekozen 5 december):
-// - WIDE, vanaf lg (1200): alle zeven, met clan en rijk elk in een eigen kolom.
+// - WIDE, vanaf lg (1200): alle zeven, met clan en rijk elk in een eigen kolom. Plus een smalle kolom
+//   Traits met korte namen, alleen als de upload karaktertrekken heeft (12 december).
 // - MID, sm tot lg (600-1199, inhoud 560-940 breed): clan en rijk samen in één kolom (rijk eronder),
 //   en "clanleider" verhuist naar de regel onder de naam. Het filter "Clan leaders only" blijft.
-// - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze.
+//   Karaktertrekken alleen in de tooltip van de naam.
+// - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze; trekken op de kaart.
 const WIDE = ['name', 'clan', 'kingdom', 'relation', 'leader', 'war', 'opinion'];
 const MID = ['name', 'clan', 'relation', 'war', 'opinion'];
 const PHONE_PAGE = 50; // kaarten per keer op de telefoon: 600 kaarten tegelijk zijn traag en eindeloos
@@ -382,7 +387,8 @@ function LordSummary({ x, limits }) {
     [S.leader, leaderText(x) || S.no],
     [S.war, yes(x.atWarWithYou) ? T.rel.yes : S.no],
     [S.opinion, isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash],
-  ];
+    traitList(x.traits).length ? [S.traits, traitText(x.traits)] : null,
+  ].filter(Boolean);
   return (
     <Box sx={{ py: 0.5, maxWidth: 280 }}>
       <Typography variant="body2" component="div" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
@@ -409,7 +415,7 @@ const nameSx = (t) => ({
 
 // Eén rij, gememoriseerd: bij typen in het zoekveld of een ander filter worden alleen nieuwe rijen
 // opgebouwd. Met 600 heren en drie tooltips per rij scheelt dat merkbaar.
-const LordRow = memo(function LordRow({ x, wide, limits }) {
+const LordRow = memo(function LordRow({ x, wide, limits, traits }) {
   const sub = [wide ? null : (yes(x.isRuler) ? T.rel.rulerSub : yes(x.isClanLeader) ? T.rel.leaderSub : null), flags(x) || null].filter(Boolean).join(' · ');
   return (
     <TableRow hover>
@@ -442,6 +448,11 @@ const LordRow = memo(function LordRow({ x, wide, limits }) {
           {isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash}
         </Typography>
       </TableCell>
+      {traits ? (
+        <TableCell sx={{ maxWidth: 132 }}>
+          <Typography variant="caption" component="div" color={traitList(x.traits).length ? 'text.primary' : 'text.secondary'} sx={NUM}>{traitText(x.traits, { short: true }) || T.dash}</Typography>
+        </TableCell>
+      ) : null}
     </TableRow>
   );
 });
@@ -464,6 +475,7 @@ const LordCard = memo(function LordCard({ x, limits, first }) {
           isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null].filter(Boolean).join(' · ')}
         {yes(x.atWarWithYou) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 500 }}>{' · ' + T.rel.atWar}</Box> : null}
       </Typography>
+      {traitList(x.traits).length ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traitText(x.traits)}</Typography> : null}
     </Box>
   );
 });
@@ -475,6 +487,7 @@ function RelationsTable({ snap }) {
   const rel = obj(snap.relations);
   const limits = relLimits(snap);
   const lords = useMemo(() => arr(rel.lords).filter((x) => str(x.name)), [rel.lords]);
+  const anyTraits = useMemo(() => lords.some((x) => traitList(x.traits).length), [lords]);
   const [q, setQ] = useState('');
   const needle = useDeferredValue(q.trim().toLowerCase()); // typen blijft vlot, de tabel volgt
   const [kingdom, setKingdom] = useState('*'); // '*' = alle rijken; ids zijn kleine letters, cijfers en _
@@ -516,7 +529,7 @@ function RelationsTable({ snap }) {
     p.then(() => setCopied(T.rel.copied(n(rows.length))), () => setFallback(md));
   };
 
-  const cols = wide ? WIDE : MID;
+  const cols = wide ? (anyTraits ? [...WIDE, 'traits'] : WIDE) : MID;
   const headLabel = (id) => (!wide && id === 'clan' ? T.rel.clanKingdom : COLS[id].short || COLS[id].label);
   const headTip = (id) => (!wide && id === 'clan' ? T.rel.tip.clanKingdom : COLS[id].tip(limits));
   const field = { flex: { xs: '1 1 140px', sm: '0 1 auto' } };
@@ -541,7 +554,7 @@ function RelationsTable({ snap }) {
         {phone ? (
           <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
             <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
-              {Object.keys(COLS).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+              {Object.keys(COLS).filter((id) => !COLS[id].nosort).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
             </TextField>
             <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
               <ReverseIcon />
@@ -580,7 +593,9 @@ function RelationsTable({ snap }) {
             sx={{ '& th, & td': { px: 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: wide ? 'nowrap' : 'normal' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
-                {cols.map((id) => (
+                {cols.map((id) => (COLS[id].nosort ? (
+                  <TableCell key={id}><HeadTip label={headLabel(id)} tip={headTip(id)} /></TableCell>
+                ) : (
                   <TableCell key={id} align={COLS[id].num ? 'right' : 'left'} sortDirection={sort.col === id ? sort.dir : false}>
                     <Tooltip title={headTip(id)} placement="top" enterDelay={300} describeChild>
                       <TableSortLabel active={sort.col === id} direction={sort.col === id ? sort.dir : defaultDir(id)} onClick={() => clickSort(id)}>
@@ -588,11 +603,11 @@ function RelationsTable({ snap }) {
                       </TableSortLabel>
                     </Tooltip>
                   </TableCell>
-                ))}
+                )))}
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} />)}
+              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} />)}
             </TableBody>
           </Table>
         </TableContainer>
@@ -625,6 +640,8 @@ function HeadTip({ label, tip }) {
 const rulerTone = (v, fallback) => (isNum(v) && v < 0 ? 'warning.main' : fallback);
 
 const clanSub = (c, ruling) => [str(c.leader), c.name === ruling ? T.politics.rulingClan : null, yes(c.isMercenary) ? T.politics.mercenary : null].filter(Boolean).join(' · ');
+// Karaktertrekken van de leider, kort; gevonden op naam in relations.lords (world.clans heeft alleen de naam).
+const leaderTraits = (c, byName) => (str(c.leader) && byName.has(c.leader) ? traitText(byName.get(c.leader), { short: true }) : '');
 
 function GroupHead({ g }) {
   return (
@@ -645,6 +662,7 @@ function PoliticsCard({ snap }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const p = useMemo(() => kingdomPolitics(snap), [snap]);
+  const byName = useMemo(() => traitsByName(obj(snap.relations).lords), [snap]);
   if (!p) return null;
   const P = T.politics;
   const ruler = p.mode === 'ruler';
@@ -683,6 +701,7 @@ function PoliticsCard({ snap }) {
                     <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
                       {[clanSub(c, p.rulingClan) || null, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ')}
                     </Typography>
+                    {leaderTraits(c, byName) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{leaderTraits(c, byName)}</Typography> : null}
                   </Box>
                   <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                     <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
@@ -722,6 +741,7 @@ function PoliticsCard({ snap }) {
                     <TableCell sx={{ minWidth: 160 }}>
                       <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
                       {clanSub(c, p.rulingClan) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{clanSub(c, p.rulingClan)}</Typography> : null}
+                      {leaderTraits(c, byName) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{leaderTraits(c, byName)}</Typography> : null}
                     </TableCell>
                     <TableCell align="right" sx={NUM}>{n(c.tier)}</TableCell>
                     <TableCell align="right" sx={NUM}>{n(c.strength)}</TableCell>

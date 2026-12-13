@@ -9,7 +9,8 @@ import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
-import { flat, lordsMarkdown, notablesMarkdown } from './tables.js';
+import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown } from './tables.js';
+import { tradeView } from './trade.js';
 
 // Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
 // model de volledige tabel ziet); als Markdown-tabel kost een echt spel met 600 heren zo'n 45.000
@@ -29,6 +30,9 @@ const TRIMS = [null, { clans: 40 }, { clans: 15 }];
 // Tactics; zie ROLE_SKILL_IDS in companions.js). Meer dan 20 helpt het model niet bij de vraag wie
 // je moet werven, en zo blijft er ruimte voor de rest.
 const WANDERERS = 20;
+// world.trade (tot 60 steden met elk 40 goederen, 15-100 kB) gaat nooit mee in de JSON; alleen de
+// beste marges als tabel (zie tradeSection).
+const TRADES = 10;
 
 // Velden die nooit mee mogen: het portret, en voor de zekerheid alles wat naar een login riekt.
 // De dienst bewaart de paginacode niet in de upload, maar een latere wijziging mag hier niet lekken.
@@ -157,6 +161,14 @@ function politicsSection(snap) {
   return parts.join('\n\n');
 }
 
+// De beste marges uit trade.js als Markdown-tabel. null zonder trade-blok (oude mod).
+function tradeSection(snap) {
+  const tv = tradeView(snap);
+  if (!tv) return null;
+  const rows = tv.rows.slice(0, TRADES);
+  return `## ${B().trade(rows.length || TRADES)}\n${B().tradeNote}\n\n${rows.length ? tradeMarkdown(rows) : B().tradeTooFew}`;
+}
+
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
@@ -181,6 +193,7 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     politicsSection(s),
+    tradeSection(s),
     `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
     `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
   ].filter(Boolean).join('\n\n');
@@ -192,6 +205,11 @@ export function briefing(snap, notes, extra = {}) {
     const { lords, notables, ...restRel } = cleaned.relations;
     if (Object.keys(restRel).length) cleaned.relations = restRel;
     else delete cleaned.relations;
+  }
+  if (cleaned.world && Object.hasOwn(cleaned.world, 'trade')) {
+    const { trade, ...restWorld } = cleaned.world;
+    if (Object.keys(restWorld).length) cleaned.world = restWorld;
+    else delete cleaned.world;
   }
   const allWanderers = obj(cleaned.world).wanderers;
   const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;

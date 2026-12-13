@@ -108,6 +108,7 @@ const en = {
     realm: 'Realm',
     family: 'Family',
     companions: 'Companions',
+    trade: 'Trade',
     plans: 'Plans',
     history: 'History',
     more: 'More',
@@ -518,6 +519,7 @@ const en = {
     atWarCol: 'At war',
     opinionCol: 'Opinion of ruler',
     clanKingdom: 'Clan · kingdom',
+    traits: 'Traits',
     rulerSub: 'ruler',
     leaderSub: 'clan leader',
     tip: {
@@ -529,11 +531,12 @@ const en = {
       leader: 'Ruler: leads the kingdom. Yes: leads their clan and votes on kingdom decisions.',
       war: 'Yes when their faction is at war with yours.',
       opinion: 'Their relation with the ruler of their own kingdom. Low means a clan that may leave, or that you could win over. Empty for rulers and lords without a kingdom.',
+      traits: 'Personality traits as the game shows them, from −3 to +3 (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating); they shape how a lord reacts to what you do.',
     },
     // Samenvatting bij een naam (tooltip). Alleen tekst uit de data.
     sum: {
       clan: 'Clan', kingdom: 'Kingdom', relation: 'Relation with you', leader: 'Clan leader', war: 'At war with you',
-      opinion: 'Opinion of their ruler', no: 'No', standing: { friend: 'friend', neutral: 'neutral', enemy: 'enemy' },
+      opinion: 'Opinion of their ruler', traits: 'Traits', no: 'No', standing: { friend: 'friend', neutral: 'neutral', enemy: 'enemy' },
     },
     sortLabel: 'Sort by',
     reverse: 'Reverse order',
@@ -549,7 +552,8 @@ const en = {
     dialogLabel: 'Relations table as Markdown',
     // De Markdown-tabel zelf: koppen en waarden. Ook dit ziet de speler bij het plakken.
     md: {
-      lordCols: ['Name', 'Clan', 'Kingdom', 'Relation', 'Leader', 'At war with you', 'Opinion of their ruler', 'Clan tier', 'Notes'],
+      lordCols: ['Name', 'Clan', 'Kingdom', 'Relation', 'Leader', 'At war with you', 'Opinion of their ruler', 'Clan tier', 'Traits', 'Notes'],
+      tradeCols: ['Good', 'Buy in', 'Buy price', 'Sell in', 'Sell price', 'Margin', 'Valid (days)'],
       notableCols: ['Name', 'Settlement', 'Occupation', 'Relation', 'Power'],
       ruler: 'ruler', clanLeader: 'clan leader', yes: 'yes', mercenary: 'mercenary', prisoner: 'prisoner',
     },
@@ -568,6 +572,49 @@ const en = {
     fiefsN: (f) => `${f} fiefs`,
     strengthN: (s) => `strength ${s}`,
     kingdomLine: (clans, fiefs, strength) => `${clans} clans · ${fiefs} fiefs · strength ${strength}`,
+  },
+
+  // ---------------------------------------------------------------- karaktertrekken (zie traits.js)
+  // Sleutel zoals de mod hem stuurt. Een sleutel die hier niet staat, wordt overgeslagen.
+  traits: {
+    names: { honor: 'Honor', mercy: 'Mercy', valor: 'Valor', generosity: 'Generosity', calculating: 'Calculating' },
+    short: { honor: 'Hon', mercy: 'Mer', valor: 'Val', generosity: 'Gen', calculating: 'Calc' },
+    sep: ' · ',
+    hero: (t) => `Traits: ${t}`,
+  },
+
+  // ---------------------------------------------------------------- handel (zie trade.js)
+  trade: {
+    heading: 'Best trades',
+    sub: (goods, towns) => `${goods} · ${towns}`,
+    goodsN: (c, s) => `${s} ${c === 1 ? 'good' : 'goods'}`,
+    townsN: (c, s) => `${s} ${c === 1 ? 'town' : 'towns'} with known prices`,
+    good: 'Good',
+    buyIn: 'Buy in',
+    sellIn: 'Sell in',
+    buy: 'Buy',
+    sell: 'Sell',
+    buyPrice: 'Buy price',
+    sellPrice: 'Sell price',
+    margin: 'Margin',
+    valid: 'Valid',
+    validFor: (d, s) => (d === null ? '–' : d < 1 ? 'expires today' : `${s} more ${d === 1 ? 'day' : 'days'}`),
+    at: (town, price) => `${town} · ${price}`,
+    perUnit: (m) => `${m} per item`,
+    tip: {
+      good: 'The trade good. Only goods with prices known in at least two towns are listed.',
+      buyIn: 'The town where you know the lowest price to buy this good.',
+      buy: 'Lowest known price to buy one item.',
+      sellIn: 'The town where you know the highest price to sell this good.',
+      sell: 'Highest known price to sell one item.',
+      margin: 'Highest sell price minus lowest buy price, per item, between two different towns.',
+      valid: 'How long the game keeps this price information: the shorter of the two towns.',
+    },
+    note: 'Only prices your character knows in the game (trade rumors). Prices shift as you buy or sell in bulk, and the distance between towns is not counted.',
+    noData: 'Prices per town appear here with a newer version of the mod.',
+    tooFew: 'Not enough prices known yet: a good shows up once you know its price in two towns. Visit towns or check trade rumors in the game.',
+    sortLabel: 'Sort by',
+    reverse: 'Reverse order',
   },
 
   // ---------------------------------------------------------------- beleid
@@ -645,7 +692,7 @@ const en = {
     rulingClan: 'ruling clan',
     cols: { clan: 'Clan', tier: 'Tier', strength: 'Strength', you: 'With you', ruler: 'With ruler' },
     tip: {
-      clan: 'The clan and its leader. Strongest first within each group.',
+      clan: 'The clan and its leader, with the leader’s personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating). Strongest first within each group.',
       tier: 'Clan tier, 0 to 6.',
       strength: 'The clan’s total military strength, as the game counts it.',
       you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
@@ -770,7 +817,10 @@ const en = {
       state: 'Full state (JSON)',
       trimmed: 'The list of clans (world.clans) was shortened to the most relevant entries to keep this briefing short.',
       relations: 'Relations (full)',
-      relationsNote: 'All lords and notables, taken out of the JSON below to save space. Relation is their relation with me (-100 to +100, as the game shows it). Opinion of their ruler is their relation with the ruler of their own kingdom. An empty cell means unknown or not applicable. Friend and enemy thresholds are in relations.limits.',
+      relationsNote: 'All lords and notables, taken out of the JSON below to save space. Relation is their relation with me (-100 to +100, as the game shows it). Opinion of their ruler is their relation with the ruler of their own kingdom. Traits are their personality traits as the game shows them (-3 to +3; only those that are not 0). An empty cell means unknown or not applicable. Friend and enemy thresholds are in relations.limits.',
+      trade: (count) => `Best trade margins (top ${count})`,
+      tradeNote: 'Worked out by the site from the prices my character knows in the game (trade rumors), per item, between two different towns. Prices shift when I buy or sell in bulk, and travel distance is not counted. Valid is how many more days the game keeps the shorter of the two prices. The full price list (world.trade) is left out of the JSON below.',
+      tradeTooFew: '(no good has known prices in two towns yet)',
       lords: (count) => `Lords (${count})`,
       notables: (count) => `Notables in my fiefs (${count})`,
       politics: 'Kingdom politics',

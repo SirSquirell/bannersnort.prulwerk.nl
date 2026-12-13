@@ -15,7 +15,8 @@ import { rgba, sceneFor, VEIL, SCENE_FALLBACK } from '../theme/index.js';
 import { T } from '../text.js';
 import { n } from '../format.js';
 
-export default function SceneBand({ mobile, title, overline, sub, tier, portrait, heroName }) {
+// traits: de karaktertrekken van de held als tekst (traits.js), of '' zonder.
+export default function SceneBand({ mobile, title, overline, sub, tier, portrait, heroName, traits }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const scene = sceneFor(theme.kit, dark);
@@ -71,6 +72,7 @@ export default function SceneBand({ mobile, title, overline, sub, tier, portrait
             {overline ? <Typography variant="overline" color="text.secondary" component="div" sx={{ lineHeight: 1.4 }} noWrap>{overline}</Typography> : null}
             <Typography component="h2" title={title} sx={displaySx({ fontSize: mobile ? '1.25rem' : '1.875rem', lineHeight: 1.15, ...clampLines(2) })}>{title}</Typography>
             {sub ? <Typography variant="body2" color="text.secondary" title={sub} sx={clampLines(2)}>{sub}</Typography> : null}
+            {traits ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{T.traits.hero(traits)}</Typography> : null}
             {!mobile && tier ? (
               <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mt: 1.5 }}>
                 <Chip size="small" color="primary" label={T.clanTier(n(tier.tier))} />

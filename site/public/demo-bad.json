@@ -265,6 +265,7 @@
     "companionLimit": 0
    },
    "hero": {
+    "traits": { "honor": "x", "mercy": 99, "valor": -2, "constructor": 1, "calculating": null },
     "name": {
      "first": "Adwa"
     },
@@ -582,6 +583,7 @@
     }
    },
    "world": {
+    "trade": { "items": [null, "x", { "id": {}, "name": 5 }, { "id": "grain", "name": ["Grain"] }, { "id": "constructor", "name": "Proto" }], "towns": [null, 7, { "name": {}, "goods": [{ "item": "grain", "buy": 5, "sell": 4 }] }, { "name": "Townia", "goods": "many" }, { "name": "Pricetown", "goods": [null, { "item": "grain", "buy": "cheap", "sell": -3, "until": "soon" }, { "item": "constructor", "buy": 10, "sell": 8, "until": {} }, { "item": "__proto__", "buy": 1e300, "sell": 1e300 }] }, { "name": "Second", "goods": [{ "item": "constructor", "buy": 12, "sell": 20, "until": 1e300 }, { "item": "grain", "buy": 0, "sell": 1e20 }] }] },
     "wanderers": [
      null,
      "x",
