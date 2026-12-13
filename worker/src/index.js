@@ -291,6 +291,11 @@ function cleanSnapshot(snap) {
     else delete k.policyProposalCost;
     snap.kingdom = k;
   }
+  if (isObj(snap.hero) && snap.hero.traits !== undefined) {
+    const traits = cleanTraits(snap.hero.traits);
+    snap.hero = { ...snap.hero };
+    if (traits) snap.hero.traits = traits; else delete snap.hero.traits;
+  }
   if (!isObj(snap.clan)) return snap;
   const clan = { ...snap.clan };
   if (typeof clan.cultureId !== 'string' || !RE_ID.test(clan.cultureId)) delete clan.cultureId;
@@ -340,6 +345,7 @@ function cleanFinance(fin) {
 const ID = 'id';
 const NUM = 'num';
 const BOOL = 'bool';
+const TRAITS = 'traits';
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function pick(o, fields) {
@@ -350,9 +356,22 @@ function pick(o, fields) {
     if (t === BOOL) { if (typeof v === 'boolean') out[f] = v; }
     else if (t === NUM) { if (finite(v)) out[f] = v; }
     else if (t === ID) { if (typeof v === 'string' && RE_ID.test(v)) out[f] = v; }
+    else if (t === TRAITS) { const c = cleanTraits(v); if (c) out[f] = c; }
     else if (typeof v === 'string') out[f] = v.slice(0, t);
   }
   return out;
+}
+
+// Karaktertrekken van een lord of de held: alleen deze vijf sleutels, elk een geheel getal van -3 tot 3.
+const TRAIT_KEYS = ['honor', 'mercy', 'valor', 'generosity', 'calculating'];
+function cleanTraits(t) {
+  if (!isObj(t)) return undefined;
+  const out = {};
+  for (const k of TRAIT_KEYS) {
+    const v = t[k];
+    if (Number.isInteger(v) && v >= -3 && v <= 3) out[k] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 // Eerst afkappen, dan opschonen: een te lange lijst kost zo niet meer werk dan de grens.
@@ -368,7 +387,7 @@ const MAX_POLICIES = 100;
 
 const F_TOP = { name: 80, faction: 80, value: NUM };
 const F_LORD = { name: 80, clan: 80, clanId: ID, kingdom: 80, kingdomId: ID, relation: NUM, relationWithRuler: NUM,
-  isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM };
+  isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM, traits: TRAITS };
 const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80 };
 const F_KINGDOM = { name: 80, id: ID, rulerName: 80, rulingClan: 80, strength: NUM, fiefs: NUM, clans: NUM };
 const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM, fiefs: NUM, leader: 80,
@@ -414,6 +433,32 @@ function cleanWanderers(arr) {
   });
 }
 
+// Handelsprijzen per stad. Hooguit 60 items, 60 steden en 40 goederen per stad; prijzen afgerond.
+const MAX_TRADE_ITEMS = 60;
+const MAX_TRADE_TOWNS = 60;
+const MAX_TRADE_GOODS = 40;
+
+function cleanTrade(t) {
+  if (!isObj(t)) return undefined;
+  const items = pickList(t.items, MAX_TRADE_ITEMS, { id: ID, name: 80 })?.filter((i) => i.id);
+  const towns = Array.isArray(t.towns) ? t.towns.slice(0, MAX_TRADE_TOWNS).filter(isObj).map((x) => {
+    const town = pick(x, { id: ID, name: 80 });
+    if (!town.id) return undefined;
+    if (Array.isArray(x.goods)) {
+      town.goods = x.goods.slice(0, MAX_TRADE_GOODS).filter(isObj).map((g) => {
+        if (typeof g.item !== 'string' || !RE_ID.test(g.item)) return undefined;
+        const out = { item: g.item };
+        if (finite(g.buy)) out.buy = Math.round(g.buy);
+        if (finite(g.sell)) out.sell = Math.round(g.sell);
+        if (finite(g.until)) out.until = g.until;
+        return out;
+      }).filter(Boolean);
+    }
+    return town;
+  }).filter(Boolean) : undefined;
+  return defined({ items, towns });
+}
+
 function cleanWorld(w) {
   if (!isObj(w)) return undefined;
   const kingdoms = Array.isArray(w.kingdoms)
@@ -424,6 +469,7 @@ function cleanWorld(w) {
     clans: pickList(w.clans, MAX_WORLD_CLANS, F_WORLD_CLAN),
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
     wanderers: cleanWanderers(w.wanderers),
+    trade: cleanTrade(w.trade),
   });
 }
 

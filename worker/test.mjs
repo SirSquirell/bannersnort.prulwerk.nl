@@ -455,6 +455,45 @@ assert.equal(wd.length, 60 - 3, 'hooguit 60 invoeritems, daarna vallen er 3 niet
 assert.equal(wd.at(-1).skills.length, 8, 'hooguit 8 skills');
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { wanderers: 'tekst' } } });
 assert.ok(!('wanderers' in st.data.snapshot.world), 'wanderers in verkeerde vorm weg');
+// trade: goed komt door, fout valt weg, grenzen gelden
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: {
+  items: [{ id: 'grain', name: 'Grain', x: 1 }, { id: 'Bad Id', name: 'x' }, { id: 'fish', name: 'f'.repeat(90) }, 'raar', null,
+    ...many(70, (i) => ({ id: `i${i}`, name: 'n' }))],
+  towns: [{ id: 'town_en1', name: 'Pravend', goods: [{ item: 'grain', buy: 23.4, sell: 19.6, until: 412.5, extra: 1 },
+      { item: 'Bad', buy: 1 }, { item: 'fish', buy: '5', sell: NaN, until: Infinity }, 'raar', null, { buy: 1 }] },
+    { id: 'Bad Town', name: 'x' }, { name: 'zonder id' }, 'raar', null,
+    { id: 'town_big', goods: many(50, (i) => ({ item: `g${i}`, buy: i })) },
+    ...many(70, (i) => ({ id: `t${i}` }))],
+} } } });
+const tr = st.data.snapshot.world.trade;
+assert.deepEqual(tr.items[0], { id: 'grain', name: 'Grain' }, 'goed item komt door, onbekend veld weg');
+assert.deepEqual(tr.items[1], { id: 'fish', name: 'f'.repeat(80) }, 'item met fout id weg, naam hooguit 80');
+assert.equal(tr.items.length, 2 + 55, 'hooguit 60 invoeritems, daarna vallen er 3 ongeldige weg');
+assert.deepEqual(tr.towns[0], { id: 'town_en1', name: 'Pravend', goods: [{ item: 'grain', buy: 23, sell: 20, until: 412.5 }, { item: 'fish' }] }, 'prijzen afgerond, foute velden en goederen weg');
+assert.equal(tr.towns[1].id, 'town_big', 'steden zonder geldig id weg');
+assert.equal(tr.towns[1].goods.length, 40, 'hooguit 40 goederen per stad');
+assert.ok(tr.towns.length <= 60, 'hooguit 60 steden');
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: 'tekst' } } });
+assert.ok(!('trade' in st.data.snapshot.world), 'trade in verkeerde vorm weg');
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: { items: 'x', towns: { a: 1 } } } } });
+assert.deepEqual(st.data.snapshot.world.trade, {}, 'items en towns in verkeerde vorm weg');
+// traits op lords en hero
+{
+  const good = { honor: 3, mercy: -3, valor: 0, generosity: 1, calculating: -1 };
+  st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa', traits: { ...good, extra: 1 } },
+    relations: { lords: [{ name: 'A', traits: good }, { name: 'B', traits: { honor: 4, mercy: -4, valor: 1.5, generosity: '2', calculating: NaN, sneaky: 2 } },
+      { name: 'C', traits: {} }, { name: 'D', traits: { foo: 1 } }, { name: 'E', traits: 'tekst' }, { name: 'F', traits: [1, 2] }, { name: 'G' }] } } });
+  const lords = st.data.snapshot.relations.lords;
+  assert.deepEqual(st.data.snapshot.hero.traits, good, 'hero: goede traits door, onbekende sleutel weg');
+  assert.equal(st.data.snapshot.hero.name, 'Adwa');
+  assert.deepEqual(lords[0].traits, good, 'lord: -3 en 3 mogen');
+  assert.ok(!('traits' in lords[1]), 'buiten bereik, kommagetal, tekst, NaN en onbekende sleutel: alles weg, leeg object weg');
+  for (const i of [2, 3, 4, 5, 6]) assert.ok(!('traits' in lords[i]), `lord ${i}: traits weg`);
+  st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa', traits: { honor: 9, mercy: 2 } } } });
+  assert.deepEqual(st.data.snapshot.hero.traits, { mercy: 2 }, 'hero: alleen geldige waarde blijft');
+  st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa', traits: { honor: 9 } } } });
+  assert.ok(!('traits' in st.data.snapshot.hero), 'hero: leeg object weg');
+}
 st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, relations: [1], world: 'tekst', policyInfo: { id: 'x' },
   kingdom: { name: 'K', playerInfluence: '12', policyProposalCost: null }, clan: { name: 'x', role: 'king' } } });
 assert.ok(!('relations' in st.data.snapshot) && !('world' in st.data.snapshot) && !('policyInfo' in st.data.snapshot), 'blokken in de verkeerde vorm weg');
