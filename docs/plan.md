@@ -37,7 +37,7 @@ Vanaf mod 0.2.0 (veld `mod` in de upload): wanderers, cultuur, `loyaltyWhy` en s
 Vanaf mod `0.3.0-alpha` (13 december, groen gebouwd, nog niet in het spel gestart; nog steeds
 `schema: 1`, alles optioneel):
 - `world.trade`: prijzen per stad uit de trade rumors van het spel (zie "Prijzen per stad" verderop).
-  `{ items: [{id, name}], towns: [{id, name, goods: [{item, buy, sell, until}]}] }`. `id` van goed en
+  `{ items: [{id, name, weight}], towns: [{id, name, x, y, hostile, goods: [{item, buy, sell, until}]}] }`. `id` van goed en
   stad is de `StringId` in kleine letters, `buy` en `sell` hele getallen, `until` de campagnedag
   (`CampaignTime.ToDays`, 1 decimaal) tot wanneer de info geldt. Alleen goederen met
   `ItemCategory.IsTradeGood`; verlopen rumors (`until <= nu`) weg; per stad en goed de rumor die het
@@ -46,6 +46,26 @@ Vanaf mod `0.3.0-alpha` (13 december, groen gebouwd, nog niet in het spel gestar
   het blok. Rond 50 B per goed: realistisch 15 tot 25 kB, met de ongeveer 25 handelsgoederen van
   vanilla in 60 steden hooguit zo'n 85 kB (de grens van 60 × 40 zou 130 kB zijn). Zit in `world`, dus
   alleen in de nieuwste sessie;
+- voor de handelsroute in de site ("koop hier, verkoop daar"; 13 december, gebouwd, nog niet in het
+  spel gestart). De mod rekent geen afstanden; de site rekent hemelsbreed met `x`/`y`:
+  - `party.capacity` (int, `MobileParty.InventoryCapacity`) en `party.weight`
+    (`MobileParty.TotalWeightCarried`, 1 decimaal), beide pas na `MapReady` zoals `speed`;
+  - `party.x`, `party.y`: positie op de kaart, 1 decimaal (`MobileParty.Position`, sinds War Sails
+    een `CampaignVec2`; gelezen via `ToVec2()`), pas na `MapReady`;
+  - `party.cargo`: handelsgoederen in de inventaris (`ItemCategory.IsTradeGood`, zelfde test als
+    `world.trade`), meeste eerst, hooguit 40: `[{ item, name, count, weight }]`, `weight` per stuk
+    (`ItemObject.Weight`, 2 decimalen). Zonder handelsgoederen een lege lijst;
+  - `world.trade.items[].weight`: gewicht per stuk, als hierboven;
+  - `world.trade.towns[].x`, `.y`: positie van de stad (`Settlement.GatePosition`, anders
+    `Settlement.Position`), zelfde eenheid als de party, pas na `MapReady`;
+  - `world.trade.towns[].hostile`: alleen als `true`, als de factie van de stad in oorlog is met die
+    van de speler (dan kan hij er niet handelen).
+  Groottes: rond 50 B voor de vier getallen in `party`, rond 60 B per regel `cargo` (realistisch 5 tot
+  10 goederen, dus 0,3 tot 0,6 kB; de grens van 40 is 2,4 kB), rond 13 B per item voor `weight`
+  (0,3 kB) en rond 35 B per stad voor `x`, `y` en `hostile` (hooguit 2,1 kB). `party` staat niet in
+  `HEAVY_PATHS`, dus `cargo` blijft in elke bewaarde sessie: bij 40 sessies realistisch 12 tot 24 kB
+  per pagina, in het slechtste geval rond 100 kB. De dienst controleert de velden al
+  (`cleanParty`, `cleanTrade`);
 - `hero.traits` en `relations.lords[].traits`: `{ honor, mercy, valor, generosity, calculating }`
   (`Hero.GetTraitLevel(DefaultTraits.X)`, vanilla -2 tot 2), alleen niet-nul waarden, zonder trekken
   geen veld. Bij de heren alleen als het spel ze ook toont: de encyclopedie verbergt de gegevens van
