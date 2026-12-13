@@ -65,3 +65,26 @@ export function tradeMarkdown(rows) {
   ]);
   return table(M().tradeCols, list);
 }
+
+// Handelsroute uit tradeRoute (route.js): één tabel met de etappes en één met alle aankopen en
+// verkopen. Getallen zonder opmaak; lege cel = onbekend. Steden en goederen gaan door cell().
+const B = () => T.plans.brief;
+const dec1 = (v) => (plot(v) ? String(Math.round(v * 10) / 10) : '');
+// Som van twee afstanden of reistijden; null als beide onbekend zijn.
+const both = (a, b) => (a === null && b === null ? null : (a || 0) + (b || 0));
+
+export function routeMarkdown(route) {
+  const stages = Array.isArray(route && route.stages) ? route.stages : [];
+  const head = stages.map((p, i) => [
+    String(i + 1), str(p.buyTown) || '', str(p.sellTown) || '', sgn(p.gain),
+    int(both(p.dist.toA, p.dist.ab)), dec1(both(p.days.toA, p.days.ab)),
+  ]);
+  const lines = [];
+  stages.forEach((p, i) => {
+    const row = (town, action, l) => [String(i + 1), town || '', action, str(l.name) || '', int(l.count), int(l.price), int(l.total)];
+    p.sellA.forEach((l) => lines.push(row(p.buyTown, B().routeSellCargo, l)));
+    p.buys.forEach((l) => lines.push(row(p.buyTown, B().routeBuy, l)));
+    p.sellB.forEach((l) => lines.push(row(p.sellTown, l.cargo ? B().routeSellCargo : B().routeSell, l)));
+  });
+  return `${table(B().stageCols, head)}\n\n${table(B().routeCols, lines)}`;
+}

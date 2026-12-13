@@ -312,6 +312,11 @@
      "name": {}
     },
     "wage": "1",
+    "capacity": "1650",
+    "weight": -5,
+    "x": {},
+    "y": 1e300,
+    "cargo": [null, "x", { "item": {}, "count": 5 }, { "item": "grain", "count": "lots" }, { "item": "constructor", "name": {}, "count": 3.7, "weight": -1 }, { "item": "__proto__", "count": 1e300 }, { "item": "hasOwnProperty", "name": "Own", "count": 2, "weight": "heavy" }, [1, 2]],
     "speed": null,
     "prisoners": [],
     "sizeLimit2": {
@@ -583,7 +588,7 @@
     }
    },
    "world": {
-    "trade": { "items": [null, "x", { "id": {}, "name": 5 }, { "id": "grain", "name": ["Grain"] }, { "id": "constructor", "name": "Proto" }], "towns": [null, 7, { "name": {}, "goods": [{ "item": "grain", "buy": 5, "sell": 4 }] }, { "name": "Townia", "goods": "many" }, { "name": "Pricetown", "goods": [null, { "item": "grain", "buy": "cheap", "sell": -3, "until": "soon" }, { "item": "constructor", "buy": 10, "sell": 8, "until": {} }, { "item": "__proto__", "buy": 1e300, "sell": 1e300 }] }, { "name": "Second", "goods": [{ "item": "constructor", "buy": 12, "sell": 20, "until": 1e300 }, { "item": "grain", "buy": 0, "sell": 1e20 }] }] },
+    "trade": { "items": [null, "x", { "id": {}, "name": 5 }, { "id": "grain", "name": ["Grain"] }, { "id": "constructor", "name": "Proto", "weight": "heavy" }, { "id": "grain", "weight": -1 }, { "id": "toString", "name": "Str", "weight": 1e300 }], "towns": [null, 7, { "name": {}, "goods": [{ "item": "grain", "buy": 5, "sell": 4 }] }, { "name": "Townia", "goods": "many" }, { "name": "Enemyburg", "id": "enemy", "x": 3, "y": 4, "hostile": true, "goods": [{ "item": "constructor", "buy": 1, "sell": 99 }] }, { "name": "Pricetown", "x": 9, "y": 9, "goods": [{ "item": "constructor", "buy": 1, "sell": 999 }] }, { "name": "Pricetown", "x": "1", "y": null, "hostile": "yes", "goods": [null, { "item": "grain", "buy": "cheap", "sell": -3, "until": "soon" }, { "item": "constructor", "buy": 10, "sell": 8, "until": {} }, { "item": "__proto__", "buy": 1e300, "sell": 1e300 }] }, { "name": "Second", "x": 5, "y": [], "hostile": 1, "goods": [{ "item": "constructor", "buy": 12, "sell": 20, "until": 1e300 }, { "item": "grain", "buy": 0, "sell": 1e20 }] }] },
     "wanderers": [
      null,
      "x",

@@ -10,14 +10,16 @@
 //   - een goed zonder naam in items (mod): de id als tekst;
 //   - een stad zonder naam: overgeslagen (een prijs zonder plaats helpt niemand);
 //   - een prijs die geen positief getal is: overgeslagen;
-//   - een prijs met until vóór vandaag: overgeslagen (verlopen).
+//   - een prijs met until vóór vandaag: overgeslagen (verlopen);
+//   - een stad met hostile: true (in oorlog met de speler, sinds 13 december): overgeslagen, want daar
+//     kan hij niet handelen. Zelfde regel als in route.js.
 // Ids zijn alleen sleutels in een Map; ze komen nooit in het DOM, een pad of een class.
 //
 // Per goed met prijzen in minstens twee steden: het beste paar van twee verschillende steden
 // (hoogste verkoop min laagste koop). In één stad is kopen in het spel altijd duurder dan verkopen,
 // maar dat vertrouwen we niet: de marge telt alleen tussen twee steden. Geldig is de krapste van de
 // twee: zo lang klopt de marge nog.
-import { obj, arr, str, plot } from './format.js';
+import { obj, arr, str, plot, yes } from './format.js';
 
 const price = (v) => (plot(v) && v > 0 ? v : null);
 
@@ -35,7 +37,7 @@ export function tradeView(snap) {
   const towns = new Set();
   arr(trade.towns).forEach((t) => {
     const town = str(t.name);
-    if (!town) return;
+    if (!town || yes(t.hostile)) return;
     arr(t.goods).forEach((g) => {
       const id = str(g.item);
       if (!id) return;

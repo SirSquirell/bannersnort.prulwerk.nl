@@ -9,8 +9,9 @@ import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
-import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown } from './tables.js';
+import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown } from './tables.js';
 import { tradeView } from './trade.js';
+import { tradeRoute, routeNotes } from './route.js';
 
 // Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
 // model de volledige tabel ziet); als Markdown-tabel kost een echt spel met 600 heren zo'n 45.000
@@ -169,6 +170,26 @@ function tradeSection(snap) {
   return `## ${B().trade(rows.length || TRADES)}\n${B().tradeNote}\n\n${rows.length ? tradeMarkdown(rows) : B().tradeTooFew}`;
 }
 
+// De voorgestelde handelsroute uit route.js: een regel met budget, ruimte en cargo (alleen getallen),
+// twee tabellen en de noten die gelden. null zonder trade-blok (oude mod).
+function routeSection(snap) {
+  const r = tradeRoute(snap);
+  if (!r) return null;
+  const R = T.route;
+  const unknown = B().routeUnknown;
+  const budget = r.budget === null ? unknown : B().routeBudget(num(r.budget), num(r.gold), r.reserve === null ? null : num(r.reserve));
+  const free = r.free === null ? unknown : R.freeOf(num(r.free), num(r.capacity));
+  const parts = [`## ${B().route}`, B().routeNote, B().routeFacts(budget, free, B().routeCargoN(r.cargo))];
+  if (!r.stages.length) parts.push(`${B().routeNone} ${B().routeWhy[r.reason] || ''}`.trim());
+  else {
+    parts.push(routeMarkdown(r));
+    parts.push(B().routeTotal(`${r.gain > 0 ? '+' : ''}${num(r.gain)}`, r.days === null ? null : num(Math.round(r.days * 10) / 10)));
+  }
+  const extra = routeNotes(r, B().routeNotes);
+  if (extra.length) parts.push(`${B().routeExtra}\n${extra.map((x) => `- ${x}`).join('\n')}`);
+  return parts.join('\n\n');
+}
+
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
@@ -193,6 +214,7 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     politicsSection(s),
+    routeSection(s),
     tradeSection(s),
     `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
     `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,

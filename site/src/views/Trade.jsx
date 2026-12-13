@@ -1,10 +1,12 @@
-// Tab Trade: per goed waar je het goedkoopst koopt en het duurst verkoopt, uit de prijzen die je in het
-// spel kent. Het rekenen staat in trade.js; hier alleen de weergave, als tekst.
+// Tab Trade: bovenaan een voorgestelde route (wat je waar koopt en verkoopt, route.js), daaronder per goed
+// waar je het goedkoopst koopt en het duurst verkoopt (trade.js), uit de prijzen die je in het spel kent.
+// Het rekenen staat in die twee bestanden; hier alleen de weergave, als tekst.
 // Breedtes zoals de relatietabel op Realm: vanaf lg alle kolommen, van sm tot lg stad en prijs samen
 // in één kolom, op de telefoon kaarten met een eigen sorteerkeuze.
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
+import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -19,14 +21,16 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Tooltip from '@mui/material/Tooltip';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, Empty, NUM } from '../components/bits.jsx';
+import { SectionCard, Empty, Lines, NUM } from '../components/bits.jsx';
 import { ReverseIcon, ForwardIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed, isNum } from '../format.js';
 import { tradeView } from '../trade.js';
+import { tradeRoute, routeNotes } from '../route.js';
 
 const R = () => T.trade;
+const RT = () => T.route;
 
 // Kolommen: kop, uitleg (tooltip) en sorteersleutel. label is de volledige naam (sorteerkeuze op de
 // telefoon), short de kop in de tabel.
@@ -183,8 +187,120 @@ function TradeCard({ tv }) {
   );
 }
 
+/* ---------------------------------------------------------------- route */
+
+// Reistijd of afstand als tekst; null zonder kaart. Dagen op één decimaal.
+function travelText(d, km) {
+  if (d !== null) { const r = Math.round(d * 10) / 10; return RT().aboutDays(r, n(r, 1)); }
+  return km !== null ? RT().distance(n(km)) : null;
+}
+
+function Fact({ label, value, note }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="caption" color="text.secondary" component="div">{label}</Typography>
+      <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, overflowWrap: 'anywhere' }}>{value}</Typography>
+      {note ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{note}</Typography> : null}
+    </Box>
+  );
+}
+
+// Eén stad in een etappe: kop, reistijd en de regels (verkopen en kopen), alles als tekst.
+function Stop({ town, travel, lines }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="body2" component="h4" sx={{ m: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>{RT().at(town)}</Typography>
+      {travel ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{travel}</Typography> : null}
+      <Box sx={{ mt: 0.5 }}><Lines items={lines} /></Box>
+    </Box>
+  );
+}
+
+const sellLine = (l, i) => ({
+  key: `s${i}`, main: l.name, sub: l.cargo ? RT().sellCargo : RT().sell,
+  right: RT().each(n(l.count), n(l.price)), rightSub: signed(l.total),
+});
+const buyLine = (l, i) => ({
+  key: `b${i}`, main: l.name, sub: RT().buy,
+  right: RT().each(n(l.count), n(l.price)), rightSub: signed(-l.total),
+});
+
+function Stage({ p, i, prevTown }) {
+  // Vanaf de huidige plek (of de vorige stad) naar A; minder dan 1 kaarteenheid: je bent er al.
+  const here = p.dist.toA !== null && p.dist.toA < 1;
+  const toA = travelText(p.days.toA, p.dist.toA);
+  const travelA = here ? RT().here : toA ? (i === 0 ? RT().fromHere(toA) : RT().fromPrev(toA, prevTown)) : null;
+  const toB = p.sellTown ? travelText(p.days.ab, p.dist.ab) : null;
+  const linesA = [...p.sellA.map(sellLine), ...p.buys.map(buyLine)];
+  return (
+    <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1.5} sx={{ mb: 1 }}>
+        <Typography variant="overline" component="h3" color="text.secondary" sx={{ m: 0, lineHeight: 1.6 }}>{RT().stage(i + 1)}</Typography>
+        <Typography variant="body2" sx={{ ...NUM, fontWeight: 600, color: 'success.main', flexShrink: 0 }}>{RT().gain(signed(p.gain))}</Typography>
+      </Stack>
+      <Grid container rowSpacing={2} columnSpacing={4}>
+        <Grid item xs={12} sm={p.sellTown ? 6 : 12}>
+          <Stop town={p.buyTown} travel={travelA} lines={linesA} />
+        </Grid>
+        {p.sellTown ? (
+          <Grid item xs={12} sm={6}>
+            <Stop town={p.sellTown} travel={toB ? RT().fromPrev(toB, p.buyTown) : null} lines={p.sellB.map(sellLine)} />
+          </Grid>
+        ) : null}
+      </Grid>
+    </Box>
+  );
+}
+
+function RouteCard({ r }) {
+  const days = r && r.days !== null ? travelText(r.days, null) : null;
+  const sub = r && r.stages.length ? RT().sub(RT().stagesN(r.stages.length, n(r.stages.length)), signed(r.gain), days) : null;
+  let body;
+  if (!r) body = <Box sx={{ px: 2, pb: 2 }}><Empty>{RT().noData}</Empty></Box>;
+  else {
+    const unknown = RT().unknown;
+    const budgetNote = r.reserve !== null ? RT().budgetNote(n(r.gold), n(r.reserve)) : r.gold !== null ? RT().budgetGoldOnly(n(r.gold)) : null;
+    body = (
+      <>
+        <Box sx={{ px: 2, pb: 1.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+          <Fact label={RT().budget} value={r.budget === null ? unknown : n(r.budget)} note={budgetNote} />
+          <Fact label={RT().free} value={r.free === null ? unknown : RT().freeOf(n(r.free), n(r.capacity))} />
+          <Fact label={RT().cargo} value={RT().cargoN(r.cargo, n(r.cargo))} />
+        </Box>
+        {r.stages.length ? (
+          <>
+            {r.stages.map((p, i) => <Stage key={i} p={p} i={i} prevTown={i ? r.stages[i - 1].sellTown || r.stages[i - 1].buyTown : null} />)}
+            {r.stages.length > 1 ? (
+              <Typography variant="body2" sx={{ ...NUM, fontWeight: 600, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>{RT().total(signed(r.gain), days)}</Typography>
+            ) : null}
+          </>
+        ) : (
+          <Box sx={{ px: 2, pb: 1, borderTop: 1, borderColor: 'divider' }}><Empty>{RT().none[r.reason]}</Empty></Box>
+        )}
+      </>
+    );
+  }
+  return (
+    <SectionCard title={RT().heading} subheader={sub} noPad titleId="card-route">
+      {body}
+      {r ? (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          {[RT().note, ...routeNotes(r)].join(' ')}
+        </Typography>
+      ) : null}
+    </SectionCard>
+  );
+}
+
+// Zonder trade-blok (oude mod) alleen de routekaart met zijn lege staat: twee keer dezelfde melding helpt niemand.
 export default function Trade() {
   const { snap } = useApp();
   const tv = useMemo(() => tradeView(snap), [snap]);
-  return <TradeCard tv={tv} />;
+  const route = useMemo(() => tradeRoute(snap), [snap]);
+  return (
+    <Stack spacing={2} useFlexGap>
+      <RouteCard r={route} />
+      {tv ? <TradeCard tv={tv} /> : null}
+    </Stack>
+  );
 }

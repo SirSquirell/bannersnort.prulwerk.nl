@@ -406,6 +406,25 @@ Na te kijken op herman (`dump_il.ps1`): of binnengaan van een stad rumors maakt,
 het spel gebruikt, en of het blok klopt met de tooltip in het spel. Bouwen als alpha `a0.3.0` na de
 test van 0.2.0 (backlog punt 5).
 
+### Handelsroute (13 december, kaart "Your route" en briefing)
+
+Op verzoek van Mathijs ("bepaal een route op wat ik heb"). Per speler verschillen goud, loon,
+capaciteit, cargo, positie, snelheid, steden en wie in oorlog is; alles komt uit de upload. Budget =
+goud − 7 × `party.wage`, nooit onder 0; vrije ruimte = `capacity − weight`. Wat onbekend is, beperkt
+niet en staat in de noot. Hooguit 3 etappes, gretig, score = winst / hemelsbrede afstand (huidige
+positie → A + A → B); zonder positie van de party alleen A → B; kaartstand vanaf twee steden met x/y,
+en een stad zonder positie doet dan niet mee; zonder kaart score = winst. Per goed hooguit 20; zonder
+gewicht telt een goed als 1. Een goed dat in een stad al gekocht of verkocht is, doet daar later niet
+meer mee. Een etappe moet iets kopen; alleen cargo verkopen is in etappe 1 de terugval. Cargo gaat naar
+A of B, waar hij meer opbrengt (gelijk: A), voor de volle verkoopprijs; verkocht in A geeft vóór het
+kopen goud en ruimte vrij. Reistijd = afstand / (speed × 24) dagen; een prijs die vóór de geschatte
+aankomst verloopt, telt niet. Een stad met `hostile` valt weg, ook uit "Best trades". Zonder `trade`
+(oude mod) een lege staat.
+
+Na te kijken bij de eerste echte upload: klopt `speed × 24` met de reisdagen in het spel, is
+hemelsbreed te grof (zee bij de Nords), en is 20 per goed te krap bij een groot budget (de route
+gebruikt dan maar een klein deel van het goud). Pas daarna bijstellen, niet vooraf.
+
 ## Backlog (refinement 12 december)
 
 Volgorde gekozen door de regisseur. **M** = Mathijs moet iets doen, de rest doet de regisseur met de agents.
