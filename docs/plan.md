@@ -62,9 +62,9 @@ Vanaf mod `0.3.0-alpha` (13 december, groen gebouwd, nog niet in het spel gestar
     van de speler (dan kan hij er niet handelen).
   Groottes: rond 50 B voor de vier getallen in `party`, rond 60 B per regel `cargo` (realistisch 5 tot
   10 goederen, dus 0,3 tot 0,6 kB; de grens van 40 is 2,4 kB), rond 13 B per item voor `weight`
-  (0,3 kB) en rond 35 B per stad voor `x`, `y` en `hostile` (hooguit 2,1 kB). `party` staat niet in
-  `HEAVY_PATHS`, dus `cargo` blijft in elke bewaarde sessie: bij 40 sessies realistisch 12 tot 24 kB
-  per pagina, in het slechtste geval rond 100 kB. De dienst controleert de velden al
+  (0,3 kB) en rond 35 B per stad voor `x`, `y` en `hostile` (hooguit 2,1 kB). `party.cargo` staat in
+  `HEAVY_PATHS` (besloten door de regisseur, 13 december), dus de lading blijft alleen in de nieuwste
+  sessie. De dienst controleert de velden al
   (`cleanParty`, `cleanTrade`);
 - `hero.traits` en `relations.lords[].traits`: `{ honor, mercy, valor, generosity, calculating }`
   (`Hero.GetTraitLevel(DefaultTraits.X)`, vanilla -2 tot 2), alleen niet-nul waarden, zonder trekken

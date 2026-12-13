@@ -534,7 +534,8 @@ for (const role of ['ruler', 'vassal', 'none']) {
 // zware blokken alleen in de nieuwste sessie
 {
   const heavy = { key: { day: 3 }, hero: { name: 'Adwa' }, relations: { friends: [{ name: 'F', value: 1 }], lords: [lordOk], notables: [{ name: 'N' }], counts: { friends: 1 } },
-    world: { kingdoms: [{ id: 'vlandia' }] }, policyInfo: [{ id: 'p1' }], finance: { dailyChange: 5 } };
+    world: { kingdoms: [{ id: 'vlandia' }] }, policyInfo: [{ id: 'p1' }], finance: { dailyChange: 5 },
+    party: { troops: 30, capacity: 500, cargo: [{ item: 'grain', name: 'Grain', count: 4 }] } };
   const sess = (id, campaignId) => ({ ...upload().session, id, campaignId, startedAt: Math.floor(Date.now() / 1000) - 50 });
   const dataOf = (page, id) => JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(page, id).data);
   const isHeavy = (d) => !!(d.snapshot.world && d.snapshot.policyInfo && d.snapshot.relations.lords && d.snapshot.relations.notables);
@@ -560,8 +561,10 @@ for (const role of ['ruler', 'vassal', 'none']) {
   assert.equal(a.snapshot.policyInfo, undefined, 'vorige sessie: policyInfo weg');
   assert.deepEqual(a.snapshot.relations, { friends: [{ name: 'F', value: 1 }], counts: { friends: 1 } }, 'vorige sessie: lords en notables weg, friends en counts blijven');
   assert.deepEqual(a.snapshot.finance, { dailyChange: 5 }, 'vorige sessie: de rest van de snapshot blijft');
+  assert.deepEqual(a.snapshot.party, { troops: 30, capacity: 500 }, 'vorige sessie: party.cargo weg, rest van party blijft');
   assert.equal(a.snapshot.hero.name, 'Adwa');
   const b = dataOf(PAGE, 'HEAVY-B-0001');
+  assert.equal(b.snapshot.party.cargo.length, 1, 'nieuwste sessie houdt party.cargo');
   assert.ok(isHeavy(b), 'nieuwste sessie houdt alles');
   const p2 = dataOf(PAGE2, 'HEAVY-P2-0001');
   assert.ok(p2.snapshot.world && p2.snapshot.relations.lords, 'een andere pagina wordt niet aangeraakt');
