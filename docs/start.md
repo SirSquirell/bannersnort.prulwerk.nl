@@ -164,3 +164,45 @@ Klaar als: `bank` in `last-upload.json` gelijk is aan het saldo dat de bankmod i
 
 Fase 5 (kaart, prijzen, betere waarschuwingen) en fase 6 (Workshop) uit `docs/plan.md`, met de
 lijst uit `docs/veiligheid.md`.
+
+## Automatisch bijwerken op herman
+
+Besluit van 14 december: de mod werkt zichzelf niet bij (geen code downloaden vanuit het spel).
+Een los PowerShell-script, `mod/tools/BannerSnort-update.ps1`, zet vóór het starten de nieuwste
+release van GitHub in `Modules\BannerSnort` en start daarna het spel via Steam.
+
+**Eenmalig, op herman:** plak deze regel in een PowerShell-venster (geen beheerder nodig):
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; $f = "$env:TEMP\BannerSnort-update.ps1"; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/SirSquirell/bannersnort.prulwerk.nl/main/mod/tools/BannerSnort-update.ps1' -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f -Install
+```
+
+Of download het script zelf van die raw-link en draai in die map
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\BannerSnort-update.ps1 -Install`.
+Rechtsklik → Run with PowerShell kan geen `-Install` meegeven en doet dus alleen een update.
+
+`-Install` kopieert het script naar `%LOCALAPPDATA%\BannerSnort\`, zet op het bureaublad de
+snelkoppeling **Bannerlord + BannerSnort** en werkt meteen bij. Start het spel voortaan met die
+snelkoppeling. Wat er gebeurt:
+
+- Bannerlord wordt gevonden via Steam (register en `libraryfolders.vdf`); anders `-GameDir "<pad>"`.
+- De nieuwste release met een asset `BannerSnort-*.zip` telt, prereleases ook. Wijkt de tag af van
+  `<Version value>` in de geïnstalleerde `SubModule.xml`, dan wordt hij geïnstalleerd (ook terug
+  naar een oudere: wat gepubliceerd is, geldt).
+- De zip wordt gecontroleerd tegen de SHA256 die GitHub bij de asset geeft; zonder die digest
+  weigert het script.
+- Draait Bannerlord al, of is GitHub niet bereikbaar: melding, geen update, het spel start gewoon.
+- Log: `%LOCALAPPDATA%\BannerSnort\update.log`. `config.json` in `Documents` blijft onaangeroerd.
+- Het script werkt zichzelf niet bij. Is het script veranderd, draai de regel hierboven opnieuw.
+
+**Een release maken:** zet `<Version value>` in `mod/SubModule.xml` op de nieuwe versie, push
+naar `main`, en push dan een tag met precies die naam:
+
+```bash
+git tag a0.3.0 && git push origin a0.3.0
+```
+
+De workflow `build mod` bouwt de module, controleert dat de tag gelijk is aan `<Version value>`
+(anders faalt hij) en maakt een GitHub Release met `BannerSnort-<tag>.zip`. Tags `a*` (alpha) en
+`b*` (beta) worden een prerelease, `v*` een gewone release. Herman pikt hem op bij de volgende
+start via de snelkoppeling.

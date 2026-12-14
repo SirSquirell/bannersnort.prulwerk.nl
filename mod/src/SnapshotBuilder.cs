@@ -30,12 +30,15 @@ namespace BannerSnort
         /// campagne geldt hetzelfde: dan wordt de kaart al afgebroken. TrackerBehavior zet dit op false
         /// bij OnSessionLaunched en in FlushOnExit, en op true bij het eerste HourlyTick.
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
-        /// gelezen waarde mee, of valt het veld weg als er nog geen is.
+        /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
+        /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade; via
+        /// TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
-        // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief met
-        // de StringId van de nederzetting). Alleen in het geheugen, alleen op de game-thread.
+        // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief of
+        // een stad in trade met de StringId van de nederzetting erachter). Alleen in het geheugen,
+        // alleen op de game-thread.
         private static readonly Dictionary<string, JToken> Remembered = new Dictionary<string, JToken>();
 
         /// <summary>Nieuwe sessie: kaart nog niet klaar, en waarden van een vorige save gelden niet meer.</summary>
@@ -364,12 +367,12 @@ namespace BannerSnort
             // Campaign.Current.Models.InventoryCapacityModel, CalculateInventoryCapacity en
             // CalculateTotalWeightCarried, met War Sails ook de schepen). TotalWeightCarried vult
             // daarbij de eigen gewichtscache van de party (_totalWeightCarriedCache), net als het
-            // inventarisscherm; dat is geen waarde in het spel. Pas na MapReady, net als speed: de
-            // bodies zijn in de referentiebestanden leeg, dus niet te bewijzen dat ze vóór de
-            // kaartweergave werken, en zo valt alleen de eerste snapshot van een sessie zonder.
+            // inventarisscherm; dat is geen waarde in het spel. Via MapValue, net als speed: de
+            // bodies zijn in de referentiebestanden leeg, dus niet te bewijzen dat ze werken zonder
+            // kaartweergave; zo gaat buiten de kaart de laatst gelezen waarde mee.
             Try(o, "capacity", () => MapValue("capacity", () => p.InventoryCapacity));
             Try(o, "weight", () => MapValue("weight", () => R(p.TotalWeightCarried)));
-            TryPos(o, "party position", () => Pos(p.Position));
+            TryPos(o, "position", "party position", () => Pos(p.Position));
             Try(o, "cargo", () => Cargo(p));
             Try(o, "army", () => p.Army == null ? null : S(p.Army.Name));
             Try(o, "inSettlement", () => p.CurrentSettlement == null ? null : S(p.CurrentSettlement.Name));
@@ -463,20 +466,24 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// Zet x en y (kaarteenheden, 1 decimaal) uit een positie, in een eigen try. Pas na MapReady:
-        /// de poortpositie van een nederzetting en de navmesh-cache in CampaignVec2 horen bij de
-        /// kaartscène (zie MapReady), en de bodies zijn in de referentiebestanden leeg. Zonder
-        /// geldige positie vallen beide weg.
+        /// Zet x en y (kaarteenheden, 1 decimaal) uit een positie, in een eigen try. Via MapValue
+        /// onder sleutel key: de poortpositie van een nederzetting en de navmesh-cache in CampaignVec2
+        /// horen bij de kaartscène (zie MapReady), en de bodies zijn in de referentiebestanden leeg.
+        /// Buiten de kaart gaat dus de laatst gelezen positie mee. Zonder geldige positie vallen
+        /// beide weg.
         /// </summary>
-        private static void TryPos(JObject o, string what, Func<TaleWorlds.Library.Vec2?> read)
+        private static void TryPos(JObject o, string key, string what, Func<TaleWorlds.Library.Vec2?> read)
         {
-            if (!MapReady) return;
             try
             {
-                var v = read();
-                if (v == null) return;
-                o["x"] = R(v.Value.x);
-                o["y"] = R(v.Value.y);
+                var xy = MapValue(key, () =>
+                {
+                    var v = read();
+                    return v == null ? null : new JObject { ["x"] = R(v.Value.x), ["y"] = R(v.Value.y) };
+                }) as JObject;
+                if (xy == null) return;
+                o["x"] = xy["x"];
+                o["y"] = xy["y"];
             }
             catch (Exception e)
             {
@@ -1408,7 +1415,7 @@ namespace BannerSnort
                     if (goods.Count == 0) return null;
                     var t = new JObject { ["id"] = townId };
                     Try(t, "name", () => S(place.Name));
-                    TryPos(t, "trade town position", () => Pos(place.GatePosition) ?? Pos(place.Position));
+                    TryPos(t, "position:" + townId, "trade town position", () => Pos(place.GatePosition) ?? Pos(place.Position));
                     if (mine != null)
                         TryC(t, "hostile", () => place.MapFaction != null && FactionManager.IsAtWarAgainstFaction(place.MapFaction, mine));
                     t["goods"] = goods;
