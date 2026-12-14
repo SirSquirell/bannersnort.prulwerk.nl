@@ -7,9 +7,11 @@ using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
+using TaleWorlds.CampaignSystem.Issues;
 using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.TournamentGames;
 using TaleWorlds.Core;
 
 namespace BannerSnort
@@ -37,7 +39,8 @@ namespace BannerSnort
         internal static bool MapReady;
 
         // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief of
-        // een stad in trade met de StringId van de nederzetting erachter). Alleen in het geheugen,
+        // een stad in trade met de StringId van de nederzetting erachter), plus de toernooiprijs die
+        // de speler in een arena zag ("prize:" + townId, zie Tournaments). Alleen in het geheugen,
         // alleen op de game-thread.
         private static readonly Dictionary<string, JToken> Remembered = new Dictionary<string, JToken>();
 
@@ -206,6 +209,8 @@ namespace BannerSnort
             Try(o, "wars", () => Wars());
             Try(o, "quests", () => Quests());
             Try(o, "prisonerHeroes", () => PrisonerHeroes());
+            Try(o, "captives", () => Captives());
+            Try(o, "marriage", () => Marriage());
             Try(o, "relations", () => Relations());
             Try(o, "policies", () => Policies());
             Try(o, "policyInfo", () => PolicyInfo());
@@ -974,22 +979,173 @@ namespace BannerSnort
             return arr;
         }
 
-        /// <summary>Helden die de hoofdparty gevangen houdt.</summary>
+        /// <summary>
+        /// Helden die de hoofdparty gevangen houdt: { name, faction, ransom? }. ransom (sinds 0.5.0) is
+        /// wat het spel de speler voor deze gevangene rekent: 1.5.7
+        /// Campaign.Current.Models.RansomValueCalculationModel.PrisonerRansomValue(CharacterObject, Hero
+        /// sellerHero) → int, met sellerHero = Hero.MainHero, net als
+        /// PlayerTownVisitCampaignBehavior.GetRansomValueOfAllTransferablePrisoners (de losgeldmakelaar) en
+        /// PartyScreenLogic.TransferTroop. Zie RansomOrNull voor de IL-controle.
+        /// </summary>
         private static JArray PrisonerHeroes()
         {
+            var ransomModel = RansomModelOrNull();
             var arr = new JArray();
             foreach (var e in MobileParty.MainParty.PrisonRoster.GetTroopRoster()
                          .Where(e => e.Character != null && e.Character.IsHero && e.Character.HeroObject != null)
                          .Take(40))
             {
                 var h = e.Character.HeroObject;
-                TryAdd(arr, "prisoner hero", () => new JObject
+                TryAdd(arr, "prisoner hero", () =>
                 {
-                    ["name"] = S(h.Name),
-                    ["faction"] = h.MapFaction == null ? null : S(h.MapFaction.Name)
+                    var o = new JObject
+                    {
+                        ["name"] = S(h.Name),
+                        ["faction"] = h.MapFaction == null ? null : S(h.MapFaction.Name)
+                    };
+                    TryC(o, "ransom", () => RansomOrNull(ransomModel, h, Hero.MainHero));
+                    return o;
                 });
             }
             return arr;
+        }
+
+        private static RansomValueCalculationModel RansomModelOrNull()
+        {
+            try
+            {
+                return Campaign.Current.Models.RansomValueCalculationModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("ransom model", e);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Losgeld voor een gevangen held, of null. 1.5.7:
+        /// RansomValueCalculationModel.PrisonerRansomValue(CharacterObject prisoner, Hero sellerHero) → int.
+        /// DefaultRansomValueCalculationModel (IL nagekeken): PartyWageModel.GetTroopRecruitmentCost (lokaal
+        /// ExplainedNumber; Default, StoryMode- en NavalDLC-model ook nagekeken), clan-tier, clanleider,
+        /// vorst, Hero.Gold, aantal fiefs van het rijk, en met een sellerHero perks en trekken via
+        /// PerkHelper/TraitEffectHelper op een lokaal ExplainedNumber. Geen stfld, geen kaart of afstand
+        /// (MobileParty.IsCurrentlyAtSea alleen voor gewone troepen, niet voor helden). Geen model of
+        /// waarde 0 → null.
+        /// </summary>
+        private static JToken RansomOrNull(RansomValueCalculationModel model, Hero h, Hero seller)
+        {
+            if (model == null || h == null || h.CharacterObject == null) return null;
+            var v = model.PrisonerRansomValue(h.CharacterObject, seller);
+            return v > 0 ? (JToken)v : null;
+        }
+
+        private const int MaxCaptives = 60;
+        private static bool _captiveCapLogged;
+
+        /// <summary>
+        /// Heren in gevangenschap, van alle rijken (backlog 9e). Wie gevangen zit en bij wie ziet de speler
+        /// in de encyclopedie en de tooltip van de held (CampaignUIHelper.GetHeroBehaviorText en
+        /// TooltipRefresherCollection.RefreshHeroTooltip lezen Hero.PartyBelongedToAsPrisoner). Vorm per rij:
+        /// { name, clan, clanId, kingdomId?, heldBy, heldByFaction?, heldByFactionId?, inSettlement?,
+        ///   ownClan?, heldByYou?, ransom? }.
+        /// Filter: Hero.AllAliveHeroes met IsPrisoner, IsLord (of lid van de eigen clan, zodat ook gevangen
+        /// companions meekomen), geen kind, niet de speler, met
+        /// PartyBelongedToAsPrisoner (1.5.7: Hero → PartyBase). Niet de gevangenen van de hoofdparty: die
+        /// staan al in prisonerHeroes. heldBy is PartyBase.Name (naam van de party of van de nederzetting),
+        /// heldByFaction PartyBase.MapFaction. heldByYou: de nederzetting (Settlement.OwnerClan) of de party
+        /// (MobileParty.ActualClan) hoort bij de eigen clan.
+        /// ransom alleen waar de speler het bedrag in het spel te zien krijgt: een eigen clanlid (de speler
+        /// betaalt; de ruil gaat via SetPrisonerFreeBarterable, die PrisonerRansomValue(prisoner, null)
+        /// als basis neemt) of een gevangene van de eigen clan (heldByYou). Dan PrisonerRansomValue met
+        /// sellerHero = null, zoals de ruil. Bij de rest geen ransom: dat bedrag ziet de speler niet.
+        /// days ontbreekt bewust: Hero.CaptivityStartTime toont het spel nergens (geen gebruik in de
+        /// ViewModels).
+        /// Eigen clan eerst, dan gevangenen van de eigen clan, dan hoogste clan-tier; hooguit MaxCaptives.
+        /// </summary>
+        private static JArray Captives()
+        {
+            var me = Hero.MainHero;
+            var own = Clan.PlayerClan;
+            PartyBase mainParty = null;
+            try
+            {
+                mainParty = MobileParty.MainParty.Party;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("captives main party", e);
+            }
+            var list = new List<KeyValuePair<Hero, PartyBase>>();
+            foreach (var h in Hero.AllAliveHeroes.ToList())
+            {
+                try
+                {
+                    if (h == null || h == me || !h.IsPrisoner || h.IsChild || !(h.IsLord || (own != null && h.Clan == own))) continue;
+                    var holder = h.PartyBelongedToAsPrisoner;
+                    if (holder == null || holder == mainParty) continue;
+                    list.Add(new KeyValuePair<Hero, PartyBase>(h, holder));
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("captive filter", e);
+                }
+            }
+            if (list.Count > MaxCaptives && !_captiveCapLogged)
+            {
+                _captiveCapLogged = true;
+                Log.Info("captives: " + list.Count + " captive lords, only " + MaxCaptives + " are sent");
+            }
+            var ransomModel = RansomModelOrNull();
+            var arr = new JArray();
+            foreach (var pair in list
+                         .OrderByDescending(x => SafeIsOwnClan(x.Key, own) ? 1 : 0)
+                         .ThenByDescending(x => SafeHolderClan(x.Value) == own ? 1 : 0)
+                         .ThenByDescending(x => SafeClanTier(x.Key))
+                         .Take(MaxCaptives))
+            {
+                var h = pair.Key;
+                var holder = pair.Value;
+                TryAdd(arr, "captive", () =>
+                {
+                    var ownClan = SafeIsOwnClan(h, own);
+                    var heldByYou = own != null && SafeHolderClan(holder) == own;
+                    var o = new JObject();
+                    TryC(o, "name", () => S(h.Name));
+                    TryC(o, "clan", () => h.Clan == null ? null : S(h.Clan.Name));
+                    TryC(o, "clanId", () => h.Clan == null ? null : Id(h.Clan.StringId));
+                    TryC(o, "kingdomId", () => h.Clan == null || h.Clan.Kingdom == null ? null : Id(h.Clan.Kingdom.StringId));
+                    TryC(o, "heldBy", () => S(holder.Name));
+                    TryC(o, "heldByFaction", () => holder.MapFaction == null ? null : S(holder.MapFaction.Name));
+                    TryC(o, "heldByFactionId", () => holder.MapFaction == null ? null : Id(holder.MapFaction.StringId));
+                    TryC(o, "inSettlement", () => holder.IsSettlement);
+                    TryC(o, "ownClan", () => ownClan);
+                    TryC(o, "heldByYou", () => heldByYou);
+                    if (ownClan || heldByYou) TryC(o, "ransom", () => RansomOrNull(ransomModel, h, null));
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        private static bool SafeIsOwnClan(Hero h, Clan own)
+        {
+            try { return own != null && h.Clan == own; } catch { return false; }
+        }
+
+        /// <summary>De clan die een gevangene vasthoudt: eigenaar van de nederzetting of clan van de party.</summary>
+        private static Clan SafeHolderClan(PartyBase holder)
+        {
+            try
+            {
+                if (holder.IsSettlement) return holder.Settlement == null ? null : holder.Settlement.OwnerClan;
+                if (holder.IsMobile) return holder.MobileParty == null ? null : holder.MobileParty.ActualClan;
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private const int MaxLords = 600;
@@ -1069,22 +1225,7 @@ namespace BannerSnort
                 Log.Info("relations: " + lords.Count + " lords, only the first " + MaxLords + " by relation are sent");
             }
             var myFaction = Hero.MainHero.MapFaction;
-            // Trekken alleen van heren die de speler kent, zoals de encyclopedie: 1.5.7
-            // CampaignUIHelper.IsHeroInformationHidden(Hero, out TextObject) en
-            // EncyclopediaHeroPageVM.IsInformationHidden ("You haven't met this hero yet") leunen op
-            // Campaign.Current.Models.InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero) → bool
-            // (in de referentiebestanden zijn de bodies leeg; vermoedelijk Hero.IsKnownToPlayer plus de
-            // cheatvlag DefaultInformationRestrictionModel.IsDisabledByCheat, na te kijken met dump_il.ps1).
-            // Zonder model geen trekken: liever een veld minder dan iets wat het spel verbergt.
-            InformationRestrictionModel knowModel = null;
-            try
-            {
-                knowModel = Campaign.Current.Models.InformationRestrictionModel;
-            }
-            catch (Exception e)
-            {
-                Log.ErrorOnce("information restriction model", e);
-            }
+            var knowModel = KnowModelOrNull();
             var arr = new JArray();
             foreach (var l in lords.OrderByDescending(x => x.Value).Take(MaxLords))
             {
@@ -1111,11 +1252,131 @@ namespace BannerSnort
                 TryC(o, "isPrisoner", () => h.IsPrisoner);
                 TryC(o, "isMercenary", () => h.Clan != null && h.Clan.IsUnderMercenaryService);
                 TryC(o, "clanTier", () => h.Clan == null ? null : (JToken)h.Clan.Tier);
+                // Leeftijd zoals de encyclopedie hem toont (Hero.Age → float, afgerond naar beneden zoals
+                // bij hero en members). Rond 10 B per heer, bij 550 heren zo'n 5,5 kB.
+                TryC(o, "age", () => (int)h.Age);
                 // Rond 40 B per heer met trekken; bij 600 heren hooguit zo'n 24 kB extra.
-                if (knowModel != null) TryC(o, "traits", () => knowModel.DoesPlayerKnowDetailsOf(h) ? Traits(h) : null);
+                if (knowModel != null) TryC(o, "traits", () => KnownTraits(knowModel, h));
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Trekken alleen van heren die de speler kent, zoals de encyclopedie: 1.5.7
+        /// CampaignUIHelper.IsHeroInformationHidden(Hero, out TextObject) en
+        /// EncyclopediaHeroPageVM.IsInformationHidden ("You haven't met this hero yet") leunen op
+        /// Campaign.Current.Models.InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero) → bool.
+        /// Zonder model geen trekken: liever een veld minder dan iets wat het spel verbergt.
+        /// </summary>
+        private static InformationRestrictionModel KnowModelOrNull()
+        {
+            try
+            {
+                return Campaign.Current.Models.InformationRestrictionModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("information restriction model", e);
+                return null;
+            }
+        }
+
+        private static JObject KnownTraits(InformationRestrictionModel knowModel, Hero h)
+        {
+            return knowModel != null && knowModel.DoesPlayerKnowDetailsOf(h) ? Traits(h) : null;
+        }
+
+        private static int SafeClanTier(Hero h)
+        {
+            try { return h.Clan == null ? 0 : h.Clan.Tier; } catch { return 0; }
+        }
+
+        private const int MaxMarriageCandidates = 40;
+        private static bool _marriageCapLogged;
+
+        /// <summary>
+        /// Huwelijk (backlog 9a): of de speler getrouwd is en met wie, en de heren of vrouwen met wie een
+        /// huwelijk in het spel nu kan. Vorm:
+        /// { married, spouse?, candidates?: [{ name, clan, clanId, kingdomId?, age, relation, clanTier, traits? }] }.
+        /// Filter vooraf (goedkoop): levende volwassen lord, niet de speler, niet in de eigen clan, met
+        /// een clan, andere sekse (Hero.IsFemale), ongetrouwd (Hero.Spouse == null). Daarna de echte toets
+        /// van het spel: 1.5.7 Campaign.Current.Models.MarriageModel.IsCoupleSuitableForMarriage(Hero, Hero)
+        /// → bool, dezelfde aanroep als RomanceCampaignBehavior.MarriageCourtshipPossibility en
+        /// LordConversationsCampaignBehavior. DefaultMarriageModel (IL nagekeken): IsClanSuitableForMarriage
+        /// (bandiet, rebel, uitgeschakeld), niet twee clanleiders, andere sekse, AreHeroesRelated (ouders tot
+        /// drie generaties, recursief lezen), Romance.GetCourtedHeroInOtherClan (leest
+        /// Campaign.Romance.RomanticStateList en Clan.AliveLords) en voor beiden Hero.CanMarry():
+        /// MarriageModel.IsSuitableForMarriage (IsActive, Spouse, IsLord, leeftijd, IsHeroEngaged via
+        /// IMarriageOfferCampaignBehavior: leest een Dictionary) plus de vraag-gebeurtenis
+        /// CampaignEventDispatcher.CanHeroMarry(Hero, ref bool). Die laatste zet alleen de ref-bool
+        /// (StoryMode TutorialPhaseCampaignBehavior.CanHeroMarry: false tijdens de tutorial; IssueManager
+        /// voor helden in een quest). Geen stfld op het spel, geen lazy creatie (GetRomanticState zoekt
+        /// alleen, maakt geen RomanticState aan). Geen kaart of afstand.
+        /// Is de speler getrouwd, dan kan het niet (Hero.CanMarry van de speler is false) en valt
+        /// candidates weg. Hoogste clan-tier eerst, dan hoogste relatie, hooguit MaxMarriageCandidates.
+        /// Trekken alleen als de speler de heer kent (KnownTraits, zoals in relations.lords).
+        /// </summary>
+        private static JObject Marriage()
+        {
+            var me = Hero.MainHero;
+            var own = Clan.PlayerClan;
+            var o = new JObject();
+            Try(o, "married", () => me.Spouse != null);
+            Try(o, "spouse", () => me.Spouse == null ? null : S(me.Spouse.Name));
+            if (me.Spouse != null) return o;
+            MarriageModel model = null;
+            try
+            {
+                model = Campaign.Current.Models.MarriageModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("marriage model", e);
+            }
+            if (model == null) return o;
+            var list = new List<Hero>();
+            foreach (var h in Hero.AllAliveHeroes.ToList())
+            {
+                try
+                {
+                    if (h == null || h == me || !h.IsLord || h.IsChild || h.Clan == null || h.Clan == own) continue;
+                    if (h.IsFemale == me.IsFemale || h.Spouse != null) continue;
+                    if (!model.IsCoupleSuitableForMarriage(me, h)) continue;
+                    list.Add(h);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("marriage candidate", e);
+                }
+            }
+            if (list.Count > MaxMarriageCandidates && !_marriageCapLogged)
+            {
+                _marriageCapLogged = true;
+                Log.Info("marriage: " + list.Count + " candidates, only the first " + MaxMarriageCandidates + " by clan tier and relation are sent");
+            }
+            var know = KnowModelOrNull();
+            var arr = new JArray();
+            foreach (var h0 in list.OrderByDescending(x => SafeClanTier(x)).ThenByDescending(x => SafeRelationWithPlayer(x)).Take(MaxMarriageCandidates))
+            {
+                var h = h0;
+                TryAdd(arr, "marriage candidate row", () =>
+                {
+                    var c = new JObject();
+                    TryC(c, "name", () => S(h.Name));
+                    TryC(c, "clan", () => S(h.Clan.Name));
+                    TryC(c, "clanId", () => Id(h.Clan.StringId));
+                    TryC(c, "kingdomId", () => h.Clan.Kingdom == null ? null : Id(h.Clan.Kingdom.StringId));
+                    TryC(c, "age", () => (int)h.Age);
+                    // Try, niet TryC: relatie 0 is een echte waarde.
+                    Try(c, "relation", () => (int)Math.Round(h.GetRelationWithPlayer()));
+                    TryC(c, "clanTier", () => h.Clan.Tier);
+                    if (know != null) TryC(c, "traits", () => KnownTraits(know, h));
+                    return c;
+                });
+            }
+            o["candidates"] = arr;
+            return o;
         }
 
         /// <summary>
@@ -1297,7 +1558,350 @@ namespace BannerSnort
             Try(o, "rules", () => WorldRules());
             Try(o, "wanderers", () => Wanderers());
             Try(o, "trade", () => Trade());
+            Try(o, "tournaments", () => Tournaments());
+            Try(o, "issues", () => Issues());
+            Try(o, "towns", () => Towns());
+            Try(o, "workshopSlots", () => WorkshopSlots());
             return o;
+        }
+
+        // ------------------------------------------------------------------ 0.5.0: toernooien, quests, steden
+
+        /// <summary>
+        /// De facties waarmee de speler in oorlog is, voor "hostile" in tournaments en towns. 1.5.7:
+        /// IFaction.FactionsAtWarWith → MBReadOnlyList&lt;IFaction&gt; (Kingdom en Clan: getter op het veld
+        /// _factionsAtWarWith, dat het spel zelf bijhoudt in UpdateFactionsAtWarWith). Bewust niet
+        /// FactionManager.IsAtWarAgainstFaction per stad: die kan via GetStanceLinkInternal een StanceLink
+        /// aanmaken (AddStance) als die er nog niet is. Zonder eigen factie een lege set.
+        /// </summary>
+        private static HashSet<IFaction> HostileFactions()
+        {
+            var set = new HashSet<IFaction>();
+            try
+            {
+                var mine = Hero.MainHero.MapFaction;
+                if (mine != null && mine.FactionsAtWarWith != null)
+                    foreach (var f in mine.FactionsAtWarWith) if (f != null) set.Add(f);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("hostile factions", e);
+            }
+            return set;
+        }
+
+        private static Settlement CurrentSettlementOrNull()
+        {
+            try
+            {
+                return MobileParty.MainParty.CurrentSettlement;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("current settlement", e);
+                return null;
+            }
+        }
+
+        private const int MaxTournaments = 30;
+
+        /// <summary>
+        /// Steden met een lopend toernooi (backlog 9e): [{ town, townId, hostile?, prize?, prizeValue? }].
+        /// Dat er een toernooi is, ziet de speler op de kaart: SettlementNameplateEventsVM.PopulateEventList
+        /// zet een icoon bij de naam via Campaign.TournamentManager.GetTournamentGame(town). De prijs ziet hij
+        /// pas in de arena van die stad (alleen TournamentVM leest TournamentGame.Prize). Daarom: prize en
+        /// prizeValue alleen voor het toernooi in de stad waar de hoofdparty nu is, en daarna voor hetzelfde
+        /// toernooi (zelfde CreationTime) uit het geheugen (Remembered, wordt bij een nieuwe sessie leeg;
+        /// niets in de save). Begint er een nieuw toernooi in die stad, dan valt de prijs weg tot de speler
+        /// er weer is.
+        /// 1.5.7: Campaign.TournamentManager (openbaar veld, ITournamentManager);
+        /// ITournamentManager.GetTournamentGame(Town) → TournamentGame (TournamentManager: List.Find op
+        /// _activeTournaments, leest alleen); TournamentGame.Prize → ItemObject (getter op een backing
+        /// field) en TournamentGame.CreationTime → CampaignTime; ItemObject.Value → int (backing field).
+        /// Niet TournamentGame.GetTournamentPrize of UpdateTournamentPrize: die kiezen of zetten een prijs.
+        /// Town.AllTowns (MBReadOnlyList&lt;Town&gt;), alleen IsTown. Duurste bekende prijs eerst, dan op naam;
+        /// hooguit MaxTournaments.
+        /// </summary>
+        private static JArray Tournaments()
+        {
+            var mgr = Campaign.Current.TournamentManager;
+            if (mgr == null) return null;
+            var here = CurrentSettlementOrNull();
+            var hostileSet = HostileFactions();
+            var rows = new List<JObject>();
+            foreach (var t0 in Town.AllTowns.ToList())
+            {
+                var town = t0;
+                try
+                {
+                    if (town == null || !town.IsTown || town.Settlement == null) continue;
+                    var game = mgr.GetTournamentGame(town);
+                    if (game == null) continue;
+                    var id = Id(town.Settlement.StringId);
+                    if (id == null) continue;
+                    var row = new JObject();
+                    Try(row, "town", () => S(town.Name));
+                    row["townId"] = id;
+                    TryC(row, "hostile", () => town.Settlement.MapFaction != null && hostileSet.Contains(town.Settlement.MapFaction));
+                    TryPrize(row, game, town, (string)id, here);
+                    rows.Add(row);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("tournament", e);
+                }
+            }
+            var arr = new JArray();
+            foreach (var r in rows
+                         .OrderByDescending(x => x["prizeValue"] == null ? -1L : (long)x["prizeValue"])
+                         .ThenBy(x => (string)x["town"] ?? "")
+                         .Take(MaxTournaments))
+                arr.Add(r);
+            return arr;
+        }
+
+        /// <summary>Zet prize en prizeValue als de speler de prijs van dit toernooi heeft gezien (zie Tournaments).</summary>
+        private static void TryPrize(JObject row, TournamentGame game, Town town, string townId, Settlement here)
+        {
+            try
+            {
+                var key = "prize:" + townId;
+                var created = Math.Round(game.CreationTime.ToDays, 3);
+                if (here != null && here == town.Settlement)
+                {
+                    var item = game.Prize;
+                    if (item != null)
+                        Remembered[key] = new JObject { ["created"] = created, ["prize"] = S(item.Name), ["prizeValue"] = item.Value };
+                    else
+                        Remembered.Remove(key);
+                }
+                if (!Remembered.TryGetValue(key, out var seen)) return;
+                if ((double)seen["created"] != created)
+                {
+                    Remembered.Remove(key);
+                    return;
+                }
+                if (seen["prize"] != null && seen["prize"].Type != JTokenType.Null) row["prize"] = seen["prize"].DeepClone();
+                row["prizeValue"] = seen["prizeValue"].DeepClone();
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("tournament prize", e);
+            }
+        }
+
+        private const int MaxIssues = 60;
+        private static bool _issueCapLogged;
+
+        /// <summary>
+        /// Quests die nog te nemen zijn (backlog 9e): [{ title, giver, settlement?, settlementId?,
+        /// relation, isLord? }]. Dat een nederzetting quests heeft, ziet de speler op de kaart
+        /// (SettlementNameplateEventsVM.RefreshQuestCounts); welke held en welke quest in de tooltip van de
+        /// held (CampaignUIHelper.GetQuestStateOfHero / GetQuestsRelatedToHero lezen Hero.Issue).
+        /// 1.5.7: Hero.Issue → IssueBase (getter op een backing field); IssueBase.IsOngoingWithoutQuest →
+        /// bool (_issueState == 0: aangeboden, nog door niemand opgepakt; een quest die de speler heeft is
+        /// IsSolvingWithQuest en staat in "quests"); IssueBase.IssueOwner → Hero; IssueBase.Title →
+        /// TextObject (abstract; alle 43 overrides in CampaignSystem en SandBox nagekeken: alleen nieuwe
+        /// TextObjects met SetTextVariable, geen stfld); IssueBase.IssueSettlement → Settlement (bij een
+        /// notable zijn CurrentSettlement, anders null; dan Hero.CurrentSettlement). Geen beloning:
+        /// IssueBase.RewardGold heeft in 1.5.7 geen openbare getter (en het bedrag noemt de held pas in het
+        /// gesprek).
+        /// Zelfde uitsluitingen als IssueManager.GetNumOfAvailableIssuesInSettlement (die zelf NIET wordt
+        /// aangeroepen: hij rondt quests af die IssueStayAliveConditions niet halen): geen held in de
+        /// hoofdparty en geen gevangene van de hoofdparty. Hoogste relatie met de gever eerst, hooguit MaxIssues.
+        /// </summary>
+        private static JArray Issues()
+        {
+            var me = Hero.MainHero;
+            MobileParty mainParty = null;
+            try
+            {
+                mainParty = MobileParty.MainParty;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("issues main party", e);
+            }
+            var list = new List<IssueBase>();
+            foreach (var h in Hero.AllAliveHeroes.ToList())
+            {
+                try
+                {
+                    if (h == null || h == me) continue;
+                    var issue = h.Issue;
+                    if (issue == null || !issue.IsOngoingWithoutQuest || issue.IssueOwner != h) continue;
+                    if (mainParty != null && (h.PartyBelongedTo == mainParty || h.PartyBelongedToAsPrisoner == mainParty.Party)) continue;
+                    list.Add(issue);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("issue filter", e);
+                }
+            }
+            if (list.Count > MaxIssues && !_issueCapLogged)
+            {
+                _issueCapLogged = true;
+                Log.Info("world: " + list.Count + " open issues, only the " + MaxIssues + " with the best relation are sent");
+            }
+            var arr = new JArray();
+            foreach (var i0 in list.OrderByDescending(x => SafeRelationWithPlayer(x.IssueOwner)).Take(MaxIssues))
+            {
+                var issue = i0;
+                TryAdd(arr, "issue", () =>
+                {
+                    var owner = issue.IssueOwner;
+                    var o = new JObject();
+                    TryC(o, "title", () => S(issue.Title));
+                    TryC(o, "giver", () => S(owner.Name));
+                    var place = issue.IssueSettlement ?? owner.CurrentSettlement;
+                    if (place != null)
+                    {
+                        TryC(o, "settlement", () => S(place.Name));
+                        TryC(o, "settlementId", () => Id(place.StringId));
+                    }
+                    // Try, niet TryC: relatie 0 is een echte waarde.
+                    Try(o, "relation", () => (int)Math.Round(owner.GetRelationWithPlayer()));
+                    TryC(o, "isLord", () => owner.IsLord);
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        private const int MaxTowns = 60;
+        private const int MaxTownWorkshops = 8;
+
+        /// <summary>
+        /// Per stad de dorpen met hun hoofdproduct en de werkplaatsen (backlog 9d). Vorm:
+        /// [{ town, townId, villages: [{ name, produces? }], workshops: [{ type, owner?, mine?, forSale?, price? }] }].
+        /// townId is dezelfde sleutel als world.trade.towns[].id (Settlement.StringId, kleine letters).
+        /// Zichtbaar in het spel: de tooltip van een stad op de kaart (TooltipRefresherCollection.
+        /// RefreshSettlementTooltip en CampaignUIHelper.GetSettlementProductionTooltip lezen Town.Workshops en
+        /// VillageType.PrimaryProduction).
+        /// 1.5.7: Town.AllTowns, alleen IsTown; Settlement.BoundVillages (Village.Name, openbaar veld
+        /// Village.VillageType, VillageType.PrimaryProduction → ItemObject: het product met de hoogste
+        /// waarde × hoeveelheid, leest alleen _productions); Town.Workshops → Workshop[]; Workshop.WorkshopType
+        /// (null = lege werkplaats, valt weg), WorkshopType.IsHidden (het verborgen type "Artisan": geen
+        /// bedrijf en niet te koop, WorkshopsCharactersCampaignBehavior slaat het ook over, valt weg),
+        /// WorkshopType.Name, Workshop.Owner → Hero.
+        /// forSale volgt het gesprek met de eigenaar (WorkshopsCharactersCampaignBehavior
+        /// .workshop_notable_owner_begin_*_on_condition en player_war_status_clickable_condition): de
+        /// eigenaar is een notable (Hero.IsNotable), niet de speler, en de stad is niet in oorlog met de
+        /// speler. Of de speler genoeg goud of nog een vrij slot heeft, staat niet in forSale (zie
+        /// world.workshopSlots en hero.gold).
+        /// price: 1.5.7 WorkshopModel.GetCostForPlayer(Workshop) → int (Default: EquipmentCost + welvaart
+        /// × factor + InitialCapital; NavalDLC roept het basismodel aan; IL nagekeken, leest alleen). Die
+        /// prijs noemt de eigenaar pas in het gesprek, dus alleen voor de stad waar de hoofdparty nu is.
+        /// Geen kaart of afstand. Hooguit MaxTowns steden en MaxTownWorkshops werkplaatsen per stad.
+        /// </summary>
+        private static JArray Towns()
+        {
+            var me = Hero.MainHero;
+            var here = CurrentSettlementOrNull();
+            var hostileSet = HostileFactions();
+            WorkshopModel wm = null;
+            try
+            {
+                wm = Campaign.Current.Models.WorkshopModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("workshop model", e);
+            }
+            var arr = new JArray();
+            foreach (var t0 in Town.AllTowns.ToList())
+            {
+                if (arr.Count >= MaxTowns) break;
+                var town = t0;
+                TryAdd(arr, "town", () =>
+                {
+                    if (town == null || !town.IsTown || town.Settlement == null) return null;
+                    var id = Id(town.Settlement.StringId);
+                    if (id == null) return null;
+                    var o = new JObject();
+                    Try(o, "town", () => S(town.Name));
+                    o["townId"] = id;
+                    Try(o, "villages", () => TownVillages(town));
+                    var hostile = false;
+                    try
+                    {
+                        hostile = town.Settlement.MapFaction != null && hostileSet.Contains(town.Settlement.MapFaction);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.ErrorOnce("town hostile", e);
+                    }
+                    var priceHere = wm != null && here != null && here == town.Settlement;
+                    Try(o, "workshops", () => TownWorkshops(town, me, hostile, priceHere ? wm : null));
+                    return o;
+                });
+            }
+            return arr.Count == 0 ? null : arr;
+        }
+
+        private static JArray TownVillages(Town town)
+        {
+            var arr = new JArray();
+            foreach (var v0 in town.Settlement.BoundVillages.ToList())
+            {
+                var village = v0;
+                TryAdd(arr, "town village", () =>
+                {
+                    if (village == null) return null;
+                    var o = new JObject();
+                    Try(o, "name", () => S(village.Name));
+                    TryC(o, "produces", () =>
+                    {
+                        var type = village.VillageType;
+                        var item = type == null ? null : type.PrimaryProduction;
+                        return item == null ? null : S(item.Name);
+                    });
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        private static JArray TownWorkshops(Town town, Hero me, bool hostile, WorkshopModel priceModel)
+        {
+            var arr = new JArray();
+            var ws = town.Workshops;
+            if (ws == null) return arr;
+            foreach (var w0 in ws)
+            {
+                if (arr.Count >= MaxTownWorkshops) break;
+                var w = w0;
+                TryAdd(arr, "town workshop", () =>
+                {
+                    if (w == null || w.WorkshopType == null || w.WorkshopType.IsHidden) return null;
+                    var owner = w.Owner;
+                    var forSale = owner != null && owner != me && owner.IsNotable && !hostile;
+                    var o = new JObject();
+                    Try(o, "type", () => S(w.WorkshopType.Name));
+                    TryC(o, "owner", () => owner == null ? null : S(owner.Name));
+                    TryC(o, "mine", () => owner != null && owner == me);
+                    TryC(o, "forSale", () => forSale);
+                    if (forSale && priceModel != null) TryC(o, "price", () => priceModel.GetCostForPlayer(w));
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Hoeveel werkplaatsen de speler heeft en mag hebben, zoals het clanscherm en het gesprek met de
+        /// eigenaar (can_player_buy_workshop_clickable_condition) ze tellen: { owned, max }. 1.5.7:
+        /// Hero.OwnedWorkshops.Count en WorkshopModel.GetMaxWorkshopCountForClanTier(Clan.Tier) → int
+        /// (Default: vaste tabel; NavalDLC: basismodel).
+        /// </summary>
+        private static JObject WorkshopSlots()
+        {
+            var wm = Campaign.Current.Models.WorkshopModel;
+            if (wm == null) return null;
+            var o = new JObject();
+            Try(o, "owned", () => Hero.MainHero.OwnedWorkshops.Count);
+            Try(o, "max", () => wm.GetMaxWorkshopCountForClanTier(Clan.PlayerClan.Tier));
+            return o.Count == 0 ? null : o;
         }
 
         private const int MaxTradeTowns = 60;

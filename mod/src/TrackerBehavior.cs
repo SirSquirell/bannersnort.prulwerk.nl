@@ -33,6 +33,22 @@ namespace BannerSnort
         private const int ExitMinSecondsSinceSend = 30;
         private static string _trimLoggedFor; // sessie-id: één logregel per sessie
 
+        /// <summary>
+        /// Optionele snapshot-lijsten die Trim weghaalt als de payload na events en dagpunten nog boven
+        /// MaxPayloadBytes zit, in deze volgorde (minst belangrijk eerst; sinds 0.5.0).
+        /// </summary>
+        private static readonly string[] DropWhenTooBig =
+        {
+            "snapshot.world.towns",
+            "snapshot.world.issues",
+            "snapshot.world.tournaments",
+            "snapshot.captives",
+            "snapshot.marriage.candidates",
+            "snapshot.world.wanderers",
+            "snapshot.policyInfo",
+            "snapshot.world.trade"
+        };
+
         private class Session
         {
             public string Id;
@@ -286,8 +302,22 @@ namespace BannerSnort
             }
             json = payload.ToString(Formatting.None);
 
+            // Nog te groot (bv. veel trade rumors en veel fiefs met explain): dan de optionele lijsten uit
+            // de snapshot, minst belangrijke eerst. Alle velden zijn optioneel; de site kan zonder.
+            var droppedBlocks = new List<string>();
+            foreach (var path in DropWhenTooBig)
+            {
+                if (Encoding.UTF8.GetByteCount(json) <= MaxPayloadBytes) break;
+                var token = payload.SelectToken(path);
+                if (token == null || !(token.Parent is JProperty prop)) continue;
+                prop.Remove();
+                droppedBlocks.Add(path.Substring("snapshot.".Length));
+                json = payload.ToString(Formatting.None);
+            }
+
             var line = "payload trimmed from " + original / 1024 + " kB to " + Encoding.UTF8.GetByteCount(json) / 1024 +
-                       " kB: dropped " + droppedEvents + " oldest events and " + droppedPoints + " oldest daily points";
+                       " kB: dropped " + droppedEvents + " oldest events and " + droppedPoints + " oldest daily points" +
+                       (droppedBlocks.Count > 0 ? " and " + string.Join(", ", droppedBlocks) : "");
             var sid = (string)session["id"];
             if (sid != _trimLoggedFor) { _trimLoggedFor = sid; Log.Info(line); }
             return json;
