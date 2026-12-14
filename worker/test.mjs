@@ -581,7 +581,7 @@ assert.deepEqual(ws[1], { ...warPeace, peaceDays: 5.6 }, 'vredesrij: peaceDays o
 assert.deepEqual(ws[2], { name: 'x'.repeat(80), ourSieges: 3 }, 'foute id, types, negatieve en niet-eindige getallen weg');
 assert.deepEqual(ws[3], {}, 'id van 41 tekens weg');
 assert.equal(ws.length, 20 - 3, 'hooguit 20 invoerrijen, daarna vallen er 3 niet-objecten weg');
-assert.deepEqual(ws.at(-1), { id: 'k13' }, 'de eerste 20 invoerrijen blijven');
+assert.deepEqual(ws.at(-1), { id: 'k12' }, 'de eerste 20 invoerrijen blijven (7 vaste + k0..k12)');
 for (const bad of ['tekst', 5, { id: 'x' }, null]) {
   st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, warStatus: bad } });
   assert.ok(!('warStatus' in st.data.snapshot), `warStatus ${JSON.stringify(bad)} weggelaten`);
