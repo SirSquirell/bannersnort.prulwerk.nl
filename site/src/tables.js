@@ -6,6 +6,7 @@
 import { T } from './text.js';
 import { isNum, plot, str, yes } from './format.js';
 import { traitText } from './traits.js';
+import { recruitInfo } from './model.js';
 
 // Gamedata plat voor Markdown, op één plek voor de tabellen en de briefing: regeleinden en tabs worden
 // een spatie (geen nieuwe regel, dus geen kop, lijst of rij), en een reeks van 3 of meer backticks of
@@ -46,6 +47,16 @@ export function lordsMarkdown(lords) {
   return table(M().lordCols, rows);
 }
 
+// Rekruten als "2/3: Recruit T1, Veteran T2": hoeveel slots je kunt nemen van het totaal, en welke
+// troepen dat zijn. Zonder canRecruit alleen het totaal en alle troepen. Lege cel = geen rekruten bekend.
+function recruitsCell(x) {
+  const r = recruitInfo(x);
+  if (!r.total) return '';
+  const take = r.rows.filter((t) => t.open !== false).map((t) => M().recruitTroop(flat(t.name), t.tier));
+  const head = r.open === null ? String(r.total) : `${r.open}/${r.total}`;
+  return take.length ? `${head}: ${take.join(', ')}` : head;
+}
+
 // Notabelen: Occupation komt als enumnaam (GangLeader); met spaties is hij leesbaar.
 export function notablesMarkdown(notables) {
   const rows = (Array.isArray(notables) ? notables : []).filter((x) => x && str(x.name)).map((x) => [
@@ -54,6 +65,7 @@ export function notablesMarkdown(notables) {
     str(x.occupation) ? x.occupation.replace(/([a-z])([A-Z])/g, '$1 $2') : '',
     sgn(x.relation),
     isNum(x.power) ? int(x.power) : '',
+    recruitsCell(x),
   ]);
   return table(M().notableCols, rows);
 }

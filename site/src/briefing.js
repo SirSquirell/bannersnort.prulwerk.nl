@@ -6,7 +6,7 @@
 // de notities van de speler zelf mogen meerdere regels houden.
 import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
-import { alerts, advice, warInfo, eventText, eventDetail } from './model.js';
+import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown } from './tables.js';
@@ -129,16 +129,55 @@ function sessionLine(s) {
   return line ? item(line) : null;
 }
 
-// Alle heren en notabelen als Markdown-tabel, dezelfde als "Copy table" op Realm. null zonder lijsten
-// (oude mod: alleen friends en enemies, die blijven in de JSON).
+// Alle heren en notabelen als Markdown-tabel, dezelfde als "Copy table" op Realm, plus de notabelen in de
+// nederzetting waar de speler nu is (met hun rekruten). null zonder lijsten (oude mod: alleen friends en
+// enemies, die blijven in de JSON).
 function relationsSection(rel) {
   const lords = Array.isArray(rel.lords) ? rel.lords.filter((x) => obj(x) === x && str(x.name)) : null;
   const notables = Array.isArray(rel.notables) ? rel.notables.filter((x) => obj(x) === x && str(x.name)) : null;
-  if (!lords && !notables) return null;
+  const local = Array.isArray(rel.localNotables) ? rel.localNotables.filter((x) => obj(x) === x && str(x.name)) : null;
+  if (!lords && !notables && !local) return null;
   const parts = [`## ${B().relations}`, B().relationsNote];
+  if ([notables, local].some((l) => l && l.some((x) => Array.isArray(x.recruits) && x.recruits.length))) parts.push(B().recruitsNote);
   if (lords) parts.push(`### ${B().lords(lords.length)}\n${lordsMarkdown(lords)}`);
   if (notables) parts.push(`### ${B().notables(notables.length)}\n${notablesMarkdown(notables)}`);
+  if (local && local.length) parts.push(`### ${B().localNotables(local.length)}\n${notablesMarkdown(local)}`);
   return parts.join('\n\n');
+}
+
+// Getal met teken voor de opbouw van een leengoed: "+0.4", "-1", "0".
+const sg = (v) => `${v > 0 ? '+' : ''}${num(v)}`;
+
+// Opbouw van loyaliteit, veiligheid, voedsel, welvaart en militie per leengoed, als platte regels
+// (de tooltips uit het spel). null zonder explain (oude mod). Elke regel gaat door item().
+function fiefSection(snap) {
+  const lines = [];
+  arr(snap.fiefs).filter((f) => str(f.name)).forEach((f) => {
+    explainView(f).forEach((e) => {
+      lines.push(item(B().fiefLine(f.name, T.fief.explainKinds[e.key], sg(e.total), e.lines.map((r) => `${r.name} ${sg(r.value)}`).join(', '))));
+    });
+  });
+  return lines.length ? [`## ${B().fiefs}`, B().fiefsNote, lines.join('\n')].join('\n\n') : null;
+}
+
+// Oorlogsstand (snapshot.warStatus): lopende oorlogen en vrede met lopende tribute, elk een regel.
+// null zonder het veld of zonder lopende oorlog of tribute.
+function warSection(snap) {
+  const v = warStatusView(snap);
+  if (!v || (!v.wars.length && !v.peaces.length)) return null;
+  // Twee kanten als "mijn / hun"; niets als beide onbekend zijn, en bij skipZero ook als beide 0 zijn.
+  const pair = ([a, b], skipZero) => {
+    if (a === null && b === null) return '';
+    if (skipZero && !a && !b) return '';
+    return `${a === null ? '?' : num(a)} / ${b === null ? '?' : num(b)}`;
+  };
+  const left = (w) => (w.daysLeft ? num(w.daysLeft) : null);
+  const tribute = (w) => [w.theyPay ? B().tributeThey(num(w.theyPay), left(w)) : null, w.wePay ? B().tributeWe(num(w.wePay), left(w)) : null].filter(Boolean).join('; ');
+  const lines = [
+    ...v.wars.map((w) => item(B().warLine(w.name, w.days === null ? null : num(w.days), pair(w.losses), pair(w.ships, true), pair(w.sieges, true), pair(w.townSieges, true), tribute(w)))),
+    ...v.peaces.map((w) => item(B().peaceLine(w.name, w.peaceDays === null ? null : num(w.peaceDays), tribute(w)))),
+  ];
+  return [`## ${B().wars}`, B().warsNote, lines.join('\n')].join('\n\n');
 }
 
 // Rijkspolitiek (politics.js), dezelfde groepen als de kaart op Realm. null zonder rijk of zonder world-blok.
@@ -214,6 +253,8 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     politicsSection(s),
+    warSection(s),
+    fiefSection(s),
     routeSection(s),
     tradeSection(s),
     `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
@@ -224,9 +265,18 @@ export function briefing(snap, notes, extra = {}) {
   const cleaned = obj(clean(s));
   // De tabellen staan al in relSection; dubbel in de JSON zou de lengte verdubbelen.
   if (relSection && cleaned.relations) {
-    const { lords, notables, ...restRel } = cleaned.relations;
+    const { lords, notables, localNotables, ...restRel } = cleaned.relations;
     if (Object.keys(restRel).length) cleaned.relations = restRel;
     else delete cleaned.relations;
+  }
+  // Dezelfde regels: de oorlogsstand en de opbouw per leengoed staan al in hun eigen sectie.
+  if (warSection(s)) delete cleaned.warStatus;
+  if (fiefSection(s) && Array.isArray(cleaned.fiefs)) {
+    cleaned.fiefs = cleaned.fiefs.map((f) => {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) return f;
+      const { explain, ...rest } = f;
+      return rest;
+    });
   }
   if (cleaned.world && Object.hasOwn(cleaned.world, 'trade')) {
     const { trade, ...restWorld } = cleaned.world;

@@ -26,8 +26,9 @@ import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural } from '../format.js';
-import { warInfo, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
+import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words } from '../format.js';
+import { warInfo, warStatusView, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
+import { RecruitCell } from '../components/Recruits.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
 import { traitText, traitList, traitsByName } from '../traits.js';
@@ -133,6 +134,8 @@ export default function Realm() {
         </Grid>
       </Grid>
 
+      <WarStatusCard snap={snap} />
+
       <PoliticsCard snap={snap} />
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
@@ -144,6 +147,74 @@ export default function Realm() {
         </Grid>
       ) : null}
     </Stack>
+  );
+}
+
+/* ---------------------------------------------------------------- oorlogsstand */
+
+// Twee kanten als "jij / zij"; een streepje als beide onbekend zijn.
+const sides = (p) => (p[0] === null && p[1] === null ? T.dash : `${n(p[0])} / ${n(p[1])}`);
+
+// Tribute van één oorlog of vrede: wat zij betalen (groen) en wat jij betaalt (rood), met de resterende dagen.
+function TributeCell({ w }) {
+  if (!w.theyPay && !w.wePay) return <Typography variant="body2" color="text.secondary">{T.dash}</Typography>;
+  return (
+    <Box>
+      {w.theyPay ? <Typography variant="body2" sx={{ ...NUM, color: 'success.main' }}>{T.war.theyPay(n(w.theyPay))}</Typography> : null}
+      {w.wePay ? <Typography variant="body2" sx={{ ...NUM, color: 'error.main' }}>{T.war.wePay(n(w.wePay))}</Typography> : null}
+      {w.daysLeft !== null ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{T.war.daysLeft(plural(w.daysLeft, 'day'))}</Typography> : null}
+    </Box>
+  );
+}
+
+// Per oorlog de duur, de verliezen (jij / zij), belegeringen en tribute; daaronder de vredes met lopende tribute.
+function WarStatusCard({ snap }) {
+  const v = warStatusView(snap);
+  if (!v || (!v.wars.length && !v.peaces.length)) return null;
+  return (
+    <SectionCard title={T.war.heading} subheader={T.war.sub} noPad titleId="card-war-status">
+      {v.wars.length ? (
+        <TableContainer>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>{T.war.enemy}</TableCell>
+                <TableCell align="right">{T.war.days}</TableCell>
+                <TableCell align="right">{T.war.losses}<Typography variant="caption" component="div" color="text.secondary">{T.war.usThem}</Typography></TableCell>
+                <TableCell align="right">{T.war.ships}<Typography variant="caption" component="div" color="text.secondary">{T.war.usThem}</Typography></TableCell>
+                <TableCell align="right">{T.war.sieges}<Typography variant="caption" component="div" color="text.secondary">{T.war.usThem}</Typography></TableCell>
+                <TableCell align="right">{T.war.townSieges}<Typography variant="caption" component="div" color="text.secondary">{T.war.usThem}</Typography></TableCell>
+                <TableCell>{T.war.tribute}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {v.wars.map((w, i) => (
+                <TableRow key={i} sx={{ '&:last-child td': { borderBottom: 0 } }}>
+                  <TableCell><Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{w.name}</Typography></TableCell>
+                  <TableCell align="right" sx={NUM}>{w.days === null ? T.dash : plural(w.days, 'day')}</TableCell>
+                  <TableCell align="right" sx={NUM}>{sides(w.losses)}</TableCell>
+                  <TableCell align="right" sx={NUM}>{sides(w.ships)}</TableCell>
+                  <TableCell align="right" sx={NUM}>{sides(w.sieges)}</TableCell>
+                  <TableCell align="right" sx={NUM}>{sides(w.townSieges)}</TableCell>
+                  <TableCell><TributeCell w={w} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      ) : null}
+      {v.peaces.length ? (
+        <Box sx={{ px: 2, pt: v.wars.length ? 2 : 0, pb: 1 }}>
+          <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.war.peaceHeading}</Typography>
+          <Lines items={v.peaces.map((w, i) => ({
+            key: i, main: w.name,
+            sub: [w.peaceDays === null ? null : T.war.peaceFor(plural(w.peaceDays, 'day')), w.daysLeft === null ? null : T.war.daysLeft(plural(w.daysLeft, 'day'))].filter(Boolean).join(' · ') || null,
+            right: [w.theyPay ? T.war.theyPay(n(w.theyPay)) : null, w.wePay ? T.war.wePay(n(w.wePay)) : null].filter(Boolean).join(' · '),
+            tone: w.theyPay && !w.wePay ? 'up' : w.wePay && !w.theyPay ? 'down' : null,
+          }))} />
+        </Box>
+      ) : null}
+    </SectionCard>
   );
 }
 
@@ -768,23 +839,44 @@ function PoliticsCard({ snap }) {
 
 /* ---------------------------------------------------------------- notabelen */
 
-// Occupation komt als enumnaam (GangLeader, RuralNotable); met spaties is hij leesbaar.
-const words = (v) => (str(v) ? v.replace(/([a-z])([A-Z])/g, '$1 $2') : null);
-
 function NotablesCard({ notables }) {
   const list = notables.filter((x) => str(x.name)).slice().sort((a, b) =>
     String(a.settlement || '').localeCompare(String(b.settlement || '')) || (isNum(b.power) ? b.power : 0) - (isNum(a.power) ? a.power : 0));
+  // De kolom Recruits alleen als de mod rekruten meestuurt (oudere uploads hebben ze niet).
+  const anyRecruits = list.some((x) => Array.isArray(x.recruits));
   return (
     <SectionCard title={T.rel.notables} subheader={T.rel.notablesSub} noPad titleId="card-notables">
-      <Box sx={{ px: 2, pb: 1, maxHeight: '70vh', overflowY: 'auto' }}>
-        <Lines empty={T.rel.noNotables} items={list.map((x, i) => ({
-          key: i, main: x.name,
-          sub: [str(x.settlement), words(x.occupation)].filter(Boolean).join(' · ') || null,
-          right: isNum(x.relation) ? signed(x.relation) : T.dash,
-          tone: isNum(x.relation) ? (x.relation > 0 ? 'up' : x.relation < 0 ? 'down' : null) : null,
-          rightSub: isNum(x.power) ? `${T.rel.power} ${n(x.power)}` : null,
-        }))} />
-      </Box>
+      {list.length ? (
+        <TableContainer sx={{ maxHeight: '70vh' }}>
+          <Table stickyHeader>
+            <TableHead>
+              <TableRow>
+                <TableCell>{T.rel.notable}</TableCell>
+                <TableCell align="right">{T.rel.relation}</TableCell>
+                {anyRecruits ? <TableCell align="right">{T.rel.recruits}</TableCell> : null}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {list.map((x, i) => (
+                <TableRow key={i} sx={{ '&:last-child td': { borderBottom: 0 } }}>
+                  <TableCell>
+                    <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
+                      {[str(x.settlement), words(x.occupation), isNum(x.power) ? `${T.rel.power} ${n(x.power)}` : null].filter(Boolean).join(' · ')}
+                    </Typography>
+                  </TableCell>
+                  <TableCell align="right">
+                    <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(isNum(x.relation) ? (x.relation > 0 ? 'up' : x.relation < 0 ? 'down' : null) : null) }}>
+                      {isNum(x.relation) ? signed(x.relation) : T.dash}
+                    </Typography>
+                  </TableCell>
+                  {anyRecruits ? <TableCell align="right"><RecruitCell x={x} /></TableCell> : null}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      ) : <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noNotables}</Empty></Box>}
     </SectionCard>
   );
 }

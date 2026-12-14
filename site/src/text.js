@@ -345,6 +345,36 @@ const en = {
     hearth: (h) => `${h} hearth`,
     perDay: (c) => `${c} / day`,
     open: (name) => `Details of ${name}`,
+    // Opbouw per onderdeel, zoals de tooltip in het spel (snapshot.fiefs[].explain).
+    explainHeading: 'Where it comes from',
+    explainSub: 'What adds to or takes from the daily change, as the game’s tooltip shows it',
+    explainKinds: { loyalty: 'Loyalty', security: 'Security', food: 'Food', prosperity: 'Prosperity', militia: 'Militia' },
+    explainTotal: 'Total',
+  },
+
+  // ---------------------------------------------------------------- notabelen in de nederzetting waar je nu bent
+  here: {
+    heading: 'Here now',
+    sub: (where) => (where ? `Notables in ${where}` : 'Notables in the settlement you are in'),
+  },
+
+  // ---------------------------------------------------------------- oorlogsstand (snapshot.warStatus)
+  war: {
+    heading: 'War status',
+    sub: 'How long each war has lasted, what it cost and what is paid',
+    enemy: 'Enemy',
+    days: 'Duration',
+    losses: 'Troops lost',
+    ships: 'Ships lost',
+    sieges: 'Sieges won',
+    townSieges: 'Town sieges won',
+    tribute: 'Tribute',
+    usThem: 'you / them',
+    theyPay: (g) => `They pay ${g} a day`,
+    wePay: (g) => `You pay ${g} a day`,
+    daysLeft: (d) => `${d} left`,
+    peaceHeading: 'At peace, tribute running',
+    peaceFor: (d) => `at peace for ${d}`,
   },
 
   // ---------------------------------------------------------------- sessies
@@ -554,7 +584,8 @@ const en = {
     md: {
       lordCols: ['Name', 'Clan', 'Kingdom', 'Relation', 'Leader', 'At war with you', 'Opinion of their ruler', 'Clan tier', 'Traits', 'Notes'],
       tradeCols: ['Good', 'Buy in', 'Buy price', 'Sell in', 'Sell price', 'Margin', 'Valid (days)'],
-      notableCols: ['Name', 'Settlement', 'Occupation', 'Relation', 'Power'],
+      notableCols: ['Name', 'Settlement', 'Occupation', 'Relation', 'Power', 'Recruits'],
+      recruitTroop: (name, tier) => `${name}${tier === null ? '' : ` T${tier}`}`,
       ruler: 'ruler', clanLeader: 'clan leader', yes: 'yes', mercenary: 'mercenary', prisoner: 'prisoner',
     },
     notables: 'Notables in your fiefs',
@@ -563,6 +594,13 @@ const en = {
     settlement: 'Settlement',
     power: 'Power',
     noNotables: 'No notables known.',
+    // Rekruten van een notable (relations.notables[].recruits en canRecruit).
+    recruits: 'Recruits',
+    recruitsOpenOf: (open, total) => `${open} of ${total} available to you`,
+    recruitsTotalOnly: (total) => `${total} in total`,
+    recruitsNone: 'No recruits',
+    recruitTier: (t) => `tier ${t}`,
+    recruitLocked: 'not available to you yet',
     clansByKingdom: 'Clans by kingdom',
     clansSub: 'Leader relation with you and with their ruler',
     withoutKingdom: 'Without a kingdom',
@@ -711,6 +749,14 @@ const en = {
     basisRulers: 'your relation with each kingdom’s ruler',
     propose: (p, c, have) => `Propose ${p} (costs ${c} influence; you have ${have}).`,
     basisPropose: (why) => `policy rating: ${why}`,
+    // Loyaliteit die daalt: de grootste negatieve post en een korte tip (zie loyaltyAdvice in model.js).
+    loyaltyDrop: (fief, loyalty, change, post, value, tip) => `${fief} is losing loyalty (${loyalty}, ${change} a day). Biggest drain: ${post} (${value}). ${tip}`,
+    basisLoyalty: 'the loyalty breakdown of that fief',
+    tipCulture: (culture) => (culture ? `Try a governor of ${culture} culture.` : 'Try a governor whose culture matches the fief.'),
+    tipSecurity: 'Raise security with a bigger garrison or a governor with the right skills.',
+    tipPolicy: 'Check the kingdom policies, or propose a different one.',
+    tipFood: 'Get more food into the fief; starvation drags loyalty down.',
+    tipGeneric: 'Build Festivals and Games, or appoint a governor.',
   },
 
   // ---------------------------------------------------------------- rijkspolitiek (zie politics.js)
@@ -897,6 +943,17 @@ const en = {
       },
       lords: (count) => `Lords (${count})`,
       notables: (count) => `Notables in my fiefs (${count})`,
+      localNotables: (count) => `Notables in the settlement I am in now (${count})`,
+      recruitsNote: 'Recruits is how many of the notable’s recruit slots I can take today out of all slots, followed by the troops I can take (tier as T). A slot opens with the notable’s relation with me.',
+      fiefs: 'Fief breakdown',
+      fiefsNote: 'What adds to or takes from the daily change of each fief, as the game’s tooltip shows it (+ adds, - takes). These lines are left out of the JSON below.',
+      fiefLine: (name, kind, total, lines) => `${name}, ${kind} (total ${total} a day): ${lines}`,
+      wars: 'War status',
+      warsNote: 'Per war: days, troops and ships lost (mine / theirs), sieges won (mine / theirs) and tribute per day. Taken from snapshot.warStatus, which is left out of the JSON below.',
+      warLine: (name, days, losses, ships, sieges, towns, tribute) => [`${name}: at war${days ? ` for ${days} days` : ''}`, losses ? `troops lost ${losses}` : null, ships ? `ships lost ${ships}` : null, sieges ? `sieges won ${sieges}` : null, towns ? `town sieges won ${towns}` : null, tribute || null].filter(Boolean).join('; '),
+      peaceLine: (name, days, tribute) => [`${name}: at peace${days ? ` for ${days} days` : ''}`, tribute || null].filter(Boolean).join('; '),
+      tributeThey: (g, left) => `they pay me ${g} a day${left ? `, ${left} days left` : ''}`,
+      tributeWe: (g, left) => `I pay them ${g} a day${left ? `, ${left} days left` : ''}`,
       politics: 'Kingdom politics',
       politicsNote: 'Clans of my kingdom grouped by their leader’s relations, worked out by the site. A rough reading, not a forecast: the rules for factions and votes are not in the data.',
       politicsGroup: (label, count, strength) => `${label} (${count} ${count === 1 ? 'clan' : 'clans'}, strength ${strength})`,

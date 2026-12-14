@@ -25,6 +25,8 @@ import Collapse from '@mui/material/Collapse';
 import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
+import FiefExplain from '../components/FiefExplain.jsx';
+import { HereNowCard } from '../components/Recruits.jsx';
 import { SectionCard, KV, Row, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, toneColor } from '../components/bits.jsx';
 import {
   GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon,
@@ -122,6 +124,9 @@ export default function Now({ mobile }) {
       </Box>
 
       {fiefs.length ? <FiefsCard fiefs={fiefs} mobile={mobile} onOpen={(f) => setDetail({ kind: 'fief', item: f })} /> : null}
+
+      {/* Notabelen in de nederzetting waar de speler nu is, met hun rekruten (mod a0.4.0). */}
+      {arr(obj(snap.relations).localNotables).length ? <HereNowCard list={obj(snap.relations).localNotables} /> : null}
 
       <Box>
         <Grid container spacing={2}>
@@ -524,6 +529,7 @@ function FiefDialog({ open, f, onClose }) {
           [T.fief.building, txt(f.building, T.fief.nothing), str(f.building) ? null : 'warn'],
         ]} />
       </Box>
+      <FiefExplain f={f} />
       {vil.length ? (
         <Box>
           <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.fief.villages}</Typography>

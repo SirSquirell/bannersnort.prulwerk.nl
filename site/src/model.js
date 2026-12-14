@@ -3,6 +3,7 @@
 import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
+import { loyaltyWhy } from './companions.js';
 
 // Renown waarop een clantier begint (spelregel, niet uit de upload).
 export const TIER_RENOWN = [0, 50, 150, 350, 900, 2350, 4900];
@@ -54,6 +55,29 @@ export function warInfo(snap) {
     } else others.push(w);
   });
   return { kingdom: k, kname, mine, others, hasPairs: has(snap.warPairs) };
+}
+
+// Oorlogsstand uit snapshot.warStatus: per oorlog duur, verliezen, belegeringen en tribute (per dag).
+// `wars`: lopende oorlogen; `peaces`: vrede met nog lopende tribute. null zonder het veld (oude mod).
+// Vrede zonder tribute valt weg. Een veld dat ontbreekt is null.
+export function warStatusView(snap) {
+  if (!Array.isArray(snap.warStatus)) return null;
+  const num = (v) => (plot(v) ? v : null);
+  const money = (v) => (plot(v) && v > 0 ? v : null);
+  const list = arr(snap.warStatus).filter((w) => str(w.name)).slice(0, 60).map((w) => ({
+    name: w.name,
+    atWar: yes(w.atWar),
+    days: num(w.days),
+    peaceDays: num(w.peaceDays),
+    losses: [num(w.ourLosses), num(w.theirLosses)],
+    ships: [num(w.ourShipLosses), num(w.theirShipLosses)],
+    sieges: [num(w.ourSieges), num(w.theirSieges)],
+    townSieges: [num(w.ourTownSieges), num(w.theirTownSieges)],
+    theyPay: money(w.tributeTheyPay),
+    wePay: money(w.tributeWePay),
+    daysLeft: num(w.tributeDaysLeft),
+  }));
+  return { wars: list.filter((w) => w.atWar), peaces: list.filter((w) => !w.atWar && (w.theyPay || w.wePay)) };
 }
 
 /* ---------------------------------------------------------------- waarschuwingen */
@@ -296,7 +320,76 @@ export function standing(rel, limits) {
   return rel > limits.friendAbove ? 'friend' : rel < limits.enemyBelow ? 'enemy' : 'neutral';
 }
 
+/* ---------------------------------------------------------------- opbouw van een leengoed */
+
+// De onderdelen uit snapshot.fiefs[].explain, in vaste volgorde. Elk onderdeel is een lijst
+// {name, value}; het totaal is de som en is de verandering per dag (klopt met loyaltyChange e.d.).
+export const EXPLAIN_KEYS = ['loyalty', 'security', 'food', 'prosperity', 'militia'];
+const MAX_EXPLAIN_LINES = 40;
+
+export function explainView(f) {
+  const ex = obj(obj(f).explain);
+  const out = [];
+  EXPLAIN_KEYS.forEach((key) => {
+    const lines = arr(ex[key]).filter((r) => str(r.name) && plot(r.value)).slice(0, MAX_EXPLAIN_LINES).map((r) => ({ name: r.name, value: r.value }));
+    if (lines.length) out.push({ key, lines, total: lines.reduce((a, r) => a + r.value, 0) });
+  });
+  return out;
+}
+
+// Rekruten van een notable (recruits + canRecruit): slot `index` mag je nemen als index < canRecruit.
+// Zonder canRecruit weten we niet wat open is (open: null). Open slots staan voorop.
+export function recruitInfo(x) {
+  const o = obj(x);
+  const can = isNum(o.canRecruit) ? o.canRecruit : null;
+  const rows = arr(o.recruits).filter((r) => str(r.name)).slice(0, 12).map((r, i) => {
+    const index = isNum(r.index) ? r.index : i;
+    return { name: r.name, tier: plot(r.tier) ? r.tier : null, index, open: can === null ? null : index < can };
+  });
+  rows.sort((a, b) => (b.open === true) - (a.open === true) || a.index - b.index);
+  return { rows, total: rows.length, open: can === null ? null : rows.filter((r) => r.open).length };
+}
+
 /* ---------------------------------------------------------------- advies */
+
+// De grootste negatieve post van de loyaliteit van een leengoed: uit explain.loyalty, bij een oudere
+// upload uit loyaltyWhy. null als er geen negatieve post is.
+function worstLoyaltyPost(f) {
+  const ex = explainView(f).find((e) => e.key === 'loyalty');
+  const lines = ex ? ex.lines : loyaltyWhy(f);
+  let worst = null;
+  lines.forEach((r) => { if (r.value < 0 && (!worst || r.value < worst.value)) worst = r; });
+  return worst;
+}
+
+// Korte tip bij een post, op trefwoord in de naam (de namen komen uit het spel, in de taal van de speler;
+// een onbekende naam krijgt de algemene tip).
+function loyaltyTip(post, f) {
+  const k = post.name.toLowerCase();
+  const A = T.advice;
+  if (/cultur/.test(k)) return A.tipCulture(str(f.culture));
+  if (/polic/.test(k)) return A.tipPolicy;
+  if (/secur/.test(k)) return A.tipSecurity;
+  if (/food|starv|hunger/.test(k)) return A.tipFood;
+  return A.tipGeneric;
+}
+
+// Het leengoed met dalende loyaliteit onder 50 en de laagste loyaliteit, met de grootste negatieve post.
+export function loyaltyAdvice(snap) {
+  const list = arr(snap.fiefs)
+    .filter((f) => str(f.name) && isNum(f.loyalty) && isNum(f.loyaltyChange) && f.loyaltyChange < 0 && f.loyalty < 50)
+    .sort((a, b) => a.loyalty - b.loyalty);
+  for (const f of list) {
+    const post = worstLoyaltyPost(f);
+    if (post) {
+      return {
+        text: T.advice.loyaltyDrop(f.name, n(f.loyalty), signed(f.loyaltyChange, 1), post.name, signed(post.value, 1), loyaltyTip(post, f)),
+        basis: T.advice.basisLoyalty,
+      };
+    }
+  }
+  return null;
+}
 
 const joinNames = (list) => list.join(', ');
 
@@ -318,6 +411,10 @@ export function advice(snap) {
   // 1. Openstaande besluiten.
   const decisions = strs(snap.decisions);
   if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
+
+  // 1b. Een leengoed waarvan de loyaliteit daalt: de grootste post en een tip.
+  const drop = loyaltyAdvice(snap);
+  if (drop) out.push(drop);
 
   // 2. Het slechtste actieve beleid intrekken.
   const pv = policyView(snap);

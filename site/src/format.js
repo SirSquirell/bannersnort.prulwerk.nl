@@ -15,6 +15,8 @@ export const str = (v) => (typeof v === 'string' && v ? v : null);
 export const plot = (v) => isNum(v) && Math.abs(v) < 1e15;
 // Een vlag uit de data telt alleen als hij echt true is ("yes" of 1 is geen ja).
 export const yes = (v) => v === true;
+// Enumnaam uit het spel (GangLeader, RuralNotable) met spaties; null als er geen tekst is.
+export const words = (v) => (typeof v === 'string' && v ? v.replace(/([a-z])([A-Z])/g, '$1 $2') : null);
 // Percentage voor een balk, altijd tussen 0 en 100.
 export const pct = (v) => Math.max(0, Math.min(100, v));
 export const sum = (list, f) => list.reduce((s, x) => { const v = f(x); return s + (isNum(v) ? v : 0); }, 0);

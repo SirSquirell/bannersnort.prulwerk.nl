@@ -1298,6 +1298,35 @@
      "governor": "Odval Coalbiter",
      "building": "Fairgrounds",
      "underSiege": false,
+     "explain": {
+      "loyalty": [
+        {"name": "Owner culture", "value": -1},
+        {"name": "Policy: Senate", "value": -0.5},
+        {"name": "Governor perks", "value": 0.3},
+        {"name": "Project: Festivals and Games", "value": 0.4}
+      ],
+      "security": [
+        {"name": "Governor perks", "value": 0.4},
+        {"name": "Garrison size", "value": 0.3},
+        {"name": "Nearby looters", "value": -0.3}
+      ],
+      "food": [
+        {"name": "Village production", "value": 12},
+        {"name": "Population", "value": -19.5},
+        {"name": "Garrison", "value": -1.5}
+      ],
+      "prosperity": [
+        {"name": "Village hearths", "value": 2},
+        {"name": "Governor perks", "value": 0.8},
+        {"name": "Trade", "value": 0.6},
+        {"name": "Food shortage", "value": -0.3}
+      ],
+      "militia": [
+        {"name": "Village hearths", "value": 1.2},
+        {"name": "Governor perks", "value": 0.5},
+        {"name": "Low loyalty", "value": -0.4}
+      ]
+     },
      "villages": [
       {
        "name": "Canoros",
@@ -1338,6 +1367,30 @@
      "governor": null,
      "building": null,
      "underSiege": false,
+     "explain": {
+      "loyalty": [
+        {"name": "Owner culture", "value": -1},
+        {"name": "Low security", "value": -0.4},
+        {"name": "Policy: Senate", "value": -0.5}
+      ],
+      "security": [
+        {"name": "Garrison size", "value": 0.2},
+        {"name": "Nearby looters", "value": -0.5},
+        {"name": "No governor", "value": -0.2}
+      ],
+      "food": [
+        {"name": "Bound villages", "value": 6.5},
+        {"name": "Garrison", "value": -2.5}
+      ],
+      "prosperity": [
+        {"name": "Village hearths", "value": 0.8},
+        {"name": "Low security", "value": -0.2}
+      ],
+      "militia": [
+        {"name": "Base growth", "value": 0.9},
+        {"name": "Low loyalty", "value": -0.5}
+      ]
+     },
      "villages": []
     }
    ],
@@ -1438,6 +1491,12 @@
      "faction": "Aserai"
     }
    ],
+   "warStatus": [
+    {"id": "khuzait", "name": "Khuzait Khanate", "atWar": true, "days": 84, "ourLosses": 212, "theirLosses": 540, "ourShipLosses": 0, "theirShipLosses": 0, "ourSieges": 1, "theirSieges": 0, "ourTownSieges": 0, "theirTownSieges": 1, "peaceDays": 0, "tributeTheyPay": 0, "tributeWePay": 0, "tributeDaysLeft": 0},
+    {"id": "aserai", "name": "Aserai", "atWar": true, "days": 31, "ourLosses": 40, "theirLosses": 95, "ourShipLosses": 2, "theirShipLosses": 5, "ourSieges": 0, "theirSieges": 0, "ourTownSieges": 0, "theirTownSieges": 0, "peaceDays": 0, "tributeTheyPay": 0, "tributeWePay": 0, "tributeDaysLeft": 0},
+    {"id": "vlandia", "name": "Vlandia", "atWar": false, "days": 0, "ourLosses": 0, "theirLosses": 0, "ourShipLosses": 0, "theirShipLosses": 0, "ourSieges": 0, "theirSieges": 0, "ourTownSieges": 0, "theirTownSieges": 0, "peaceDays": 18, "tributeTheyPay": 150, "tributeWePay": 0, "tributeDaysLeft": 22},
+    {"id": "sturgia", "name": "Sturgia", "atWar": false, "days": 0, "ourLosses": 0, "theirLosses": 0, "ourShipLosses": 0, "theirShipLosses": 0, "ourSieges": 0, "theirSieges": 0, "ourTownSieges": 0, "theirTownSieges": 0, "peaceDays": 40, "tributeTheyPay": 0, "tributeWePay": 80, "tributeDaysLeft": 9}
+   ],
    "relations": {
     "friends": [
      {
@@ -1505,12 +1564,17 @@
     "limits": { "friendAbove": 50, "enemyBelow": -50 },
     "counts": { "friends": 2, "neutral": 18, "enemies": 2 },
     "notables": [
-     { "name": "Odval Coalbiter", "settlement": "Lycaron", "relation": 24, "power": 310, "occupation": "Merchant" },
-     { "name": "Tarkhan the Smith", "settlement": "Lycaron", "relation": 8, "power": 180, "occupation": "Artisan" },
-     { "name": "Black Ostric", "settlement": "Lycaron", "relation": -12, "power": 140, "occupation": "GangLeader" },
-     { "name": "Pallos", "settlement": "Ilvia", "relation": 15, "power": 95, "occupation": "Headman" },
-     { "name": "Aenima", "settlement": "Ilvia", "relation": 3, "power": 60, "occupation": "RuralNotable" },
-     { "name": "Corvos", "settlement": "Usek", "relation": -4, "power": 70, "occupation": "Headman" }
+     {"name": "Odval Coalbiter", "settlement": "Lycaron", "relation": 24, "power": 310, "occupation": "Merchant", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}, {"name": "Imperial Menavliaton", "tier": 3, "index": 4}, {"name": "Imperial Legionary", "tier": 4, "index": 5}], "canRecruit": 5},
+     {"name": "Tarkhan the Smith", "settlement": "Lycaron", "relation": 8, "power": 180, "occupation": "Artisan", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}], "canRecruit": 2},
+     {"name": "Black Ostric", "settlement": "Lycaron", "relation": -12, "power": 140, "occupation": "GangLeader", "recruits": [{"name": "Looter", "tier": 1, "index": 0}, {"name": "Mercenary Bandit", "tier": 2, "index": 1}, {"name": "Imperial Brigand", "tier": 3, "index": 2}], "canRecruit": 0},
+     {"name": "Pallos", "settlement": "Ilvia", "relation": 15, "power": 95, "occupation": "Headman", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}, {"name": "Imperial Menavliaton", "tier": 3, "index": 4}], "canRecruit": 4},
+     {"name": "Aenima", "settlement": "Ilvia", "relation": 3, "power": 60, "occupation": "RuralNotable", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}], "canRecruit": 1},
+     {"name": "Corvos", "settlement": "Usek", "relation": -4, "power": 70, "occupation": "Headman", "recruits": [{"name": "Battanian Volunteer", "tier": 1, "index": 0}, {"name": "Battanian Trained Warrior", "tier": 2, "index": 1}, {"name": "Battanian Skirmisher", "tier": 2, "index": 2}], "canRecruit": 0}
+    ],
+    "localNotables": [
+     {"name": "Odval Coalbiter", "settlement": "Lycaron", "relation": 24, "power": 310, "occupation": "Merchant", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}, {"name": "Imperial Menavliaton", "tier": 3, "index": 4}, {"name": "Imperial Legionary", "tier": 4, "index": 5}], "canRecruit": 5},
+     {"name": "Tarkhan the Smith", "settlement": "Lycaron", "relation": 8, "power": 180, "occupation": "Artisan", "recruits": [{"name": "Imperial Recruit", "tier": 1, "index": 0}, {"name": "Imperial Trained Infantryman", "tier": 2, "index": 1}, {"name": "Imperial Trained Archer", "tier": 2, "index": 2}, {"name": "Imperial Veteran Infantryman", "tier": 3, "index": 3}], "canRecruit": 2},
+     {"name": "Black Ostric", "settlement": "Lycaron", "relation": -12, "power": 140, "occupation": "GangLeader", "recruits": [{"name": "Looter", "tier": 1, "index": 0}, {"name": "Mercenary Bandit", "tier": 2, "index": 1}, {"name": "Imperial Brigand", "tier": 3, "index": 2}], "canRecruit": 0}
     ]
    },
    "world": {
