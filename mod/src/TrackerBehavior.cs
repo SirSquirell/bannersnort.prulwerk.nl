@@ -34,16 +34,21 @@ namespace BannerSnort
         private static string _trimLoggedFor; // sessie-id: één logregel per sessie
 
         /// <summary>
-        /// Optionele snapshot-lijsten die Trim weghaalt als de payload na events en dagpunten nog boven
-        /// MaxPayloadBytes zit, in deze volgorde (minst belangrijk eerst; sinds 0.5.0).
+        /// Optionele snapshot-lijsten die Trim weghaalt als de payload boven MaxPayloadBytes zit, minst
+        /// belangrijk eerst. DropFirst gaat vóór de events en dagpunten (die zijn bij de dienst weg als ze
+        /// eruit gaan), DropLast pas daarna (sinds 0.5.0).
         /// </summary>
-        private static readonly string[] DropWhenTooBig =
+        private static readonly string[] DropFirst =
         {
             "snapshot.world.towns",
             "snapshot.world.issues",
             "snapshot.world.tournaments",
             "snapshot.captives",
-            "snapshot.marriage.candidates",
+            "snapshot.marriage.candidates"
+        };
+
+        private static readonly string[] DropLast =
+        {
             "snapshot.world.wanderers",
             "snapshot.policyInfo",
             "snapshot.world.trade"
@@ -274,8 +279,9 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// Houdt de upload onder MaxPayloadBytes: eerst de oudste events eruit, daarna de oudste
-        /// dagpunten. Raakt alleen de payload, niet de sessie in het geheugen.
+        /// Houdt de upload onder MaxPayloadBytes: eerst de lichte optionele lijsten (DropFirst), dan de
+        /// oudste events, de oudste dagpunten en tot slot DropLast. Raakt alleen de payload, niet de sessie
+        /// in het geheugen.
         /// </summary>
         private static string Trim(JObject payload)
         {
@@ -288,6 +294,10 @@ namespace BannerSnort
             var events = (JArray)session["events"];
             var series = (JArray)session["series"];
             int droppedEvents = 0, droppedPoints = 0;
+            var droppedBlocks = new List<string>();
+            // Eerst de optionele snapshot-lijsten die bij de volgende upload toch opnieuw komen; de events
+            // en dagpunten zijn de geschiedenis van de sessie en verdwijnen bij de dienst voorgoed.
+            DropBlocks(payload, DropFirst, droppedBlocks, ref size);
             while (size > MaxPayloadBytes && events.Count > 0)
             {
                 size -= Encoding.UTF8.GetByteCount(events[0].ToString(Formatting.None)) + 1;
@@ -300,27 +310,36 @@ namespace BannerSnort
                 series.RemoveAt(0);
                 droppedPoints++;
             }
+            // Nog steeds te groot: de zwaardere lijsten die de site wel mist (wanderers, beleid, handel).
+            DropBlocks(payload, DropLast, droppedBlocks, ref size);
+
+            // Eén keer serialiseren aan het eind (niet per stap: dat is ~350 kB per keer op de game-thread).
             json = payload.ToString(Formatting.None);
-
-            // Nog te groot (bv. veel trade rumors en veel fiefs met explain): dan de optionele lijsten uit
-            // de snapshot, minst belangrijke eerst. Alle velden zijn optioneel; de site kan zonder.
-            var droppedBlocks = new List<string>();
-            foreach (var path in DropWhenTooBig)
-            {
-                if (Encoding.UTF8.GetByteCount(json) <= MaxPayloadBytes) break;
-                var token = payload.SelectToken(path);
-                if (token == null || !(token.Parent is JProperty prop)) continue;
-                prop.Remove();
-                droppedBlocks.Add(path.Substring("snapshot.".Length));
-                json = payload.ToString(Formatting.None);
-            }
-
-            var line = "payload trimmed from " + original / 1024 + " kB to " + Encoding.UTF8.GetByteCount(json) / 1024 +
+            var final = Encoding.UTF8.GetByteCount(json);
+            var line = "payload trimmed from " + original / 1024 + " kB to " + final / 1024 +
                        " kB: dropped " + droppedEvents + " oldest events and " + droppedPoints + " oldest daily points" +
                        (droppedBlocks.Count > 0 ? " and " + string.Join(", ", droppedBlocks) : "");
             var sid = (string)session["id"];
             if (sid != _trimLoggedFor) { _trimLoggedFor = sid; Log.Info(line); }
+            if (final > MaxPayloadBytes) Log.Info("payload still " + final / 1024 + " kB after trimming; the service may refuse it");
             return json;
+        }
+
+        /// <summary>
+        /// Haalt de genoemde snapshot-lijsten weg zolang size boven MaxPayloadBytes zit, en trekt hun
+        /// grootte (plus de komma) af. De schatting is per blok, de echte grootte telt Trim aan het eind.
+        /// </summary>
+        private static void DropBlocks(JObject payload, string[] paths, List<string> dropped, ref int size)
+        {
+            foreach (var path in paths)
+            {
+                if (size <= MaxPayloadBytes) return;
+                var token = payload.SelectToken(path);
+                if (token == null || !(token.Parent is JProperty prop)) continue;
+                size -= Encoding.UTF8.GetByteCount(prop.ToString(Formatting.None)) + 1;
+                prop.Remove();
+                dropped.Add(path.Substring("snapshot.".Length));
+            }
         }
 
         // ------------------------------------------------------------------ gebeurtenissen
