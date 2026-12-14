@@ -20,7 +20,7 @@ const MAX_PORTRAIT = 60 * 1024;         // bytes JPEG
 const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
-const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo'];
+const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives'];
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
@@ -274,7 +274,8 @@ const CLAN_ROLES = ['ruler', 'vassal', 'mercenary', 'none'];
 
 // Blokken die helemaal door de dienst worden opgeschoond: alleen bekende velden blijven over.
 // Geen object (of een lijst waar een lijst hoort) → het blok gaat weg, de rest van de upload blijft.
-const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo };
+const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo,
+  prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives };
 
 function cleanSnapshot(snap) {
   const fleet = cleanFleet(snap.fleet);
@@ -409,6 +410,9 @@ const TRAITS = 'traits';
 const NN = 'nonneg';        // eindig getal >= 0
 const INT10 = 'int10';      // geheel getal van 0 tot en met 10
 const RECRUITS = 'recruits';
+const INT = 'int';          // geheel getal (veilig)
+const NNINT = 'nnint';      // geheel getal >= 0
+const intRange = (lo, hi) => ({ lo, hi });   // geheel getal van lo tot en met hi
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function pick(o, fields) {
@@ -423,6 +427,9 @@ function pick(o, fields) {
     else if (t === NN) { if (finite(v) && v >= 0) out[f] = v; }
     else if (t === INT10) { if (Number.isInteger(v) && v >= 0 && v <= 10) out[f] = v; }
     else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
+    else if (t === INT) { if (Number.isSafeInteger(v)) out[f] = v; }
+    else if (t === NNINT) { if (Number.isSafeInteger(v) && v >= 0) out[f] = v; }
+    else if (typeof t === 'object') { if (Number.isInteger(v) && v >= t.lo && v <= t.hi) out[f] = v; }
     else if (typeof v === 'string') out[f] = v.slice(0, t);
   }
   return out;
@@ -463,7 +470,7 @@ const MAX_POLICIES = 100;
 
 const F_TOP = { name: 80, faction: 80, value: NUM };
 const F_LORD = { name: 80, clan: 80, clanId: ID, kingdom: 80, kingdomId: ID, relation: NUM, relationWithRuler: NUM,
-  isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM, traits: TRAITS };
+  isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM, traits: TRAITS, age: intRange(0, 150) };
 const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80, recruits: RECRUITS, canRecruit: INT10 };
 const F_KINGDOM = { name: 80, id: ID, rulerName: 80, rulingClan: 80, strength: NUM, fiefs: NUM, clans: NUM };
 const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM, fiefs: NUM, leader: 80,
@@ -551,7 +558,53 @@ function cleanWorld(w) {
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
     wanderers: cleanWanderers(w.wanderers),
     trade: cleanTrade(w.trade),
+    tournaments: pickList(w.tournaments, MAX_TOURNAMENTS, F_TOURNAMENT),
+    issues: pickList(w.issues, MAX_ISSUES, F_ISSUE),
+    towns: cleanTowns(w.towns),
+    workshopSlots: pick(w.workshopSlots, { owned: intRange(0, 50), max: intRange(0, 50) }),
   });
+}
+
+// Huwelijk (snapshot.marriage): { married, spouse, candidates: hooguit 40 }. Zonder geldig object valt het blok weg.
+const MAX_MARRIAGE_CANDIDATES = 40;
+const F_CANDIDATE = { name: 80, clan: 80, clanId: ID, kingdomId: ID, age: intRange(0, 150), relation: intRange(-100, 100),
+  clanTier: INT10, traits: TRAITS };
+function cleanMarriage(m) {
+  if (!isObj(m)) return undefined;
+  return defined({ ...pick(m, { married: BOOL, spouse: 80 }), candidates: pickList(m.candidates, MAX_MARRIAGE_CANDIDATES, F_CANDIDATE) });
+}
+
+// Gevangen lords (snapshot.captives): hooguit 60. Losgeld een geheel getal >= 0.
+const MAX_CAPTIVES = 60;
+const F_CAPTIVE = { name: 80, clan: 80, clanId: ID, kingdomId: ID, heldBy: 80, heldByFaction: 80, heldByFactionId: ID,
+  inSettlement: BOOL, ownClan: BOOL, heldByYou: BOOL, ransom: NNINT };
+function cleanCaptives(list) {
+  return pickList(list, MAX_CAPTIVES, F_CAPTIVE);
+}
+
+// Gevangen helden in je eigen party (snapshot.prisonerHeroes): hooguit 40, alleen deze velden.
+const MAX_PRISONER_HEROES = 40;
+function cleanPrisonerHeroes(list) {
+  return pickList(list, MAX_PRISONER_HEROES, { name: 80, faction: 80, ransom: NNINT });
+}
+
+// Wereldblokken tournaments, issues, towns en workshopSlots (zie cleanWorld).
+const MAX_TOURNAMENTS = 30;
+const MAX_ISSUES = 60;
+const MAX_TOWNS = 60;
+const MAX_TOWN_VILLAGES = 12;
+const MAX_TOWN_WORKSHOPS = 8;
+const F_TOURNAMENT = { town: 80, townId: ID, prize: 80, prizeValue: NNINT, hostile: BOOL };
+const F_ISSUE = { title: 80, giver: 80, settlement: 80, settlementId: ID, relation: INT, isLord: BOOL };
+const F_VILLAGE = { name: 80, produces: 80 };
+const F_WORKSHOP = { type: 80, owner: 80, forSale: BOOL, price: NNINT, mine: BOOL };
+function cleanTowns(list) {
+  if (!Array.isArray(list)) return undefined;
+  return list.slice(0, MAX_TOWNS).filter(isObj).map((x) => defined({
+    ...pick(x, { town: 80, townId: ID }),
+    villages: pickList(x.villages, MAX_TOWN_VILLAGES, F_VILLAGE),
+    workshops: pickList(x.workshops, MAX_TOWN_WORKSHOPS, F_WORKSHOP),
+  }));
 }
 
 function cleanPolicyInfo(list) {

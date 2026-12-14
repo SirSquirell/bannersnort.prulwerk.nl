@@ -456,6 +456,114 @@ assert.equal(wd.length, 60 - 3, 'hooguit 60 invoeritems, daarna vallen er 3 niet
 assert.equal(wd.at(-1).skills.length, 8, 'hooguit 8 skills');
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { wanderers: 'tekst' } } });
 assert.ok(!('wanderers' in st.data.snapshot.world), 'wanderers in verkeerde vorm weg');
+// lords[].age: geheel getal 0..150
+st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { lords: [{ ...lordOk, age: 150 }, { name: 'a0', age: 0 }, { name: 'a1', age: 151 },
+  { name: 'a2', age: -1 }, { name: 'a3', age: 30.5 }, { name: 'a4', age: '30' }, { name: 'a5', age: null }, { name: 'a6', age: Infinity }] } } });
+const ageLords = st.data.snapshot.relations.lords;
+assert.deepEqual(ageLords[0], { ...lordOk, age: 150 }, 'age 150 mag');
+assert.deepEqual(ageLords[1], { name: 'a0', age: 0 }, 'age 0 mag');
+assert.deepEqual(ageLords.slice(2), ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map((name) => ({ name })), 'age buiten bereik, niet geheel of geen getal valt weg');
+
+// snapshot.marriage: veldvormen, hooguit 40 kandidaten, blok in verkeerde vorm weg
+const candOk = { name: 'Lady', clan: 'Clan B', clanId: 'clan_b', kingdomId: 'vlandia', age: 24, relation: -100, clanTier: 3,
+  traits: { honor: 1, mercy: -3, valor: 5, extra: 9 } };
+st = await ingestAt({ snapshot: { key: { day: 2 }, marriage: { married: false, spouse: 5, extra: 'weg', candidates: [candOk,
+  { name: 'x'.repeat(90), clan: 5, clanId: 'Bad Id', kingdomId: null, age: 200, relation: 101, clanTier: 11, traits: 'x', html: '<b>' },
+  { name: 'rel0', age: 0, relation: 0, clanTier: 0 }, 'raar', null, [1], ...many(50, (i) => ({ name: `c${i}` }))] } } });
+const mar = st.data.snapshot.marriage;
+assert.deepEqual(Object.keys(mar).sort(), ['candidates', 'married'], 'marriage: onbekende sleutel en spouse als getal weg, married:false blijft');
+assert.equal(mar.married, false);
+assert.deepEqual(mar.candidates[0], { ...candOk, traits: { honor: 1, mercy: -3 } }, 'kandidaat: relatie -100 mag, traits opgeschoond');
+assert.deepEqual(mar.candidates[1], { name: 'x'.repeat(80) }, 'kandidaat: foute velden weg, naam hooguit 80');
+assert.deepEqual(mar.candidates[2], { name: 'rel0', age: 0, relation: 0, clanTier: 0 }, 'kandidaat: nul is een echte waarde');
+// eerst afgekapt op 40 invoerelementen (6 vaste, dan c0 t/m c33), daarna vallen de 3 niet-objecten weg
+assert.equal(mar.candidates.length, 37, 'hooguit 40 kandidaten');
+assert.equal(mar.candidates.at(-1).name, 'c33', 'de eerste 40 invoerelementen');
+st = await ingestAt({ snapshot: { key: { day: 2 }, marriage: { married: true, spouse: 'S'.repeat(90) } } });
+assert.deepEqual(st.data.snapshot.marriage, { married: true, spouse: 'S'.repeat(80) }, 'spouse hooguit 80, candidates mag ontbreken');
+st = await ingestAt({ snapshot: { key: { day: 2 }, marriage: { married: 'ja', candidates: 'tekst' } } });
+assert.deepEqual(st.data.snapshot.marriage, {}, 'married als tekst en candidates als tekst weg');
+for (const bad of ['tekst', [1], 5, null]) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, marriage: bad } });
+  assert.ok(!('marriage' in st.data.snapshot), `marriage als ${JSON.stringify(bad)} valt weg`);
+}
+
+// snapshot.captives en prisonerHeroes[].ransom
+const capOk = { name: 'Lord C', clan: 'Clan C', clanId: 'clan_c', kingdomId: 'empire', heldBy: 'Party X', heldByFaction: 'Empire',
+  heldByFactionId: 'empire', inSettlement: false, ownClan: true, heldByYou: true, ransom: 1200 };
+st = await ingestAt({ snapshot: { key: { day: 2 }, captives: [capOk,
+  { name: 7, clanId: 'BAD', kingdomId: 3, heldBy: ['x'], heldByFactionId: '<x>', inSettlement: 'ja', ownClan: 1, heldByYou: null, ransom: -5, extra: 1 },
+  { name: 'r0', ransom: 0 }, { name: 'r1', ransom: 1.5 }, { name: 'r2', ransom: '10' }, { name: 'r3', ransom: Infinity }, 'raar', null,
+  ...many(70, (i) => ({ name: `c${i}` }))] } });
+const caps = st.data.snapshot.captives;
+assert.deepEqual(caps[0], capOk, 'geldige gevangene komt ongewijzigd door, false blijft false');
+assert.deepEqual(caps[1], {}, 'gevangene: alle foute velden weg');
+assert.deepEqual(caps.slice(2, 6), [{ name: 'r0', ransom: 0 }, { name: 'r1' }, { name: 'r2' }, { name: 'r3' }], 'losgeld: 0 mag, kommagetal, tekst en Infinity weg');
+// eerst afgekapt op 60 invoerelementen (8 vaste, dan c0 t/m c51), daarna vallen de 2 niet-objecten weg
+assert.equal(caps.length, 58, 'hooguit 60 gevangenen');
+assert.equal(caps.at(-1).name, 'c51', 'de eerste 60 invoerelementen');
+for (const bad of ['tekst', {}, 5]) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, captives: bad } });
+  assert.ok(!('captives' in st.data.snapshot), `captives als ${JSON.stringify(bad)} valt weg`);
+}
+st = await ingestAt({ snapshot: { key: { day: 2 }, prisonerHeroes: [{ name: 'P', faction: 'Vlandia', ransom: 500, secret: 1 },
+  { name: 'Q', ransom: -1 }, { name: 'R', ransom: 2.5 }, 'raar', ...many(50, (i) => ({ name: `p${i}` }))] } });
+const ph = st.data.snapshot.prisonerHeroes;
+assert.deepEqual(ph.slice(0, 3), [{ name: 'P', faction: 'Vlandia', ransom: 500 }, { name: 'Q' }, { name: 'R' }], 'prisonerHeroes: ransom >= 0 en geheel, onbekend veld weg');
+// eerst afgekapt op 40 invoerelementen (4 vaste, dan p0 t/m p35), daarna valt 1 niet-object weg
+assert.equal(ph.length, 39, 'hooguit 40 gevangen helden');
+assert.equal(ph.at(-1).name, 'p35', 'de eerste 40 invoerelementen');
+st = await ingestAt({ snapshot: { key: { day: 2 }, prisonerHeroes: 'tekst' } });
+assert.ok(!('prisonerHeroes' in st.data.snapshot), 'prisonerHeroes als tekst valt weg');
+
+// world.tournaments, issues, towns, workshopSlots
+const tourOk = { town: 'Pravend', townId: 'pravend', prize: 'Sword', prizeValue: 900, hostile: true };
+const issueOk = { title: 'Help', giver: 'Bob', settlement: 'Pravend', settlementId: 'pravend', relation: -250, isLord: true };
+const townOk = { town: 'Pravend', townId: 'pravend',
+  villages: [{ name: 'V', produces: 'Grain' }, ...many(14, (i) => ({ name: `v${i}` }))],
+  workshops: [{ type: 'Smithy', owner: 'Bob', forSale: true, price: 3000, mine: false }, ...many(10, (i) => ({ type: `w${i}` }))] };
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: {
+  tournaments: [{ ...tourOk, x: 1 }, { town: 3, townId: 'Bad Id', prize: 'p'.repeat(90), prizeValue: -1, hostile: 'yes' }, { prizeValue: 1.5 }, 'raar', null,
+    ...many(40, (i) => ({ town: `t${i}` }))],
+  issues: [{ ...issueOk, extra: 1 }, { title: 5, giver: 'g'.repeat(90), settlementId: 'A B', relation: 1.5, isLord: 'x' }, { relation: '5' },
+    ...many(70, (i) => ({ title: `i${i}` }))],
+  towns: [{ ...townOk, villages: [{ name: 'V', produces: 'Grain', x: 1 }, ...townOk.villages.slice(1)],
+      workshops: [{ ...townOk.workshops[0], z: 1 }, ...townOk.workshops.slice(1)] },
+    { town: 5, townId: 'X Y', villages: 'tekst', workshops: [{ type: 'T', price: -1, forSale: 'ja' }, 'raar'] },
+    { town: 'Leeg', townId: 'leeg', villages: [], workshops: {} }, 'raar', null, ...many(70, (i) => ({ town: `t${i}` }))],
+  workshopSlots: { owned: 3, max: 8, x: 1 } } } });
+let wo = st.data.snapshot.world;
+assert.deepEqual(wo.tournaments[0], tourOk, 'toernooi: geldig komt door, onbekend veld weg');
+assert.deepEqual(wo.tournaments[1], { prize: 'p'.repeat(80) }, 'toernooi: foute velden weg, prijs hooguit 80');
+assert.deepEqual(wo.tournaments[2], {}, 'toernooi: prizeValue als kommagetal weg');
+// eerst afgekapt op 30 invoerelementen (5 vaste, dan t0 t/m t24), daarna vallen de 2 niet-objecten weg
+assert.equal(wo.tournaments.length, 28, 'hooguit 30 toernooien');
+assert.equal(wo.tournaments.at(-1).town, 't24', 'de eerste 30 invoerelementen');
+assert.deepEqual(wo.issues[0], issueOk, 'quest: geldig komt door (relatie is een geheel getal zonder grens)');
+assert.deepEqual(wo.issues[1], { giver: 'g'.repeat(80) }, 'quest: foute velden weg');
+assert.deepEqual(wo.issues[2], {}, 'quest: relatie als tekst weg');
+assert.equal(wo.issues.length, 60, 'hooguit 60 quests');
+assert.equal(wo.issues.at(-1).title, 'i56', 'de eerste 60 invoerelementen (3 vaste, dan i0 t/m i56)');
+assert.equal(wo.towns[0].villages.length, 12, 'hooguit 12 dorpen per stad');
+assert.deepEqual(wo.towns[0].villages[0], { name: 'V', produces: 'Grain' }, 'dorp: onbekend veld weg');
+assert.equal(wo.towns[0].villages.at(-1).name, 'v10', 'de eerste 12 dorpen (V, dan v0 t/m v10)');
+assert.equal(wo.towns[0].workshops.length, 8, 'hooguit 8 werkplaatsen per stad');
+assert.deepEqual(wo.towns[0].workshops[0], { type: 'Smithy', owner: 'Bob', forSale: true, price: 3000, mine: false }, 'werkplaats: geldig komt door, mine:false blijft');
+assert.equal(wo.towns[0].workshops.at(-1).type, 'w6', 'de eerste 8 werkplaatsen (Smithy, dan w0 t/m w6)');
+assert.deepEqual(wo.towns[0].town + wo.towns[0].townId, 'Pravendpravend');
+assert.deepEqual(wo.towns[1], { workshops: [{ type: 'T' }] }, 'stad: foute velden, dorpen als tekst en negatieve prijs weg');
+assert.deepEqual(wo.towns[2], { town: 'Leeg', townId: 'leeg', villages: [] }, 'stad: lege lijst blijft, workshops als object weg');
+// eerst afgekapt op 60 invoerelementen (5 vaste, dan t0 t/m t54), daarna vallen de 2 niet-objecten weg
+assert.equal(wo.towns.length, 58, 'hooguit 60 steden');
+assert.equal(wo.towns.at(-1).town, 't54', 'de eerste 60 invoerelementen');
+assert.deepEqual(wo.workshopSlots, { owned: 3, max: 8 }, 'workshopSlots: onbekend veld weg');
+for (const [slots, want] of [[{ owned: 51, max: -1 }, {}], [{ owned: 0, max: 50 }, { owned: 0, max: 50 }], [{ owned: '3', max: 2.5 }, {}]]) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, world: { workshopSlots: slots } } });
+  assert.deepEqual(st.data.snapshot.world.workshopSlots, want, `workshopSlots ${JSON.stringify(slots)}`);
+}
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { tournaments: 'tekst', issues: {}, towns: 5, workshopSlots: 'tekst' } } });
+assert.deepEqual(st.data.snapshot.world, {}, 'world-blokken in verkeerde vorm vallen weg');
+
 // trade: goed komt door, fout valt weg, grenzen gelden
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: {
   items: [{ id: 'grain', name: 'Grain', x: 1 }, { id: 'Bad Id', name: 'x' }, { id: 'fish', name: 'f'.repeat(90) }, 'raar', null,
@@ -604,10 +712,12 @@ for (const role of ['ruler', 'vassal', 'none']) {
 {
   const heavy = { key: { day: 3 }, hero: { name: 'Adwa' }, relations: { friends: [{ name: 'F', value: 1 }], lords: [lordOk], notables: [{ name: 'N' }], localNotables: [{ name: 'L', canRecruit: 2 }], counts: { friends: 1 } },
     world: { kingdoms: [{ id: 'vlandia' }] }, policyInfo: [{ id: 'p1' }], finance: { dailyChange: 5 },
-    party: { troops: 30, capacity: 500, cargo: [{ item: 'grain', name: 'Grain', count: 4 }] } };
+    party: { troops: 30, capacity: 500, cargo: [{ item: 'grain', name: 'Grain', count: 4 }] },
+    marriage: { married: false, candidates: [{ name: 'Lady', age: 20 }] }, captives: [{ name: 'Cap', ransom: 5 }],
+    prisonerHeroes: [{ name: 'Pris', ransom: 7 }] };
   const sess = (id, campaignId) => ({ ...upload().session, id, campaignId, startedAt: Math.floor(Date.now() / 1000) - 50 });
   const dataOf = (page, id) => JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(page, id).data);
-  const isHeavy = (d) => !!(d.snapshot.world && d.snapshot.policyInfo && d.snapshot.relations.lords && d.snapshot.relations.notables);
+  const isHeavy = (d) => !!(d.snapshot.world && d.snapshot.policyInfo && d.snapshot.relations.lords && d.snapshot.relations.notables && d.snapshot.marriage && d.snapshot.captives);
   const up = async (page, key, vh, id, campaignId = 'c1') => {
     sqlite.prepare('UPDATE pages SET last_upload_at = 0 WHERE id = ?').run(page);
     const res = await call('POST', '/v1/ingest', { auth: key, body: upload({ page, viewHash: vh, session: sess(id, campaignId), snapshot: heavy }) });
@@ -634,11 +744,16 @@ for (const role of ['ruler', 'vassal', 'none']) {
   assert.equal(a.snapshot.hero.name, 'Adwa');
   const b = dataOf(PAGE, 'HEAVY-B-0001');
   assert.equal(b.snapshot.party.cargo.length, 1, 'nieuwste sessie houdt party.cargo');
+  assert.equal(a.snapshot.marriage, undefined, 'vorige sessie: marriage weg (HEAVY_PATHS)');
+  assert.equal(a.snapshot.captives, undefined, 'vorige sessie: captives weg (HEAVY_PATHS)');
+  assert.deepEqual(a.snapshot.prisonerHeroes, [{ name: 'Pris', ransom: 7 }], 'vorige sessie: prisonerHeroes (licht) blijft');
+  assert.deepEqual(b.snapshot.marriage, { married: false, candidates: [{ name: 'Lady', age: 20 }] }, 'nieuwste sessie houdt marriage');
+  assert.deepEqual(b.snapshot.captives, [{ name: 'Cap', ransom: 5 }], 'nieuwste sessie houdt captives');
   assert.deepEqual(b.snapshot.relations.localNotables, [{ name: 'L', canRecruit: 2 }], 'nieuwste sessie houdt relations.localNotables');
   assert.equal(a.snapshot.relations.localNotables, undefined, 'vorige sessie: relations.localNotables weg (HEAVY_PATHS)');
   assert.ok(isHeavy(b), 'nieuwste sessie houdt alles');
   const p2 = dataOf(PAGE2, 'HEAVY-P2-0001');
-  assert.ok(p2.snapshot.world && p2.snapshot.relations.lords, 'een andere pagina wordt niet aangeraakt');
+  assert.ok(p2.snapshot.world && p2.snapshot.relations.lords && p2.snapshot.marriage && p2.snapshot.captives, 'een andere pagina wordt niet aangeraakt');
   const smA = JSON.parse(sqlite.prepare('SELECT summary FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, 'HEAVY-A-0001').summary);
   assert.equal(smA.character, 'Adwa', 'samenvatting van de vorige sessie blijft');
   // een nieuwe sessie zonder campaignId slankt zoals voorheen alle oudere sessies af
