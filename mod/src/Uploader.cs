@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 
 namespace BannerSnort
 {
@@ -20,6 +21,9 @@ namespace BannerSnort
         // Moment van de laatst gestarte upload (ook als die mislukte). De dienst rekent zijn 25 s vanaf
         // de laatst geaccepteerde upload; die ligt nooit later, dus dit is de veilige kant.
         private static DateTime _lastSendUtc = DateTime.MinValue;
+        // minInterval (seconden) uit het laatste geslaagde antwoord van de dienst ({ ok: true, minInterval: N });
+        // 0 als hij ontbrak. Geschreven op de uploadthread, gelezen op de game-thread.
+        private static int _serverMinInterval;
 
         public static bool CanSend
         {
@@ -39,16 +43,23 @@ namespace BannerSnort
             if (Interlocked.Exchange(ref _busy, 1) == 1) return;
 
             _lastSendUtc = DateTime.UtcNow;
-            _nextAllowedUtc = _lastSendUtc.AddSeconds(cfg.MinSecondsBetweenUploads);
+            // De dienst mag de rem verlengen, nooit verkorten.
+            _nextAllowedUtc = _lastSendUtc.AddSeconds(Math.Max(cfg.MinSecondsBetweenUploads, Volatile.Read(ref _serverMinInterval)));
             var url = cfg.Endpoint.TrimEnd('/') + "/v1/ingest";
             var key = cfg.UploadKey;
+            var sentAt = _lastSendUtc;
 
             var task = Task.Run(() =>
             {
                 try
                 {
-                    Post(url, key, json, waitBriefly ? 3000 : 10000);
+                    var body = Post(url, key, json, waitBriefly ? 3000 : 10000);
                     _failures = 0;
+                    var server = MinInterval(body);
+                    Volatile.Write(ref _serverMinInterval, server);
+                    // Meteen ook voor de volgende upload, niet pas voor die daarna.
+                    var until = sentAt.AddSeconds(server);
+                    if (until > _nextAllowedUtc) _nextAllowedUtc = until;
                 }
                 catch (WebException e)
                 {
@@ -94,16 +105,40 @@ namespace BannerSnort
             }
         }
 
-        private static void Post(string url, string uploadKey, string json, int timeoutMs)
+        private static string Post(string url, string uploadKey, string json, int timeoutMs)
         {
-            Request("POST", url, uploadKey, "application/json", Encoding.UTF8.GetBytes(json), timeoutMs);
+            return Request("POST", url, uploadKey, "application/json", Encoding.UTF8.GetBytes(json), timeoutMs);
+        }
+
+        /// <summary>
+        /// minInterval uit het antwoord van de dienst, in seconden (hooguit een dag). Ontbreekt het, of
+        /// is het antwoord geen JSON-object met een getal, dan 0: dan geldt alleen de eigen instelling.
+        /// Draait op de uploadthread, nooit op de game-thread.
+        /// </summary>
+        private static int MinInterval(string body)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(body)) return 0;
+                var o = JObject.Parse(body);
+                var v = o["minInterval"];
+                if (v == null || (v.Type != JTokenType.Integer && v.Type != JTokenType.Float)) return 0;
+                var seconds = (double)v;
+                if (double.IsNaN(seconds) || seconds <= 0) return 0;
+                return (int)Math.Ceiling(Math.Min(seconds, 86400));
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         /// <summary>
         /// Eén verzoek met de uploadsleutel. Nooit op de game-thread aanroepen. Gooit WebException
         /// bij een fout of een antwoord buiten 2xx; de aanroeper beslist over opnieuw proberen.
+        /// Geeft de tekst van het antwoord terug.
         /// </summary>
-        internal static void Request(string method, string url, string uploadKey, string contentType, byte[] body, int timeoutMs)
+        internal static string Request(string method, string url, string uploadKey, string contentType, byte[] body, int timeoutMs)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(url);
@@ -119,7 +154,7 @@ namespace BannerSnort
             using (var resp = (HttpWebResponse)req.GetResponse())
             using (var reader = new StreamReader(resp.GetResponseStream()))
             {
-                reader.ReadToEnd();
+                return reader.ReadToEnd();
             }
         }
     }

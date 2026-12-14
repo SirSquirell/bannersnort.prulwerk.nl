@@ -14,7 +14,7 @@ namespace BannerSnort
         // De enige versie in de code: gaat mee in elke upload (`mod`) en in de User-Agent.
         // Bij ophogen ook <Version> in SubModule.xml (voorvoegsel a, b of v, zie docs/plan.md "Versies")
         // en in BannerSnort.csproj (zonder voorvoegsel en zonder -alpha) aanpassen.
-        internal const string ModVersion = "0.3.0-alpha";
+        internal const string ModVersion = "0.4.0-alpha";
 
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {

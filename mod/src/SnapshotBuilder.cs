@@ -208,6 +208,7 @@ namespace BannerSnort
             Try(o, "policyInfo", () => PolicyInfo());
             Try(o, "decisions", () => Decisions());
             Try(o, "warPairs", () => WarPairs());
+            Try(o, "warStatus", () => WarStatus());
             Try(o, "world", () => World());
             return o;
         }
@@ -553,6 +554,7 @@ namespace BannerSnort
         private static JArray Fiefs()
         {
             var arr = new JArray();
+            var explain = ExplainSet();
             foreach (var t in Clan.PlayerClan.Fiefs)
             {
                 var town = t;
@@ -590,9 +592,95 @@ namespace BannerSnort
                     }
                     return v;
                 });
+                if (explain.Contains(town)) Try(o, "explain", () => Explain(town));
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Hooguit zoveel fiefs krijgen "explain" (rond 1 tot 2 kB per fief): de fiefs met de laagste
+        /// loyaliteit, want daar zit het werk. Zo blijft het blok onder de 30 kB, ook bij 30+ fiefs.
+        /// </summary>
+        private const int MaxExplainFiefs = 15;
+        private static bool _explainCapLogged;
+
+        /// <summary>
+        /// De fiefs die "explain" krijgen. Leeg zolang de kaart niet klaar is (eerste snapshot van een
+        /// sessie en bij afsluiten): Town.SecurityChangeExplanation rekent via de afstandscache van de
+        /// kaart (DefaultSettlementSecurityModel.CalculateGarrisonEffectsOnSecurity →
+        /// MapDistanceModel.GetDistance), zie MapReady. De andere vier gaan voor de eenvoud mee achter
+        /// dezelfde vlag. Geen onthouden waarde: dan valt "explain" in die snapshot weg.
+        /// </summary>
+        private static HashSet<Town> ExplainSet()
+        {
+            var set = new HashSet<Town>();
+            if (!MapReady) return set;
+            try
+            {
+                var fiefs = Clan.PlayerClan.Fiefs.Where(x => x != null).ToList();
+                if (fiefs.Count > MaxExplainFiefs && !_explainCapLogged)
+                {
+                    _explainCapLogged = true;
+                    Log.Info("fiefs: " + fiefs.Count + " fiefs, explain only for the " + MaxExplainFiefs + " with the lowest loyalty");
+                }
+                foreach (var t in fiefs.OrderBy(x => SafeLoyalty(x)).Take(MaxExplainFiefs)) set.Add(t);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("explain set", e);
+            }
+            return set;
+        }
+
+        private static float SafeLoyalty(Town t)
+        {
+            try { return t.Loyalty; } catch { return 0f; }
+        }
+
+        /// <summary>
+        /// De tooltips uit het stadsscherm: per onderdeel de regels achter de verandering per dag.
+        /// 1.5.7: de openbare getters op Town die het spel zelf voor die tooltips gebruikt, elk een
+        /// nieuw ExplainedNumber uit het actieve model met includeDescriptions = true:
+        /// - Town.LoyaltyChangeExplanation → SettlementLoyaltyModel.CalculateLoyaltyChange(Town, true);
+        /// - Town.SecurityChangeExplanation → SettlementSecurityModel.CalculateSecurityChange(Town, true);
+        /// - Town.FoodChangeExplanation → SettlementFoodModel.CalculateTownFoodStocksChange(Town, true, true)
+        ///   (includeMarketStocks, includeDescriptions; Town.FoodChange gebruikt (true, false));
+        /// - Town.ProsperityChangeExplanation → SettlementProsperityModel.CalculateProsperityChange(Town, true);
+        /// - Town.MilitiaChangeExplanation → SettlementMilitiaModel.CalculateMilitiaChange(Settlement, true).
+        /// De IL van de Default-modellen en de NavalDLC-modellen (die het basismodel aanroepen en er een
+        /// regel bij zetten) is nagekeken: ze schrijven alleen in het eigen, lokale ExplainedNumber.
+        /// Elk onderdeel apart afgeschermd; zonder regels valt het onderdeel weg.
+        /// </summary>
+        private static JObject Explain(Town town)
+        {
+            var o = new JObject();
+            Try(o, "loyalty", () => Lines(town.LoyaltyChangeExplanation, "loyalty"));
+            Try(o, "security", () => Lines(town.SecurityChangeExplanation, "security"));
+            Try(o, "food", () => Lines(town.FoodChangeExplanation, "food"));
+            Try(o, "prosperity", () => Lines(town.ProsperityChangeExplanation, "prosperity"));
+            Try(o, "militia", () => Lines(town.MilitiaChangeExplanation, "militia"));
+            return o.Count == 0 ? null : o;
+        }
+
+        private const int MaxExplainLines = 20;
+
+        /// <summary>
+        /// De regels van een ExplainedNumber als [{ name, value }], waarde op 2 decimalen; regels die op
+        /// 0 uitkomen vallen weg, hooguit MaxExplainLines. Leeg → null.
+        /// </summary>
+        private static JArray Lines(ExplainedNumber n, string what)
+        {
+            var arr = new JArray();
+            foreach (var line in n.GetLines())
+            {
+                if (arr.Count >= MaxExplainLines) break;
+                var value = Math.Round(line.Item2, 2);
+                if (value == 0) continue;
+                var name = line.Item1;
+                TryAdd(arr, "explain " + what, () => new JObject { ["name"] = S(name), ["value"] = value });
+            }
+            return arr.Count == 0 ? null : arr;
         }
 
         private const int MaxLoyaltyLines = 20;
@@ -807,6 +895,78 @@ namespace BannerSnort
             return arr;
         }
 
+        /// <summary>
+        /// Stand per oorlog van het rijk van de speler (of van de eigen clan zonder rijk:
+        /// Clan.MapFaction), alleen tegen andere rijken. Plus rijken waarmee al vrede is maar waar nog
+        /// tribute loopt (atWar ontbreekt dan). Vorm per rij:
+        /// { id, name, atWar, days, peaceDays, ourLosses, theirLosses, ourShipLosses, theirShipLosses,
+        ///   ourSieges, theirSieges, ourTownSieges, theirTownSieges, tributeWePay, tributeTheyPay,
+        ///   tributeDaysLeft }.
+        /// 1.5.7 (TaleWorlds.CampaignSystem.StanceLink, via IFaction.GetStanceWith(IFaction)):
+        /// - WarStartDate / PeaceDeclarationDate → CampaignTime; CampaignTime.ElapsedDaysUntilNow → float;
+        /// - GetCasualties(IFaction) → int: troepen die díe factie verloor in veldslagen tegen de ander
+        ///   (CampaignWarManagerBehavior.MapEventEnded telt TroopCasualties van de eigen kant op);
+        ///   ShipCasualties1/2 → int idem voor schepen (War Sails), 1/2 volgens Faction1/Faction2;
+        /// - GetSuccessfulSieges(IFaction) / GetSuccessfulTownSieges(IFaction) → int: door die factie
+        ///   gewonnen belegeringen (fiefs en alleen steden) in deze oorlog;
+        /// - GetDailyTributeToPay(IFaction) → int: wat die factie per dag betaalt (negatief voor de
+        ///   ontvanger, dus hier op 0 begrensd); GetRemainingTributePaymentCount() → int: dagen te gaan.
+        /// Een wapenstilstand bestaat in 1.5.7 niet; vrede is gewoon de stand Neutral.
+        /// GetStanceWith maakt een StanceLink aan als die er niet is (FactionManager.GetStanceLinkInternal →
+        /// AddStance). Daarom alleen als FactionManager.IsAtWarAgainstFaction de link zelf al opzocht:
+        /// geen constante oorlog (DiplomacyModel.IsAtConstantWar) en geen ondiepe stand
+        /// (DiplomacyModel.GetShallowDiplomaticStance, alleen voor bandieten). Die aanroep doet het spel
+        /// bij elke vergelijking ook, en WarPairs/Wars hierboven ook al.
+        /// </summary>
+        private static JArray WarStatus()
+        {
+            var mine = Clan.PlayerClan.MapFaction;
+            if (mine == null || mine.IsEliminated) return null;
+            var model = Campaign.Current.Models.DiplomacyModel;
+            var arr = new JArray();
+            foreach (var k0 in Kingdom.All)
+            {
+                var k = k0;
+                TryAdd(arr, "war status", () =>
+                {
+                    if (k == null || k.IsEliminated || k == mine) return null;
+                    var atWar = FactionManager.IsAtWarAgainstFaction(mine, k);
+                    if (model.IsAtConstantWar(mine, k) || model.GetShallowDiplomaticStance(mine, k).HasValue) return null;
+                    var link = mine.GetStanceWith(k);
+                    if (link == null) return null;
+                    var wePay = Math.Max(0, link.GetDailyTributeToPay(mine));
+                    var theyPay = Math.Max(0, link.GetDailyTributeToPay(k));
+                    if (!atWar && wePay == 0 && theyPay == 0) return null;
+                    var mineIs1 = link.Faction1 == mine;
+                    var o = new JObject();
+                    TryC(o, "id", () => Id(k.StringId));
+                    TryC(o, "name", () => S(k.Name));
+                    TryC(o, "atWar", () => atWar);
+                    if (atWar)
+                    {
+                        TryC(o, "days", () => link.WarStartDate.IsFuture ? null : (JToken)Math.Round(link.WarStartDate.ElapsedDaysUntilNow, 1));
+                        TryC(o, "ourLosses", () => link.GetCasualties(mine));
+                        TryC(o, "theirLosses", () => link.GetCasualties(k));
+                        TryC(o, "ourShipLosses", () => mineIs1 ? link.ShipCasualties1 : link.ShipCasualties2);
+                        TryC(o, "theirShipLosses", () => mineIs1 ? link.ShipCasualties2 : link.ShipCasualties1);
+                        TryC(o, "ourSieges", () => link.GetSuccessfulSieges(mine));
+                        TryC(o, "theirSieges", () => link.GetSuccessfulSieges(k));
+                        TryC(o, "ourTownSieges", () => link.GetSuccessfulTownSieges(mine));
+                        TryC(o, "theirTownSieges", () => link.GetSuccessfulTownSieges(k));
+                    }
+                    else
+                    {
+                        TryC(o, "peaceDays", () => link.PeaceDeclarationDate.IsFuture ? null : (JToken)Math.Round(link.PeaceDeclarationDate.ElapsedDaysUntilNow, 1));
+                    }
+                    if (wePay > 0) o["tributeWePay"] = wePay;
+                    if (theyPay > 0) o["tributeTheyPay"] = theyPay;
+                    if (wePay > 0 || theyPay > 0) TryC(o, "tributeDaysLeft", () => link.GetRemainingTributePaymentCount());
+                    return o;
+                });
+            }
+            return arr;
+        }
+
         /// <summary>Helden die de hoofdparty gevangen houdt.</summary>
         private static JArray PrisonerHeroes()
         {
@@ -889,6 +1049,7 @@ namespace BannerSnort
                 };
             }
             Try(o, "notables", () => Notables());
+            Try(o, "localNotables", () => LocalNotables());
             return o;
         }
 
@@ -954,13 +1115,15 @@ namespace BannerSnort
         /// Notabelen in de eigen fiefs: de stad of het kasteel zelf en de dorpen eronder.
         /// occupation is de naam uit de enum Occupation (Merchant, Artisan, GangLeader, Headman,
         /// RuralNotable, Preacher, ...), niet vertaald.
+        /// recruits gaat mee voor hooguit MaxRecruitNotables notabelen: die met de hoogste relatie met de
+        /// speler, want daar mag hij werven; canRecruit staat bij iedereen.
         /// </summary>
         private static JArray Notables()
         {
-            var arr = new JArray();
+            var found = new List<KeyValuePair<Hero, Settlement>>();
             foreach (var t in Clan.PlayerClan.Fiefs)
             {
-                if (arr.Count >= MaxNotables) break;
+                if (found.Count >= MaxNotables) break;
                 var places = new List<Settlement>();
                 try
                 {
@@ -986,20 +1149,133 @@ namespace BannerSnort
                     }
                     foreach (var n in notables)
                     {
-                        if (arr.Count >= MaxNotables) break;
+                        if (found.Count >= MaxNotables) break;
                         var hero = n;
                         if (hero == null || !hero.IsAlive) continue;
-                        var o = new JObject();
-                        Try(o, "name", () => S(hero.Name));
-                        Try(o, "settlement", () => S(place.Name));
-                        Try(o, "relation", () => (int)Math.Round(hero.GetRelationWithPlayer()));
-                        Try(o, "power", () => I(hero.Power));
-                        Try(o, "occupation", () => hero.Occupation.ToString());
-                        arr.Add(o);
+                        found.Add(new KeyValuePair<Hero, Settlement>(hero, place));
                     }
                 }
             }
+            var withRecruits = new HashSet<Hero>(found
+                .OrderByDescending(x => SafeRelationWithPlayer(x.Key))
+                .Take(MaxRecruitNotables)
+                .Select(x => x.Key));
+            if (found.Count > MaxRecruitNotables && !_recruitCapLogged)
+            {
+                _recruitCapLogged = true;
+                Log.Info("notables: " + found.Count + " notables, recruits only for the " + MaxRecruitNotables + " with the best relation");
+            }
+            var volunteers = VolunteerModelOrNull();
+            var arr = new JArray();
+            foreach (var pair in found)
+            {
+                var hero = pair.Key;
+                var place = pair.Value;
+                arr.Add(NotableRow(hero, place, volunteers, withRecruits.Contains(hero)));
+            }
             return arr;
+        }
+
+        /// <summary>
+        /// Rond 250 B aan rekruten per notable (vier tot zes gevulde slots). Bij 200 notabelen (30 fiefs)
+        /// zou dat 50 kB zijn; zo blijft het rond 15 kB.
+        /// </summary>
+        private const int MaxRecruitNotables = 60;
+        private static bool _recruitCapLogged;
+
+        private static float SafeRelationWithPlayer(Hero h)
+        {
+            try { return h.GetRelationWithPlayer(); } catch { return -1000f; }
+        }
+
+        /// <summary>
+        /// Notabelen in de nederzetting waar de hoofdparty nu is (MobileParty.CurrentSettlement), in
+        /// dezelfde vorm als relations.notables. Ook als het een eigen fief is (dan staan ze in beide
+        /// lijsten). Niet in een nederzetting, of geen notabelen → null (veld valt weg).
+        /// </summary>
+        private static JArray LocalNotables()
+        {
+            var place = MobileParty.MainParty.CurrentSettlement;
+            if (place == null || place.Notables == null) return null;
+            var volunteers = VolunteerModelOrNull();
+            var arr = new JArray();
+            foreach (var n in place.Notables.ToList())
+            {
+                var hero = n;
+                if (hero == null || !hero.IsAlive) continue;
+                TryAdd(arr, "local notable", () => NotableRow(hero, place, volunteers, true));
+            }
+            return arr.Count == 0 ? null : arr;
+        }
+
+        private static JObject NotableRow(Hero hero, Settlement place, VolunteerModel volunteers, bool withRecruits)
+        {
+            var o = new JObject();
+            Try(o, "name", () => S(hero.Name));
+            Try(o, "settlement", () => S(place.Name));
+            Try(o, "relation", () => (int)Math.Round(hero.GetRelationWithPlayer()));
+            Try(o, "power", () => I(hero.Power));
+            Try(o, "occupation", () => hero.Occupation.ToString());
+            if (withRecruits) TryC(o, "recruits", () => Recruits(hero));
+            if (volunteers != null) TryC(o, "canRecruit", () => CanRecruit(hero, volunteers));
+            return o;
+        }
+
+        private static VolunteerModel VolunteerModelOrNull()
+        {
+            try
+            {
+                return Campaign.Current.Models.VolunteerModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("volunteer model", e);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// De rekruten die nu bij deze notable klaarstaan, zoals het wervingsscherm ze toont:
+        /// [{ name, tier, index }], alleen gevulde slots. 1.5.7: Hero.VolunteerTypes is een openbaar
+        /// veld CharacterObject[] (lengte Hero.MaximumNumberOfVolunteers); een leeg slot is null.
+        /// index is de plek in die rij (0 = links); CharacterObject.Tier → int. Geen rekruten → null.
+        /// </summary>
+        private static JArray Recruits(Hero hero)
+        {
+            var types = hero.VolunteerTypes;
+            if (types == null) return null;
+            var arr = new JArray();
+            for (var i = 0; i < types.Length; i++)
+            {
+                var c = types[i];
+                if (c == null) continue;
+                var index = i;
+                TryAdd(arr, "recruit", () =>
+                {
+                    var r = new JObject();
+                    Try(r, "name", () => S(c.Name));
+                    Try(r, "tier", () => c.Tier);
+                    r["index"] = index;
+                    return r;
+                });
+            }
+            return arr.Count == 0 ? null : arr;
+        }
+
+        /// <summary>
+        /// Hoeveel slots (van links af) de speler bij deze notable mag nemen. 1.5.7: het wervingsscherm
+        /// (RecruitVolunteerVM) vraagt per slot Helpers.HeroHelper.HeroCanRecruitFromHero(buyer, seller,
+        /// index), en dat is index &lt;= VolunteerModel.MaximumIndexHeroCanRecruitFromHero(buyer, seller,
+        /// -101); -101 betekent "gebruik de echte relatie" (alles onder -100). Dus aantal = maximum + 1,
+        /// begrensd op 0 en de lengte van VolunteerTypes. DefaultVolunteerModel rekent met relatie,
+        /// perks, moeilijkheid, of de notable in een vijandige nederzetting zit en of de speler de
+        /// eigenaar of governor is; het leest alleen (IL nagekeken). Geen kaart of afstand nodig.
+        /// </summary>
+        private static JToken CanRecruit(Hero hero, VolunteerModel model)
+        {
+            var max = model.MaximumIndexHeroCanRecruitFromHero(Hero.MainHero, hero, -101);
+            var slots = hero.VolunteerTypes == null ? 0 : hero.VolunteerTypes.Length;
+            return Math.Max(0, Math.Min(max + 1, slots));
         }
 
         /// <summary>
