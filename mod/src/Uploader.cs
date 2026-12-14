@@ -17,10 +17,19 @@ namespace BannerSnort
         private static int _busy;
         private static int _failures;
         private static DateTime _nextAllowedUtc = DateTime.MinValue;
+        // Moment van de laatst gestarte upload (ook als die mislukte). De dienst rekent zijn 25 s vanaf
+        // de laatst geaccepteerde upload; die ligt nooit later, dus dit is de veilige kant.
+        private static DateTime _lastSendUtc = DateTime.MinValue;
 
         public static bool CanSend
         {
             get { return _busy == 0 && DateTime.UtcNow >= _nextAllowedUtc; }
+        }
+
+        /// <summary>Seconden sinds de laatst gestarte upload; heel groot als er nog geen was.</summary>
+        public static double SecondsSinceLastSend
+        {
+            get { return (DateTime.UtcNow - _lastSendUtc).TotalSeconds; }
         }
 
         public static void Send(string json, bool waitBriefly)
@@ -29,7 +38,8 @@ namespace BannerSnort
             if (!cfg.UploadEnabled) return;
             if (Interlocked.Exchange(ref _busy, 1) == 1) return;
 
-            _nextAllowedUtc = DateTime.UtcNow.AddSeconds(cfg.MinSecondsBetweenUploads);
+            _lastSendUtc = DateTime.UtcNow;
+            _nextAllowedUtc = _lastSendUtc.AddSeconds(cfg.MinSecondsBetweenUploads);
             var url = cfg.Endpoint.TrimEnd('/') + "/v1/ingest";
             var key = cfg.UploadKey;
 
@@ -42,14 +52,23 @@ namespace BannerSnort
                 }
                 catch (WebException e)
                 {
-                    _failures = Math.Min(_failures + 1, 6);
-                    var seconds = 60 * (1 << _failures); // 2 min, 4, 8 ... max ruim een uur
                     var http = e.Response as HttpWebResponse;
+                    int parsed = 0;
+                    var hasRetry = http != null && int.TryParse(http.Headers["Retry-After"], out parsed) && parsed >= 0;
+                    int seconds;
+                    if (http != null && (int)http.StatusCode == 429 && hasRetry)
+                    {
+                        // Te snel: geen storing. Precies zo lang wachten als de dienst zegt, plus 2 s marge.
+                        seconds = Math.Min(parsed, 86400) + 2;
+                    }
+                    else
+                    {
+                        _failures = Math.Min(_failures + 1, 6);
+                        seconds = 60 * (1 << _failures); // 2 min, 4, 8 ... max ruim een uur
+                        if (hasRetry) seconds = Math.Max(seconds, Math.Min(parsed, 86400));
+                    }
                     if (http != null)
                     {
-                        var retry = http.Headers["Retry-After"];
-                        int parsed;
-                        if (int.TryParse(retry, out parsed)) seconds = Math.Max(seconds, Math.Min(parsed, 86400));
                         Log.Info("upload refused: HTTP " + (int)http.StatusCode + ", retrying in " + seconds + " s");
                     }
                     else

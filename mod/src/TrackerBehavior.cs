@@ -29,6 +29,8 @@ namespace BannerSnort
         private const int MaxSeries = 400;
         // De dienst weigert boven 400 kB; met marge blijven we daaronder.
         private const int MaxPayloadBytes = 350 * 1024;
+        // Bij afsluiten alleen versturen als de vorige upload minstens zo lang geleden is (dienst: 25 s).
+        private const int ExitMinSecondsSinceSend = 30;
         private static string _trimLoggedFor; // sessie-id: één logregel per sessie
 
         private class Session
@@ -95,8 +97,9 @@ namespace BannerSnort
         {
             Guard("session start", () =>
             {
-                // De kaart is nog niet klaar; zie SnapshotBuilder.MapReady.
-                SnapshotBuilder.MapReady = false;
+                // De kaart is nog niet klaar; zie SnapshotBuilder.MapReady. Onthouden waarden van een
+                // vorige save gelden niet meer.
+                SnapshotBuilder.ResetMap();
                 var cfg = Config.Current;
                 var campaignId = Campaign.Current.UniqueGameId;
                 var now = SnapshotBuilder.Key();
@@ -196,9 +199,15 @@ namespace BannerSnort
             });
         }
 
-        /// <summary>Aangeroepen bij het verlaten van de campagne: laatste stand nog één keer versturen.</summary>
+        /// <summary>
+        /// Aangeroepen bij het verlaten van de campagne: laatste stand nog één keer versturen.
+        /// De kaart wordt dan al afgebroken (MobileParty.Speed en Town.SecurityChange gaven een
+        /// NullReferenceException), dus eerst MapReady uit: velden die de kaart raken krijgen hun
+        /// laatst gelezen waarde.
+        /// </summary>
         public static void FlushOnExit()
         {
+            SnapshotBuilder.MapReady = false;
             if (_session == null || Campaign.Current == null) return;
             try { Flush(true); } catch (Exception e) { Log.Error("exit", e); }
         }
@@ -242,6 +251,9 @@ namespace BannerSnort
                 Log.ErrorOnce("local copy", e);
             }
 
+            // Bij afsluiten geldt de gewone rem niet, maar de dienst weigert een upload binnen 25 s na de
+            // vorige (MIN_UPLOAD_INTERVAL) met 429. Dan alleen de lokale kopie hierboven, zonder log.
+            if (onExit && Uploader.SecondsSinceLastSend < ExitMinSecondsSinceSend) return;
             Uploader.Send(json, onExit);
         }
 
