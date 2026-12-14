@@ -3,7 +3,7 @@
   <Name value="BannerSnort" />
   <Id value="BannerSnort" />
   <!-- Gelijk houden met SubModule.ModVersion in src/SubModule.cs. -->
-  <Version value="v0.2.0" />
+  <Version value="v0.2.1" />
   <DefaultModule value="false" />
   <ModuleCategory value="Singleplayer" />
   <ModuleType value="Community" />
