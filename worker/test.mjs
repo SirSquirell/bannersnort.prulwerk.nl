@@ -55,6 +55,7 @@ r = await call('POST', '/v1/ingest', { body: upload() });
 assert.equal(r.status, 401, 'zonder sleutel geweigerd');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 200, 'eerste upload maakt de pagina aan');
+assert.deepEqual(r.data, { ok: true, minInterval: 25 }, 'succesantwoord geeft minInterval (seconden) terug voor de mod');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 429, 'direct opnieuw uploaden wordt geremd');
 assert.ok(Number(r.headers.get('Retry-After')) > 0);
@@ -520,6 +521,74 @@ assert.deepEqual(trd.towns, [{ id: 'town_a', name: 'A', x: 100.5, y: -5, hostile
   st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa', traits: { honor: 9 } } } });
   assert.ok(!('traits' in st.data.snapshot.hero), 'hero: leeg object weg');
 }
+// fiefs[].explain (mod 0.4.0): alleen de vijf onderdelen, hooguit 20 regels { name, value }, value op 2 decimalen
+st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: [
+  { name: 'Usek', loyalty: 55, oud: 'blijft', explain: {
+    loyalty: [{ name: 'Base', value: 1.234, icon: 'x' }, { name: 'n'.repeat(90), value: -2.5678 }, { name: 5, value: 3 }, { value: '4' },
+      { name: 'Null', value: null }, 'raar', null, [1]],
+    security: 'tekst', food: [{ name: 'Grain', value: 0.5 }], prosperity: {}, militia: [], secret: [{ name: 'x', value: 1 }] } },
+  { name: 'Zonder' }, 'raar', null, { name: 'Kapot', explain: 'tekst' }, { name: 'Leeg', explain: { loyalty: [{ value: 'x' }], extra: 1 } },
+  { name: 'Veel', explain: { loyalty: many(30, (i) => ({ name: `l${i}`, value: i + 1 })) } },
+  { name: 'Lijst', explain: [{ name: 'x', value: 1 }] }] } });
+const fiefs = st.data.snapshot.fiefs;
+assert.deepEqual(fiefs[0], { name: 'Usek', loyalty: 55, oud: 'blijft', explain: {
+  loyalty: [{ name: 'Base', value: 1.23 }, { name: 'n'.repeat(80), value: -2.57 }, { name: '', value: 3 }],
+  food: [{ name: 'Grain', value: 0.5 }] } }, 'explain: onbekende sleutels, rommelregels en lege onderdelen weg; naam hooguit 80, value 2 decimalen; rest van het fief blijft');
+assert.deepEqual(fiefs.slice(1, 6), [{ name: 'Zonder' }, 'raar', null, { name: 'Kapot' }, { name: 'Leeg' }], 'explain zonder geldige regels of in verkeerde vorm weg, rest van het fief blijft');
+assert.equal(fiefs[6].explain.loyalty.length, 20, 'hooguit 20 regels per onderdeel');
+assert.equal(fiefs[6].explain.loyalty.at(-1).name, 'l19', 'de eerste 20 regels blijven');
+assert.deepEqual(fiefs[7], { name: 'Lijst' }, 'explain als lijst weg');
+st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: 'tekst' } });
+assert.equal(st.data.snapshot.fiefs, 'tekst', 'fiefs zelf blijft ongemoeid (oud gedrag)');
+
+// recruits en canRecruit bij notabelen, in relations.notables en relations.localNotables
+const recOk = [{ name: 'Peasant', tier: 1, index: 0 }, { name: 'Vlandian Recruit', tier: 2, index: 1 }];
+const notRows = [
+  { name: 'N', relation: 5, secret: 1, canRecruit: 3,
+    recruits: [...recOk, { name: 'x'.repeat(90), tier: 11, index: -1 }, { name: 'T', tier: 1.5, index: '2' }, { tier: 'a' }, 'raar', null, [1], { extra: 1 }, { name: 'Zevende', tier: 1, index: 6 }] },
+  { name: 'B', recruits: 'tekst', canRecruit: 11 },
+  { name: 'C', recruits: [], canRecruit: -1 },
+  { name: 'D', recruits: many(10, (i) => ({ name: `r${i}`, tier: i, index: i })), canRecruit: 2.5 },
+  { name: 'E', canRecruit: 0, recruits: [{ name: 'z', tier: 10, index: 10 }, { name: 'z0', tier: 0, index: 0 }] },
+  { name: 'F', canRecruit: '3', recruits: { name: 'x', tier: 1, index: 0 } }];
+const notClean = [
+  { name: 'N', relation: 5, canRecruit: 3, recruits: [...recOk, { name: 'x'.repeat(80) }, { name: 'T' }] },
+  { name: 'B' }, { name: 'C' },
+  { name: 'D', recruits: many(6, (i) => ({ name: `r${i}`, tier: i, index: i })) },
+  { name: 'E', canRecruit: 0, recruits: [{ name: 'z', tier: 10, index: 10 }, { name: 'z0', tier: 0, index: 0 }] },
+  { name: 'F' }];
+st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { notables: notRows, localNotables: [...notRows, ...many(50, (i) => ({ name: `l${i}` }))] } } });
+assert.deepEqual(st.data.snapshot.relations.notables, notClean, 'notables: recruits (hooguit 6, name/tier/index) en canRecruit (0..10) gecontroleerd');
+assert.deepEqual(st.data.snapshot.relations.localNotables.slice(0, 6), notClean, 'localNotables wordt net zo opgeschoond');
+assert.equal(st.data.snapshot.relations.localNotables.length, 40, 'hooguit 40 localNotables');
+assert.equal(st.data.snapshot.relations.localNotables.at(-1).name, 'l33', 'de eerste 40 invoerelementen');
+st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { localNotables: 'tekst', notables: [{ name: 'N' }] } } });
+assert.ok(!('localNotables' in st.data.snapshot.relations), 'localNotables in verkeerde vorm weg');
+assert.deepEqual(st.data.snapshot.relations.notables, [{ name: 'N' }], 'notables zonder de nieuwe velden werkt nog');
+
+// snapshot.warStatus: hooguit 20 rijen, alleen bekende velden, getallen eindig en >= 0
+const warOk = { id: 'sturgia', name: 'Sturgia', atWar: true, days: 12.34, ourLosses: 100, theirLosses: 250, ourShipLosses: 1, theirShipLosses: 2,
+  ourSieges: 3, theirSieges: 4, ourTownSieges: 1, theirTownSieges: 0, tributeTheyPay: 150, tributeWePay: 0, tributeDaysLeft: 20 };
+const warPeace = { id: 'battania', name: 'Battania', atWar: false, peaceDays: 5.57, tributeWePay: 50, tributeDaysLeft: 7 };
+st = await ingestAt({ snapshot: { key: { day: 2 }, warStatus: [
+  { ...warOk, extra: 'weg' }, warPeace,
+  { id: 'Bad Id', name: 'x'.repeat(90), atWar: 'yes', days: -1, ourLosses: '5', theirLosses: NaN, ourShipLosses: null, theirShipLosses: Infinity,
+    ourSieges: 2.6, theirSieges: -0.4, peaceDays: 1e400, tributeWePay: [1], tributeTheyPay: { a: 1 }, html: '<img>' },
+  { id: 'a'.repeat(41) }, 'raar', null, [1], ...many(30, (i) => ({ id: `k${i}` }))] } });
+const ws = st.data.snapshot.warStatus;
+assert.deepEqual(ws[0], { ...warOk, days: 12.3 }, 'goede rij komt door, days op 1 decimaal, 0 blijft 0, onbekend veld weg');
+assert.deepEqual(ws[1], { ...warPeace, peaceDays: 5.6 }, 'vredesrij: peaceDays op 1 decimaal');
+assert.deepEqual(ws[2], { name: 'x'.repeat(80), ourSieges: 3 }, 'foute id, types, negatieve en niet-eindige getallen weg');
+assert.deepEqual(ws[3], {}, 'id van 41 tekens weg');
+assert.equal(ws.length, 20 - 3, 'hooguit 20 invoerrijen, daarna vallen er 3 niet-objecten weg');
+assert.deepEqual(ws.at(-1), { id: 'k13' }, 'de eerste 20 invoerrijen blijven');
+for (const bad of ['tekst', 5, { id: 'x' }, null]) {
+  st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, warStatus: bad } });
+  assert.ok(!('warStatus' in st.data.snapshot), `warStatus ${JSON.stringify(bad)} weggelaten`);
+}
+st = await ingestAt({ snapshot: { key: { day: 2 }, warStatus: [] } });
+assert.deepEqual(st.data.snapshot.warStatus, [], 'lege lijst blijft een lege lijst');
+
 st = await ingestAt({ snapshot: { key: { day: 2 }, hero: { name: 'Adwa' }, relations: [1], world: 'tekst', policyInfo: { id: 'x' },
   kingdom: { name: 'K', playerInfluence: '12', policyProposalCost: null }, clan: { name: 'x', role: 'king' } } });
 assert.ok(!('relations' in st.data.snapshot) && !('world' in st.data.snapshot) && !('policyInfo' in st.data.snapshot), 'blokken in de verkeerde vorm weg');
@@ -533,7 +602,7 @@ for (const role of ['ruler', 'vassal', 'none']) {
 
 // zware blokken alleen in de nieuwste sessie
 {
-  const heavy = { key: { day: 3 }, hero: { name: 'Adwa' }, relations: { friends: [{ name: 'F', value: 1 }], lords: [lordOk], notables: [{ name: 'N' }], counts: { friends: 1 } },
+  const heavy = { key: { day: 3 }, hero: { name: 'Adwa' }, relations: { friends: [{ name: 'F', value: 1 }], lords: [lordOk], notables: [{ name: 'N' }], localNotables: [{ name: 'L', canRecruit: 2 }], counts: { friends: 1 } },
     world: { kingdoms: [{ id: 'vlandia' }] }, policyInfo: [{ id: 'p1' }], finance: { dailyChange: 5 },
     party: { troops: 30, capacity: 500, cargo: [{ item: 'grain', name: 'Grain', count: 4 }] } };
   const sess = (id, campaignId) => ({ ...upload().session, id, campaignId, startedAt: Math.floor(Date.now() / 1000) - 50 });
@@ -565,6 +634,8 @@ for (const role of ['ruler', 'vassal', 'none']) {
   assert.equal(a.snapshot.hero.name, 'Adwa');
   const b = dataOf(PAGE, 'HEAVY-B-0001');
   assert.equal(b.snapshot.party.cargo.length, 1, 'nieuwste sessie houdt party.cargo');
+  assert.deepEqual(b.snapshot.relations.localNotables, [{ name: 'L', canRecruit: 2 }], 'nieuwste sessie houdt relations.localNotables');
+  assert.equal(a.snapshot.relations.localNotables, undefined, 'vorige sessie: relations.localNotables weg (HEAVY_PATHS)');
   assert.ok(isHeavy(b), 'nieuwste sessie houdt alles');
   const p2 = dataOf(PAGE2, 'HEAVY-P2-0001');
   assert.ok(p2.snapshot.world && p2.snapshot.relations.lords, 'een andere pagina wordt niet aangeraakt');

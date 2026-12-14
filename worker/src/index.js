@@ -20,7 +20,7 @@ const MAX_PORTRAIT = 60 * 1024;         // bytes JPEG
 const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
-const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo'];
+const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo'];
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
@@ -292,6 +292,11 @@ function cleanSnapshot(snap) {
     snap.kingdom = k;
   }
   if (snap.party !== undefined) snap.party = cleanParty(snap.party);
+  if (snap.fiefs !== undefined) snap.fiefs = cleanFiefs(snap.fiefs);
+  if (snap.warStatus !== undefined) {
+    const ws = cleanWarStatus(snap.warStatus);
+    if (ws === undefined) delete snap.warStatus; else snap.warStatus = ws;
+  }
   if (isObj(snap.hero) && snap.hero.traits !== undefined) {
     const traits = cleanTraits(snap.hero.traits);
     snap.hero = { ...snap.hero };
@@ -334,6 +339,35 @@ function cleanParty(p) {
   return out;
 }
 
+// Fiefs blijven zoals ze kwamen (oude velden blijven werken); alleen "explain" wordt gecontroleerd:
+// vijf bekende onderdelen, elk hooguit 20 regels { name, value } met value op 2 decimalen.
+const MAX_EXPLAIN_LINES = 20;
+const EXPLAIN_KEYS = ['loyalty', 'security', 'food', 'prosperity', 'militia'];
+
+function cleanFiefs(list) {
+  if (!Array.isArray(list)) return list;
+  return list.map((f) => {
+    if (!isObj(f) || f.explain === undefined) return f;
+    const out = { ...f };
+    const ex = cleanExplain(f.explain);
+    if (ex) out.explain = ex; else delete out.explain;
+    return out;
+  });
+}
+
+function cleanExplain(ex) {
+  if (!isObj(ex)) return undefined;
+  const out = {};
+  for (const k of EXPLAIN_KEYS) {
+    if (!Array.isArray(ex[k])) continue;
+    const lines = ex[k].slice(0, MAX_EXPLAIN_LINES)
+      .filter((l) => isObj(l) && finite(l.value))
+      .map((l) => ({ name: str(l.name, 80), value: roundTo(l.value, 2) }));
+    if (lines.length) out[k] = lines;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 function cleanFleet(fleet) {
   if (!fleet || typeof fleet !== 'object' || !Array.isArray(fleet.ships)) return fleet;
   const ships = fleet.ships.map((sh) => {
@@ -372,6 +406,9 @@ const ID = 'id';
 const NUM = 'num';
 const BOOL = 'bool';
 const TRAITS = 'traits';
+const NN = 'nonneg';        // eindig getal >= 0
+const INT10 = 'int10';      // geheel getal van 0 tot en met 10
+const RECRUITS = 'recruits';
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 function pick(o, fields) {
@@ -383,6 +420,9 @@ function pick(o, fields) {
     else if (t === NUM) { if (finite(v)) out[f] = v; }
     else if (t === ID) { if (typeof v === 'string' && RE_ID.test(v)) out[f] = v; }
     else if (t === TRAITS) { const c = cleanTraits(v); if (c) out[f] = c; }
+    else if (t === NN) { if (finite(v) && v >= 0) out[f] = v; }
+    else if (t === INT10) { if (Number.isInteger(v) && v >= 0 && v <= 10) out[f] = v; }
+    else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
     else if (typeof v === 'string') out[f] = v.slice(0, t);
   }
   return out;
@@ -400,12 +440,22 @@ function cleanTraits(t) {
   return Object.keys(out).length ? out : undefined;
 }
 
+// Rekruten bij een notable: hooguit 6 { name, tier, index }; een lege uitkomst laat het veld weg.
+const MAX_RECRUITS = 6;
+const F_RECRUIT = { name: 80, tier: INT10, index: INT10 };
+function cleanRecruits(arr) {
+  if (!Array.isArray(arr)) return undefined;
+  const out = arr.slice(0, MAX_RECRUITS).map((r) => pick(r, F_RECRUIT)).filter((r) => r && Object.keys(r).length);
+  return out.length ? out : undefined;
+}
+
 // Eerst afkappen, dan opschonen: een te lange lijst kost zo niet meer werk dan de grens.
 const pickList = (arr, max, fields) => (Array.isArray(arr) ? arr.slice(0, max).map((x) => pick(x, fields)).filter(Boolean) : undefined);
 const idList = (arr, max) => (Array.isArray(arr) ? arr.slice(0, max).filter((x) => typeof x === 'string' && RE_ID.test(x)) : undefined);
 
 const MAX_LORDS = 600;
 const MAX_NOTABLES = 200;
+const MAX_LOCAL_NOTABLES = 40;
 const MAX_TOP = 10;           // friends en enemies
 const MAX_KINGDOMS = 50;
 const MAX_WORLD_CLANS = 200;
@@ -414,7 +464,7 @@ const MAX_POLICIES = 100;
 const F_TOP = { name: 80, faction: 80, value: NUM };
 const F_LORD = { name: 80, clan: 80, clanId: ID, kingdom: 80, kingdomId: ID, relation: NUM, relationWithRuler: NUM,
   isClanLeader: BOOL, atWarWithYou: BOOL, isRuler: BOOL, isPrisoner: BOOL, isMercenary: BOOL, clanTier: NUM, traits: TRAITS };
-const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80 };
+const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80, recruits: RECRUITS, canRecruit: INT10 };
 const F_KINGDOM = { name: 80, id: ID, rulerName: 80, rulingClan: 80, strength: NUM, fiefs: NUM, clans: NUM };
 const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM, fiefs: NUM, leader: 80,
   leaderRelation: NUM, leaderRelationWithRuler: NUM, isMercenary: BOOL, isMinorFaction: BOOL, isPlayer: BOOL };
@@ -436,6 +486,7 @@ function cleanRelations(rel) {
     limits: pick(rel.limits, { friendAbove: NUM, enemyBelow: NUM }),
     counts: pick(rel.counts, { friends: NUM, neutral: NUM, enemies: NUM }),
     notables: pickList(rel.notables, MAX_NOTABLES, F_NOTABLE),
+    localNotables: pickList(rel.localNotables, MAX_LOCAL_NOTABLES, F_NOTABLE),
   });
 }
 
@@ -505,6 +556,24 @@ function cleanWorld(w) {
 
 function cleanPolicyInfo(list) {
   return pickList(list, MAX_POLICIES, F_POLICY);
+}
+
+// Oorlogsstand per rijk (snapshot.warStatus): hooguit 20, alleen bekende velden, getallen eindig en >= 0.
+// Dagen op 1 decimaal, de rest hele getallen. Staat hier (na ID, NN en BOOL) omdat F_WAR ze bij het laden gebruikt.
+const MAX_WAR_STATUS = 20;
+const F_WAR = { id: ID, name: 80, atWar: BOOL, days: NN, ourLosses: NN, theirLosses: NN, ourShipLosses: NN, theirShipLosses: NN,
+  ourSieges: NN, theirSieges: NN, ourTownSieges: NN, theirTownSieges: NN, peaceDays: NN, tributeTheyPay: NN, tributeWePay: NN, tributeDaysLeft: NN };
+const WAR_DECIMAL_FIELDS = ['days', 'peaceDays'];
+
+function cleanWarStatus(list) {
+  if (!Array.isArray(list)) return undefined;
+  return list.slice(0, MAX_WAR_STATUS).filter(isObj).map((x) => {
+    const out = pick(x, F_WAR);
+    for (const f of Object.keys(F_WAR)) {
+      if (out[f] !== undefined && F_WAR[f] === NN) out[f] = WAR_DECIMAL_FIELDS.includes(f) ? roundTo(out[f], 1) : Math.round(out[f]);
+    }
+    return out;
+  });
 }
 
 function pickKey(k) {
