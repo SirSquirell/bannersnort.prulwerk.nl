@@ -1484,12 +1484,33 @@
    "prisonerHeroes": [
     {
      "name": "Sein Buyuruk",
-     "faction": "Khuzait Khanate"
+     "faction": "Khuzait Khanate",
+     "ransom": 2400
     },
     {
      "name": "Hamezan",
-     "faction": "Aserai"
+     "faction": "Aserai",
+     "ransom": 1850
     }
+   ],
+   "marriage": {
+    "married": false,
+    "candidates": [
+     { "name": "Temeon", "clan": "Pethros", "clanId": "pethros", "kingdomId": "empire_s", "age": 29, "relation": 8, "clanTier": 6, "traits": { "calculating": 3, "honor": -2 } },
+     { "name": "Bortu", "clan": "Arkit", "clanId": "arkit", "kingdomId": "khuzait", "age": 27, "relation": -3, "clanTier": 6 },
+     { "name": "Aldric", "clan": "dey Tredan", "clanId": "tredan", "kingdomId": "vlandia", "age": 47, "relation": 57, "clanTier": 4, "traits": { "valor": 1, "calculating": -1 } },
+     { "name": "Ira", "clan": "Vizarte", "clanId": "vizarte", "kingdomId": "empire_s", "age": 36, "relation": -14, "clanTier": 4, "traits": { "mercy": 2 } },
+     { "name": "Encurion", "clan": "Elaltes", "clanId": "elaltes", "kingdomId": "empire_s", "age": 24, "relation": 2, "clanTier": 3 },
+     { "name": "Erdrad", "clan": "fen Uvain", "clanId": "uvain", "kingdomId": "battania", "age": 41, "relation": -55, "clanTier": 3 }
+    ]
+   },
+   "captives": [
+    { "name": "Tessa of the Wastes", "clan": "dey Adwa (example)", "clanId": "player_faction", "kingdomId": "empire_s", "heldBy": "Ammasar", "heldByFaction": "Khuzait Khanate", "heldByFactionId": "khuzait", "inSettlement": true, "ownClan": true, "heldByYou": false, "ransom": 3200 },
+    { "name": "Ardas", "clan": "Banu Qild", "clanId": "qild", "kingdomId": "aserai", "heldBy": "Usek Castle", "heldByFaction": "Southern Empire", "heldByFactionId": "empire_s", "inSettlement": true, "ownClan": false, "heldByYou": true, "ransom": 2650 },
+    { "name": "Tiberan", "clan": "Corvalis", "clanId": "corvalis", "kingdomId": "empire_s", "heldBy": "Monchug's army", "heldByFaction": "Khuzait Khanate", "heldByFactionId": "khuzait", "inSettlement": false, "ownClan": false, "heldByYou": false },
+    { "name": "Orthos", "clan": "Vizarte", "clanId": "vizarte", "kingdomId": "empire_s", "heldBy": "Ammasar", "heldByFaction": "Khuzait Khanate", "heldByFactionId": "khuzait", "inSettlement": true, "ownClan": false, "heldByYou": false },
+    { "name": "Mirena", "clan": "Kalvaris", "clanId": "kalvaris", "kingdomId": "empire_s", "heldBy": "Sel Qadra", "heldByFaction": "Aserai", "heldByFactionId": "aserai", "inSettlement": true, "ownClan": false, "heldByYou": false },
+    { "name": "Haldor", "clan": "Wolfskins", "clanId": "wolfskins", "kingdomId": "sturgia", "heldBy": "Unqid's army", "heldByFaction": "Aserai", "heldByFactionId": "aserai", "inSettlement": false, "ownClan": false, "heldByYou": false }
    ],
    "warStatus": [
     {"id": "khuzait", "name": "Khuzait Khanate", "atWar": true, "days": 84, "ourLosses": 212, "theirLosses": 540, "ourShipLosses": 0, "theirShipLosses": 0, "ourSieges": 1, "theirSieges": 0, "ourTownSieges": 0, "theirTownSieges": 1, "peaceDays": 0, "tributeTheyPay": 0, "tributeWePay": 0, "tributeDaysLeft": 0},
@@ -1538,28 +1559,28 @@
      }
     ],
     "lords": [
-     { "name": "Garios", "clan": "Lonalion", "clanId": "lonalion", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 64, "relationWithRuler": 22, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "honor": 2, "generosity": 1 } },
-     { "name": "Aldric", "clan": "dey Tredan", "clanId": "tredan", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 57, "relationWithRuler": -8, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "valor": 1, "calculating": -1 } },
-     { "name": "Phadon", "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 41, "relationWithRuler": -12, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3, "traits": { "honor": -1, "mercy": -2, "calculating": 2 } },
-     { "name": "Rhagaea", "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 33, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1, "mercy": 1, "valor": 1, "calculating": 1 } },
-     { "name": "Lucon", "clan": "Mestrios", "clanId": "mestrios", "kingdom": "Northern Empire", "kingdomId": "empire", "relation": 30, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "valor": 2, "generosity": -1 } },
-     { "name": "Derthert", "clan": "dey Meroc", "clanId": "meroc", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 23, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1, "valor": 2 } },
-     { "name": "Raganvad", "clan": "Vagirovich", "clanId": "vagirovich", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": 15, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
-     { "name": "Unqid", "clan": "Banu Hulyan", "clanId": "hulyan", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 12, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "mercy": -1, "generosity": 2 } },
-     { "name": "Temeon", "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 8, "relationWithRuler": 40, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "calculating": 3, "honor": -2 } },
-     { "name": "Ahmar", "clan": "Banu Sarran", "clanId": "sarran", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 5, "relationWithRuler": 12, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
-     { "name": "Encurion", "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 2, "relationWithRuler": -5, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
-     { "name": "Ingalther", "clan": "Wanderers of the Steppe", "clanId": "wanderers", "kingdom": null, "kingdomId": null, "relation": 0, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 2 },
-     { "name": "Caladog", "clan": "fen Derngil", "clanId": "derngil", "kingdom": "Battania", "kingdomId": "battania", "relation": -2, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1 } },
-     { "name": "Bortu", "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -3, "relationWithRuler": 60, "isClanLeader": false, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
-     { "name": "Mesui", "clan": "Tigrit", "clanId": "tigrit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -9, "relationWithRuler": -24, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
-     { "name": "Ira", "clan": "Vizarte", "clanId": "vizarte", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -14, "relationWithRuler": 5, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "mercy": 2, "cunning": 2, "valor": 0 } },
-     { "name": "Hamezan", "clan": "Banu Qild", "clanId": "qild", "kingdom": "Aserai", "kingdomId": "aserai", "relation": -18, "relationWithRuler": -40, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
-     { "name": "Apys", "clan": "Phalentes", "clanId": "phalentes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -22, "relationWithRuler": -30, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3, "traits": { "valor": -1 } },
-     { "name": "Sein Buyuruk", "clan": "Kurkhen", "clanId": "kurkhen", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -31, "relationWithRuler": 18, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
-     { "name": "Monchug", "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -48, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "valor": 3, "mercy": -3, "honor": -1, "generosity": 1, "calculating": -2 } },
-     { "name": "Erdrad", "clan": "fen Uvain", "clanId": "uvain", "kingdom": "Battania", "kingdomId": "battania", "relation": -55, "relationWithRuler": 15, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
-     { "name": "Ormid", "clan": "Wolfskins", "clanId": "wolfskins", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": -60, "relationWithRuler": 10, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": true, "clanTier": 2 }
+     { "name": "Garios", "age": 52, "clan": "Lonalion", "clanId": "lonalion", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 64, "relationWithRuler": 22, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "honor": 2, "generosity": 1 } },
+     { "name": "Aldric", "age": 47, "clan": "dey Tredan", "clanId": "tredan", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 57, "relationWithRuler": -8, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "valor": 1, "calculating": -1 } },
+     { "name": "Phadon", "age": 41, "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 41, "relationWithRuler": -12, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3, "traits": { "honor": -1, "mercy": -2, "calculating": 2 } },
+     { "name": "Rhagaea", "age": 49, "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 33, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1, "mercy": 1, "valor": 1, "calculating": 1 } },
+     { "name": "Lucon", "age": 55, "clan": "Mestrios", "clanId": "mestrios", "kingdom": "Northern Empire", "kingdomId": "empire", "relation": 30, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "valor": 2, "generosity": -1 } },
+     { "name": "Derthert", "age": 58, "clan": "dey Meroc", "clanId": "meroc", "kingdom": "Vlandia", "kingdomId": "vlandia", "relation": 23, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1, "valor": 2 } },
+     { "name": "Raganvad", "age": 61, "clan": "Vagirovich", "clanId": "vagirovich", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": 15, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Unqid", "age": 46, "clan": "Banu Hulyan", "clanId": "hulyan", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 12, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "mercy": -1, "generosity": 2 } },
+     { "name": "Temeon", "age": 29, "clan": "Pethros", "clanId": "pethros", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 8, "relationWithRuler": 40, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "calculating": 3, "honor": -2 } },
+     { "name": "Ahmar", "age": 38, "clan": "Banu Sarran", "clanId": "sarran", "kingdom": "Aserai", "kingdomId": "aserai", "relation": 5, "relationWithRuler": 12, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Encurion", "age": 24, "clan": "Elaltes", "clanId": "elaltes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": 2, "relationWithRuler": -5, "isClanLeader": false, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ingalther", "age": 35, "clan": "Wanderers of the Steppe", "clanId": "wanderers", "kingdom": null, "kingdomId": null, "relation": 0, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 2 },
+     { "name": "Caladog", "age": 53, "clan": "fen Derngil", "clanId": "derngil", "kingdom": "Battania", "kingdomId": "battania", "relation": -2, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": false, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "honor": 1 } },
+     { "name": "Bortu", "age": 27, "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -3, "relationWithRuler": 60, "isClanLeader": false, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 6 },
+     { "name": "Mesui", "age": 33, "clan": "Tigrit", "clanId": "tigrit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -9, "relationWithRuler": -24, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ira", "age": 36, "clan": "Vizarte", "clanId": "vizarte", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -14, "relationWithRuler": 5, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 4, "traits": { "mercy": 2, "cunning": 2, "valor": 0 } },
+     { "name": "Hamezan", "age": 44, "clan": "Banu Qild", "clanId": "qild", "kingdom": "Aserai", "kingdomId": "aserai", "relation": -18, "relationWithRuler": -40, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
+     { "name": "Apys", "age": 39, "clan": "Phalentes", "clanId": "phalentes", "kingdom": "Southern Empire", "kingdomId": "empire_s", "relation": -22, "relationWithRuler": -30, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3, "traits": { "valor": -1 } },
+     { "name": "Sein Buyuruk", "age": 42, "clan": "Kurkhen", "clanId": "kurkhen", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -31, "relationWithRuler": 18, "isClanLeader": true, "atWarWithYou": true, "isRuler": false, "isPrisoner": true, "isMercenary": false, "clanTier": 4 },
+     { "name": "Monchug", "age": 57, "clan": "Arkit", "clanId": "arkit", "kingdom": "Khuzait Khanate", "kingdomId": "khuzait", "relation": -48, "relationWithRuler": null, "isClanLeader": true, "atWarWithYou": true, "isRuler": true, "isPrisoner": false, "isMercenary": false, "clanTier": 6, "traits": { "valor": 3, "mercy": -3, "honor": -1, "generosity": 1, "calculating": -2 } },
+     { "name": "Erdrad", "age": 41, "clan": "fen Uvain", "clanId": "uvain", "kingdom": "Battania", "kingdomId": "battania", "relation": -55, "relationWithRuler": 15, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": false, "clanTier": 3 },
+     { "name": "Ormid", "age": 36, "clan": "Wolfskins", "clanId": "wolfskins", "kingdom": "Sturgia", "kingdomId": "sturgia", "relation": -60, "relationWithRuler": 10, "isClanLeader": true, "atWarWithYou": false, "isRuler": false, "isPrisoner": false, "isMercenary": true, "clanTier": 2 }
     ],
     "limits": { "friendAbove": 50, "enemyBelow": -50 },
     "counts": { "friends": 2, "neutral": 18, "enemies": 2 },
@@ -1625,6 +1646,40 @@
      { "name": "Gerrit Blackthorn", "cultureId": "battania", "culture": "Battania", "level": 13, "age": 33, "settlement": "Duncarrow", "price": 1250, "skills": [{ "id": "Scouting", "name": "Scouting", "value": 118 }, { "id": "Bow", "name": "Bow", "value": 125 }, { "id": "Roguery", "name": "Roguery", "value": 70 }, { "id": "Athletics", "name": "Athletics", "value": 66 }, { "id": "Tactics", "name": "Tactics", "value": 44 }, { "id": "Steward", "name": "Steward", "value": 30 }] }
     ],
     "rules": { "kingdomMinTier": 3, "kingdomMinFiefs": 1, "kingdomMinTroops": 100 },
+    "tournaments": [
+     { "town": "Lycaron", "townId": "town_es1", "prize": "Ornate Imperial Spear", "prizeValue": 5200 },
+     { "town": "Harrowmere", "townId": "town_v1", "prize": "Fine Vlandian Charger", "prizeValue": 3800 },
+     { "town": "Ammasar", "townId": "town_k1", "hostile": true },
+     { "town": "Vostrum", "townId": "town_es2" }
+    ],
+    "issues": [
+     { "title": "Lord Needs Replacement Troops", "giver": "Garios", "relation": 64, "isLord": true },
+     { "title": "Lord Needs Horses", "giver": "Phadon", "relation": 41, "isLord": true },
+     { "title": "Merchant Needs an Escort", "giver": "Odval Coalbiter", "settlement": "Lycaron", "settlementId": "town_es1", "relation": 24, "isLord": false },
+     { "title": "Village Needs Grain", "giver": "Pallos", "settlement": "Ilvia", "settlementId": "town_es4", "relation": 15, "isLord": false },
+     { "title": "Tools for the Smith", "giver": "Tarkhan the Smith", "settlement": "Lycaron", "settlementId": "town_es1", "relation": 8, "isLord": false },
+     { "title": "Looters Troubling the Village", "giver": "Aenima", "settlement": "Ilvia", "settlementId": "town_es4", "relation": 3, "isLord": false },
+     { "title": "A Gang Leader's Debt", "giver": "Black Ostric", "settlement": "Lycaron", "settlementId": "town_es1", "relation": -12, "isLord": false }
+    ],
+    "workshopSlots": { "owned": 2, "max": 3 },
+    "towns": [
+     { "town": "Lycaron", "townId": "town_es1", "villages": [{ "name": "Ebros", "produces": "Grain" }, { "name": "Khorlas", "produces": "Wool" }, { "name": "Dargo", "produces": "Olives" }],
+       "workshops": [{ "type": "Smithy", "owner": "Adwa", "mine": true }, { "type": "Brewery", "owner": "Marthas the Brewer", "forSale": true, "price": 14200 }, { "type": "Pottery", "owner": "Tarkhan the Smith", "forSale": true, "price": 9800 }] },
+     { "town": "Vostrum", "townId": "town_es2", "villages": [{ "name": "Sarnia", "produces": "Flax" }, { "name": "Oltros", "produces": "Grain" }],
+       "workshops": [{ "type": "Wool Weavery", "owner": "Adwa", "mine": true }, { "type": "Tannery", "owner": "Hadrian the Tanner", "forSale": true }] },
+     { "town": "Ortysia", "townId": "town_es3", "villages": [{ "name": "Pyrgos", "produces": "Olives" }, { "name": "Aelios", "produces": "Grapes" }],
+       "workshops": [{ "type": "Olive Press", "owner": "Silvanus", "forSale": true }, { "type": "Wine Press", "owner": "Pallos", "forSale": true }] },
+     { "town": "Ilvia", "townId": "town_es4", "villages": [{ "name": "Cerdan", "produces": "Iron Ore" }, { "name": "Tarsia", "produces": "Wool" }],
+       "workshops": [{ "type": "Silversmith", "owner": "Cato Fenn", "forSale": true }] },
+     { "town": "Harrowmere", "townId": "town_v1", "villages": [{ "name": "Brennick", "produces": "Wool" }, { "name": "Holt Ferry", "produces": "Iron Ore" }, { "name": "Marsh End", "produces": "Grain" }],
+       "workshops": [{ "type": "Wool Weavery", "owner": "Wynn Harrow", "forSale": true }, { "type": "Smithy", "owner": "Dunstan", "forSale": true }] },
+     { "town": "Ammasar", "townId": "town_k1", "villages": [{ "name": "Quyaz Camp", "produces": "Hides" }, { "name": "Orgar", "produces": "Furs" }],
+       "workshops": [{ "type": "Tannery", "owner": "Chagan", "forSale": false }] },
+     { "town": "Sel Qadra", "townId": "town_a1", "villages": [{ "name": "Wadi Zarah", "produces": "Dates" }, { "name": "Hassan's Well", "produces": "Salt" }],
+       "workshops": [{ "type": "Velvet Weavery", "owner": "Rashid ibn Zahir", "forSale": true }] },
+     { "town": "Tarn Hollow", "townId": "town_n1", "villages": [{ "name": "Skerry", "produces": "Furs" }, { "name": "Rime", "produces": "Salt" }],
+       "workshops": [] }
+    ],
     "trade": {
      "items": [{ "id": "grain", "name": "Grain", "weight": 10 }, { "id": "wool", "name": "Wool", "weight": 5 }, { "id": "iron", "name": "Iron Ore", "weight": 20 }, { "id": "flax", "name": "Flax", "weight": 5 }, { "id": "olives", "name": "Olives", "weight": 8 }, { "id": "grape", "name": "Grapes", "weight": 8 }, { "id": "salt", "name": "Salt", "weight": 10 }, { "id": "fur", "name": "Furs", "weight": 5 }, { "id": "velvet", "name": "Velvet", "weight": 1 }, { "id": "oil", "name": "Oil", "weight": 10 }, { "id": "wine", "name": "Wine", "weight": 10 }, { "id": "tools", "name": "Tools", "weight": 10 }, { "id": "hides", "name": "Hides", "weight": 6 }, { "id": "date_fruit", "name": "Dates", "weight": 8 }, { "id": "mod_saffron", "name": "Saffron" }],
      "towns": [

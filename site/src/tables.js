@@ -34,6 +34,7 @@ const M = () => T.rel.md;
 export function lordsMarkdown(lords) {
   const rows = (Array.isArray(lords) ? lords : []).filter((x) => x && str(x.name)).map((x) => [
     x.name,
+    int(x.age),
     str(x.clan) || '',
     str(x.kingdom) || '',
     sgn(x.relation),
@@ -99,4 +100,21 @@ export function routeMarkdown(route) {
     p.sellB.forEach((l) => lines.push(row(p.sellTown, l.cargo ? B().routeSellCargo : B().routeSell, l)));
   });
   return `${table(B().stageCols, head)}\n\n${table(B().routeCols, lines)}`;
+}
+
+// Kandidaten voor een huwelijk uit marriageView (extras.js), in de volgorde waarin ze binnenkomen.
+// Lege cel = onbekend. Kingdom is de naam; traits platte tekst zonder opmaak.
+export function marriageMarkdown(rows) {
+  const list = (Array.isArray(rows) ? rows : []).map((r) => [
+    str(r.name) || '', int(r.age), str(r.clan) || '', int(r.tier), str(r.kingdom) || '', sgn(r.relation), traitText(r.traits, { ascii: true }),
+  ]);
+  return table(M().marriageCols, list);
+}
+
+// Quests op aanbod uit issuesView (extras.js). Type is lord of notable.
+export function issuesMarkdown(rows) {
+  const list = (Array.isArray(rows) ? rows : []).map((r) => [
+    str(r.title) || '', str(r.giver) || '', r.lord ? T.plans.brief.issueLord : T.plans.brief.issueNotable, str(r.settlement) || '', sgn(r.relation),
+  ]);
+  return table(M().issueCols, list);
 }

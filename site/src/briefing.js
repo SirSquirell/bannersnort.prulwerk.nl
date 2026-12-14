@@ -9,7 +9,8 @@ import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
-import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown } from './tables.js';
+import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
+import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView } from './extras.js';
 import { tradeView } from './trade.js';
 import { tradeRoute, routeNotes } from './route.js';
 
@@ -229,6 +230,73 @@ function routeSection(snap) {
   return parts.join('\n\n');
 }
 
+// Nieuw in a0.5.0 (zie extras.js). Elke sectie is null zonder het veld (oude mod) of zonder inhoud; de
+// bijbehorende velden gaan dan niet uit de JSON. Gamedata gaat door item() of cell(); ids komen er niet in.
+const MARRIAGES = 15;
+const QUESTS = 30;
+
+// Huwelijk: getrouwd (alleen de partner) of de beste kandidaten als tabel.
+function marriageSection(snap) {
+  const v = marriageView(snap);
+  if (!v) return null;
+  if (v.married) return `## ${B().marriage}\n${B().marriedTo(v.spouse ? flat(v.spouse) : null)}`;
+  const rows = v.candidates.slice(0, MARRIAGES);
+  return `## ${B().marriage}\n${B().marriageNote}\n\n${rows.length ? marriageMarkdown(rows) : B().marriageNone}`;
+}
+
+// Gevangen lords: eigen clanleden eerst (met losgeld), daarna één regel per vasthouder.
+function captivesSection(snap) {
+  const v = captivesView(snap);
+  if (!v || !v.total) return null;
+  const who = (r) => `${r.name}${r.clan || r.ransom ? ` (${[r.clan, r.ransom ? `ransom ${num(r.ransom)}` : null].filter(Boolean).join(', ')})` : ''}`;
+  const lines = [
+    ...v.own.map((r) => item(B().captiveOwn(r.name, heldText(r), r.ransom ? num(r.ransom) : null))),
+    ...v.groups.map((g) => item(B().captiveGroup(g.heldBy || B().captiveUnknownHolder, g.faction, g.byYou, g.rows.map(who).join('; ')))),
+  ];
+  return `## ${B().captives}\n${B().captivesNote}\n\n${lines.join('\n')}`;
+}
+
+// Toernooien: één regel per stad.
+function tournamentsSection(snap) {
+  const v = tournamentsView(snap);
+  if (!v || !v.length) return null;
+  const lines = v.map((t) => item(B().tournamentLine(t.town, t.prize, t.prizeValue ? num(t.prizeValue) : null, t.hostile)));
+  return `## ${B().tournaments}\n${B().tournamentsNote}\n\n${lines.join('\n')}`;
+}
+
+// Quests op aanbod als tabel, de eerste QUESTS (de mod stuurt de hoogste relatie eerst).
+function issuesSection(snap) {
+  const v = issuesView(snap);
+  if (!v || !v.length) return null;
+  const rows = v.slice(0, QUESTS);
+  return `## ${B().issues(rows.length)}\n${B().issuesNote}\n\n${issuesMarkdown(rows)}`;
+}
+
+// Dorpen en werkplaatsen per stad, één regel per stad, met het aantal werkplaatsen dat ik mag hebben.
+function townsSection(snap) {
+  const v = townsView(snap);
+  if (!v || !v.rows.length) return null;
+  const lines = v.rows.map((t) => {
+    const counts = new Map();
+    t.villages.forEach((x) => { if (x.produces) counts.set(x.produces, (counts.get(x.produces) || 0) + 1); });
+    const products = [...counts.entries()].map(([name, c]) => (c > 1 ? `${name} x${c}` : name)).join(', ');
+    const shops = t.workshops.map((w) => B().workshopBit(w.type, w.owner, w.mine, w.forSale, w.price ? num(w.price) : null)).join(', ');
+    const extra = [t.hostile ? B().townAtWar : null, t.tournament ? B().townTournament : null].filter(Boolean).join(', ');
+    return item(B().townLine(t.town, products, shops, extra));
+  });
+  const slots = v.slots ? `${B().slots(num(v.slots.owned), num(v.slots.max))}\n` : '';
+  return `## ${B().towns}\n${B().townsNote}\n\n${slots}${lines.join('\n')}`;
+}
+
+// Haalt velden uit world, en world zelf als er niets overblijft.
+function dropWorld(cleaned, keys) {
+  if (!cleaned.world) return;
+  const rest = { ...cleaned.world };
+  keys.forEach((k) => delete rest[k]);
+  if (Object.keys(rest).length) cleaned.world = rest;
+  else delete cleaned.world;
+}
+
 function eventLine(e) {
   const when = [plot(e.day) ? B().day(num(Math.floor(e.day))) : null, str(e.date)].filter(Boolean);
   const what = [eventText(e), eventDetail(e)].filter((x) => typeof x === 'string' && x && !looksLikeImage(x)).join(' · ');
@@ -246,6 +314,11 @@ export function briefing(snap, notes, extra = {}) {
   const adv = advice(s).map((a) => item(`${a.text}${a.basis ? ` (${B().basis(a.basis)})` : ''}`));
   const sess = arr(extra.sessions).slice(0, SESSIONS).reverse().map(sessionLine).filter(Boolean);
   const events = arr(extra.events).slice(-EVENTS).map(eventLine);
+  const marriage = marriageSection(s);
+  const captives = captivesSection(s);
+  const tournaments = tournamentsSection(s);
+  const issues = issuesSection(s);
+  const towns = townsSection(s);
 
   const head = [
     B().intro.join('\n'),
@@ -255,8 +328,13 @@ export function briefing(snap, notes, extra = {}) {
     politicsSection(s),
     warSection(s),
     fiefSection(s),
+    marriage,
+    captives,
+    tournaments,
+    issues,
     routeSection(s),
     tradeSection(s),
+    towns,
     `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
     `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
   ].filter(Boolean).join('\n\n');
@@ -283,6 +361,12 @@ export function briefing(snap, notes, extra = {}) {
     if (Object.keys(restWorld).length) cleaned.world = restWorld;
     else delete cleaned.world;
   }
+  // Ook de blokken van a0.5.0 staan al in hun eigen sectie.
+  if (marriage) delete cleaned.marriage;
+  if (captives) delete cleaned.captives;
+  if (tournaments) dropWorld(cleaned, ['tournaments']);
+  if (issues) dropWorld(cleaned, ['issues']);
+  if (towns) dropWorld(cleaned, ['towns', 'workshopSlots']);
   const allWanderers = obj(cleaned.world).wanderers;
   const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;
   if (wanderersCut) cleaned.world = { ...cleaned.world, wanderers: keep(allWanderers, WANDERERS, () => 0, bestRoleSkill) };

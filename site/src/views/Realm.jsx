@@ -29,6 +29,9 @@ import { T } from '../text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words } from '../format.js';
 import { warInfo, warStatusView, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { RecruitCell } from '../components/Recruits.jsx';
+import CaptivesCard from '../components/Captives.jsx';
+import MarriageCard from '../components/Marriage.jsx';
+import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
 import { traitText, traitList, traitsByName } from '../traits.js';
@@ -128,8 +131,9 @@ export default function Realm() {
           <Stack spacing={2}>
             <PoliciesCard snap={snap} kname={kname} />
             <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
-              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction) }))} empty={T.realm.noPrisoners} /> : <Empty />}
+              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction), right: isNum(p.ransom) && p.ransom > 0 ? n(p.ransom) : null, rightSub: isNum(p.ransom) && p.ransom > 0 ? T.realm.ransomLabel : null }))} empty={T.realm.noPrisoners} /> : <Empty />}
             </SectionCard>
+            <CaptivesCard />
           </Stack>
         </Grid>
       </Grid>
@@ -140,12 +144,16 @@ export default function Realm() {
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
 
+      <MarriageCard />
+
       {Array.isArray(rel.notables) || Array.isArray(world.clans) ? (
         <Grid container spacing={2} alignItems="flex-start">
           {Array.isArray(rel.notables) ? <Grid item xs={12} lg={5}><NotablesCard notables={arr(rel.notables)} /></Grid> : null}
           {Array.isArray(world.clans) ? <Grid item xs={12} lg={Array.isArray(rel.notables) ? 7 : 12}><ClansCard snap={snap} /></Grid> : null}
         </Grid>
       ) : null}
+
+      <IssuesCard />
     </Stack>
   );
 }
@@ -391,6 +399,8 @@ const kingdomKey = (x) => str(x.kingdomId) || str(x.kingdom) || '-';
 // short is de kop in de tabel, label de volledige naam (sorteerkeuze op de telefoon).
 const COLS = {
   name: { label: T.rel.name, tip: () => T.rel.tip.name, get: (x) => str(x.name) },
+  // Leeftijd (sinds mod a0.5.0, optioneel): alleen een kolom als minstens één heer hem heeft.
+  age: { label: T.rel.age, tip: () => T.rel.tip.age, get: (x) => (isNum(x.age) ? x.age : null), num: true },
   clan: { label: T.rel.clan, tip: () => T.rel.tip.clan, get: (x) => str(x.clan) },
   kingdom: { label: T.rel.kingdom, tip: () => T.rel.tip.kingdom, get: (x) => str(x.kingdom) },
   relation: { label: T.rel.relation, tip: (limits) => T.rel.tip.relation(limits), get: (x) => (isNum(x.relation) ? x.relation : null), num: true },
@@ -406,7 +416,8 @@ const COLS = {
 // - MID, sm tot lg (600-1199, inhoud 560-940 breed): clan en rijk samen in één kolom (rijk eronder),
 //   en "clanleider" verhuist naar de regel onder de naam. Het filter "Clan leaders only" blijft.
 //   Karaktertrekken alleen in de tooltip van de naam.
-// - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze; trekken op de kaart.
+// - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze; trekken en leeftijd op de kaart.
+// - Age (a0.5.0) komt in WIDE en MID direct na de naam, alleen als een heer een leeftijd heeft.
 const WIDE = ['name', 'clan', 'kingdom', 'relation', 'leader', 'war', 'opinion'];
 const MID = ['name', 'clan', 'relation', 'war', 'opinion'];
 const PHONE_PAGE = 50; // kaarten per keer op de telefoon: 600 kaarten tegelijk zijn traag en eindeloos
@@ -458,6 +469,7 @@ function LordSummary({ x, limits }) {
     [S.leader, leaderText(x) || S.no],
     [S.war, yes(x.atWarWithYou) ? T.rel.yes : S.no],
     [S.opinion, isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash],
+    isNum(x.age) ? [S.age, n(x.age)] : null,
     traitList(x.traits).length ? [S.traits, traitText(x.traits)] : null,
   ].filter(Boolean);
   return (
@@ -486,7 +498,7 @@ const nameSx = (t) => ({
 
 // Eén rij, gememoriseerd: bij typen in het zoekveld of een ander filter worden alleen nieuwe rijen
 // opgebouwd. Met 600 heren en drie tooltips per rij scheelt dat merkbaar.
-const LordRow = memo(function LordRow({ x, wide, limits, traits }) {
+const LordRow = memo(function LordRow({ x, wide, limits, traits, age }) {
   const sub = [wide ? null : (yes(x.isRuler) ? T.rel.rulerSub : yes(x.isClanLeader) ? T.rel.leaderSub : null), flags(x) || null].filter(Boolean).join(' · ');
   return (
     <TableRow hover>
@@ -496,6 +508,7 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits }) {
         </Tooltip>
         {sub ? <Typography variant="caption" color="text.secondary" component="div">{sub}</Typography> : null}
       </TableCell>
+      {age ? <TableCell align="right" sx={NUM}>{isNum(x.age) ? n(x.age) : T.dash}</TableCell> : null}
       {wide ? (
         <>
           <TableCell><Clip text={txt(x.clan)} max={{ lg: 170, xl: 260 }} /></TableCell>
@@ -542,7 +555,7 @@ const LordCard = memo(function LordCard({ x, limits, first }) {
         <RelValue value={x.relation} limits={limits} bar={false} />
       </Stack>
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, ...NUM }}>
-        {[yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.leader : null, flags(x) || null,
+        {[yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.leader : null, isNum(x.age) ? T.rel.ageShort(n(x.age)) : null, flags(x) || null,
           isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null].filter(Boolean).join(' · ')}
         {yes(x.atWarWithYou) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 500 }}>{' · ' + T.rel.atWar}</Box> : null}
       </Typography>
@@ -559,6 +572,9 @@ function RelationsTable({ snap }) {
   const limits = relLimits(snap);
   const lords = useMemo(() => arr(rel.lords).filter((x) => str(x.name)), [rel.lords]);
   const anyTraits = useMemo(() => lords.some((x) => traitList(x.traits).length), [lords]);
+  const anyAge = useMemo(() => lords.some((x) => isNum(x.age)), [lords]);
+  const [ageFrom, setAgeFrom] = useState('');
+  const [ageTo, setAgeTo] = useState('');
   const [q, setQ] = useState('');
   const needle = useDeferredValue(q.trim().toLowerCase()); // typen blijft vlot, de tabel volgt
   const [kingdom, setKingdom] = useState('*'); // '*' = alle rijken; ids zijn kleine letters, cijfers en _
@@ -576,15 +592,20 @@ function RelationsTable({ snap }) {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [lords]);
 
-  const filtering = Boolean(needle) || kingdom !== '*' || (limits && stand !== 'all') || leaders || war;
+  // Leeftijdsfilter: alleen hele getallen tellen; iets anders is geen grens. Zonder leeftijd valt een heer af.
+  const lo = /^\d{1,3}$/.test(ageFrom.trim()) ? Number(ageFrom) : null;
+  const hi = /^\d{1,3}$/.test(ageTo.trim()) ? Number(ageTo) : null;
+  const ageFilter = anyAge && (lo !== null || hi !== null);
+  const filtering = Boolean(needle) || kingdom !== '*' || (limits && stand !== 'all') || leaders || war || ageFilter;
   const shown = useMemo(() => sortRows(lords.filter((x) => {
     if (needle && !`${x.name} ${str(x.clan) || ''}`.toLowerCase().includes(needle)) return false;
     if (kingdom !== '*' && kingdomKey(x) !== kingdom) return false;
     if (limits && stand !== 'all' && standing(x.relation, limits) !== stand) return false;
     if (leaders && !yes(x.isClanLeader)) return false;
     if (war && !yes(x.atWarWithYou)) return false;
+    if (ageFilter && (!isNum(x.age) || (lo !== null && x.age < lo) || (hi !== null && x.age > hi))) return false;
     return true;
-  }), sort.col, sort.dir), [lords, needle, kingdom, stand, leaders, war, limits, sort]);
+  }), sort.col, sort.dir), [lords, needle, kingdom, stand, leaders, war, limits, sort, ageFilter, lo, hi]);
 
   const cnt = obj(rel.counts);
   const counts = isNum(cnt.friends) && isNum(cnt.neutral) && isNum(cnt.enemies) ? T.rel.counts(n(cnt.friends), n(cnt.neutral), n(cnt.enemies)) : null;
@@ -600,7 +621,8 @@ function RelationsTable({ snap }) {
     p.then(() => setCopied(T.rel.copied(n(rows.length))), () => setFallback(md));
   };
 
-  const cols = wide ? (anyTraits ? [...WIDE, 'traits'] : WIDE) : MID;
+  const base = wide ? (anyTraits ? [...WIDE, 'traits'] : WIDE) : MID;
+  const cols = anyAge ? [base[0], 'age', ...base.slice(1)] : base;
   const headLabel = (id) => (!wide && id === 'clan' ? T.rel.clanKingdom : COLS[id].short || COLS[id].label);
   const headTip = (id) => (!wide && id === 'clan' ? T.rel.tip.clanKingdom : COLS[id].tip(limits));
   const field = { flex: { xs: '1 1 140px', sm: '0 1 auto' } };
@@ -622,10 +644,18 @@ function RelationsTable({ snap }) {
             <MenuItem value="enemy">{T.rel.enemy}</MenuItem>
           </TextField>
         ) : null}
+        {anyAge ? (
+          <>
+            <TextField size="small" label={T.rel.ageFrom} value={ageFrom} onChange={(e) => setAgeFrom(e.target.value)}
+              inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
+            <TextField size="small" label={T.rel.ageTo} value={ageTo} onChange={(e) => setAgeTo(e.target.value)}
+              inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
+          </>
+        ) : null}
         {phone ? (
           <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
             <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
-              {Object.keys(COLS).filter((id) => !COLS[id].nosort).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+              {Object.keys(COLS).filter((id) => !COLS[id].nosort && (id !== 'age' || anyAge)).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
             </TextField>
             <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
               <ReverseIcon />
@@ -678,7 +708,7 @@ function RelationsTable({ snap }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} />)}
+              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} age={anyAge} />)}
             </TableBody>
           </Table>
         </TableContainer>

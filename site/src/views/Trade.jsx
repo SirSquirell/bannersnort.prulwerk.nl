@@ -26,6 +26,7 @@ import { ReverseIcon, ForwardIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed, isNum } from '../format.js';
+import { TournamentsCard, TownsCard } from '../components/Towns.jsx';
 import { tradeView } from '../trade.js';
 import { tradeRoute, routeNotes } from '../route.js';
 
@@ -301,6 +302,8 @@ export default function Trade() {
     <Stack spacing={2} useFlexGap>
       <RouteCard r={route} />
       {tv ? <TradeCard tv={tv} /> : null}
+      <TournamentsCard />
+      <TownsCard />
     </Stack>
   );
 }

@@ -4,6 +4,7 @@ import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
 import { loyaltyWhy } from './companions.js';
+import { captivesView, heldText, marriagePick, workshopPick } from './extras.js';
 
 // Renown waarop een clantier begint (spelregel, niet uit de upload).
 export const TIER_RENOWN = [0, 50, 150, 350, 900, 2350, 4900];
@@ -393,7 +394,7 @@ export function loyaltyAdvice(snap) {
 
 const joinNames = (list) => list.join(', ');
 
-// Drie tot vijf stappen om je positie te verbeteren, op volgorde van urgentie. Rekenregels op de
+// Drie tot acht stappen om je positie te verbeteren, op volgorde van urgentie. Rekenregels op de
 // data; een regel zonder de data die hij nodig heeft valt stil weg.
 export function advice(snap) {
   const out = [];
@@ -415,6 +416,14 @@ export function advice(snap) {
   // 1b. Een leengoed waarvan de loyaliteit daalt: de grootste post en een tip.
   const drop = loyaltyAdvice(snap);
   if (drop) out.push(drop);
+
+  // 1c. Een eigen clanlid in gevangenschap: waar, en het losgeld als dat bekend is.
+  const cv = captivesView(snap);
+  if (cv && cv.own.length) {
+    const list = cv.own.slice(0, 2).map((r) => T.advice.captiveItem(r.name, heldText(r), isNum(r.ransom) ? n(r.ransom) : null));
+    if (cv.own.length > 2) list.push(T.advice.captiveMore(n(cv.own.length - 2)));
+    out.push({ text: T.advice.captive(joinNames(list)), basis: T.advice.basisCaptive });
+  }
 
   // 2. Het slechtste actieve beleid intrekken.
   const pv = policyView(snap);
@@ -477,13 +486,26 @@ export function advice(snap) {
     if (best.length) out.push({ text: T.advice.rulers(joinNames(best)), basis: T.advice.basisRulers });
   }
 
+  // 6b. Niet getrouwd en een kandidaat uit een clan van tier 4+ in je eigen of een sterk rijk: de beste noemen.
+  const mate = marriagePick(snap);
+  if (mate) {
+    const who = T.advice.marriageWho(str(mate.clan), str(mate.kingdom), n(mate.tier), mate.relation === null ? null : signed(mate.relation));
+    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage });
+  }
+
+  // 6c. Een vrij werkplaatsslot en een werkplaats die te koop staat.
+  const shop = workshopPick(snap);
+  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop });
+
   // 7. Een goed beleid voorstellen als je de invloed hebt.
   if (voter && pv && isNum(inf.cost) && isNum(inf.have) && inf.have >= inf.cost) {
     const good = pv.worth[0];
     if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why) });
   }
 
-  return out.slice(0, 5);
+  // Acht in plaats van vijf (sinds a0.5.0): de nieuwe regels (gevangen clanlid, huwelijk, werkplaats)
+  // zouden anders vrijwel altijd wegvallen achter beleid en loyaliteit. De volgorde blijft die van urgentie.
+  return out.slice(0, 8);
 }
 
 /* ---------------------------------------------------------------- campagnes */
