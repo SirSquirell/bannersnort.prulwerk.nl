@@ -27,8 +27,9 @@ namespace BannerSnort
         private const int SchemaVersion = 1;
         private const int MaxEvents = 400;
         private const int MaxSeries = 400;
-        // De dienst weigert boven 400 kB; met marge blijven we daaronder.
-        private const int MaxPayloadBytes = 350 * 1024;
+        // Grens voor de ruwe JSON, vóór gzip. Moet onder MAX_RAW van de dienst blijven (de uitgepakte
+        // grootte die hij accepteert). De gecomprimeerde grens bewaakt Uploader (MaxCompressedBytes).
+        private const int MaxPayloadBytes = 900 * 1024;
         // Bij afsluiten alleen versturen als de vorige upload minstens zo lang geleden is (dienst: 25 s).
         private const int ExitMinSecondsSinceSend = 30;
         private static string _trimLoggedFor; // sessie-id: één logregel per sessie
@@ -313,7 +314,7 @@ namespace BannerSnort
             // Nog steeds te groot: de zwaardere lijsten die de site wel mist (wanderers, beleid, handel).
             DropBlocks(payload, DropLast, droppedBlocks, ref size);
 
-            // Eén keer serialiseren aan het eind (niet per stap: dat is ~350 kB per keer op de game-thread).
+            // Eén keer serialiseren aan het eind (niet per stap: dat is tot ~900 kB per keer op de game-thread).
             json = payload.ToString(Formatting.None);
             var final = Encoding.UTF8.GetByteCount(json);
             var line = "payload trimmed from " + original / 1024 + " kB to " + final / 1024 +

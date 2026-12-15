@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -15,6 +16,10 @@ namespace BannerSnort
     /// </summary>
     public static class Uploader
     {
+        // De dienst weigert een upload boven 400 kB gecomprimeerd; met marge blijven we daaronder.
+        // De ruwe JSON houdt TrackerBehavior.Trim onder MaxPayloadBytes.
+        private const int MaxCompressedBytes = 380 * 1024;
+
         private static int _busy;
         private static int _failures;
         private static DateTime _nextAllowedUtc = DateTime.MinValue;
@@ -53,7 +58,15 @@ namespace BannerSnort
             {
                 try
                 {
-                    var body = Post(url, key, json, waitBriefly ? 3000 : 10000);
+                    // Comprimeren hier op de uploadthread, niet op de game-thread.
+                    var gz = Gzip(json);
+                    if (gz.Length > MaxCompressedBytes)
+                    {
+                        // Komt bij ~7x compressie niet voor; de dienst zou hem toch weigeren.
+                        Log.Info("upload skipped: " + gz.Length / 1024 + " kB compressed, limit " + MaxCompressedBytes / 1024 + " kB");
+                        return;
+                    }
+                    var body = Request("POST", url, key, "application/json", gz, waitBriefly ? 3000 : 10000, "gzip");
                     _failures = 0;
                     var server = MinInterval(body);
                     Volatile.Write(ref _serverMinInterval, server);
@@ -105,9 +118,15 @@ namespace BannerSnort
             }
         }
 
-        private static string Post(string url, string uploadKey, string json, int timeoutMs)
+        /// <summary>De JSON als UTF-8, gzip-gecomprimeerd. Nooit op de game-thread aanroepen.</summary>
+        private static byte[] Gzip(string json)
         {
-            return Request("POST", url, uploadKey, "application/json", Encoding.UTF8.GetBytes(json), timeoutMs);
+            var raw = Encoding.UTF8.GetBytes(json);
+            using (var ms = new MemoryStream())
+            {
+                using (var gz = new GZipStream(ms, CompressionLevel.Optimal, true)) gz.Write(raw, 0, raw.Length);
+                return ms.ToArray();
+            }
         }
 
         /// <summary>
@@ -138,7 +157,7 @@ namespace BannerSnort
         /// bij een fout of een antwoord buiten 2xx; de aanroeper beslist over opnieuw proberen.
         /// Geeft de tekst van het antwoord terug.
         /// </summary>
-        internal static string Request(string method, string url, string uploadKey, string contentType, byte[] body, int timeoutMs)
+        internal static string Request(string method, string url, string uploadKey, string contentType, byte[] body, int timeoutMs, string contentEncoding = null)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(url);
@@ -149,6 +168,7 @@ namespace BannerSnort
             req.ReadWriteTimeout = timeoutMs;
             req.AllowAutoRedirect = false; // de sleutel mag nooit naar een ander adres meereizen
             req.Headers["Authorization"] = "Bearer " + uploadKey;
+            if (contentEncoding != null) req.Headers["Content-Encoding"] = contentEncoding;
             req.ContentLength = body.Length;
             using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
             using (var resp = (HttpWebResponse)req.GetResponse())
