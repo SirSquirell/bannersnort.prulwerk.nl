@@ -75,8 +75,8 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
-| Dienst volspammen | Maximaal 400 kB per upload zoals hij binnenkomt (ook bij gzip), 512 kB uitgepakt, 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
-| Zip-bom (klein gzip-bestand dat enorm uitpakt) | Alleen de uploadroute pakt gzip uit (`Content-Encoding: gzip`; andere codering geeft 415, kapotte gzip 400). De dienst leest hooguit `MAX_BODY` (400 kB) gecomprimeerd en pakt streamend uit: zodra de uitgepakte grootte `MAX_RAW` (512 kB) overschrijdt, stopt het uitpakken en komt er 413. Er staat dus nooit meer dan ongeveer 512 kB uitgepakt in het geheugen, en het uitpakken kost hooguit zo'n 2 ms rekentijd. Getest met 40 MB uitgepakt uit minder dan 100 kB |
+| Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
+| Zip-bom (klein gzip-bestand dat enorm uitpakt) | Alleen de uploadroute pakt gzip uit (`Content-Encoding: gzip`; andere codering geeft 415, kapotte gzip 400). De dienst leest hooguit `MAX_GZIP` (160 kB) gecomprimeerd (echte uploads zijn bij 480 kB ruw ongeveer 70 kB) en pakt streamend uit: zodra de uitgepakte grootte `MAX_RAW` (512 kB) overschrijdt, stopt het uitpakken en komt er 413. Let op: in workerd pakt `DecompressionStream` naar verwachting elk invoerbrok in één keer helemaal uit, dus het geheugen is ongeveer invoerbrok × ~1000 (gzip pakt tot ongeveer 1000× uit) plus 512 kB, ook boven onze grens. `MAX_GZIP` begrenst dat in het slechtste geval; het is niet gemeten in workerd en moet na de uitrol worden nagekeken (geheugen en CPU in het dashboard). De sleutelcontrole kan niet vóór het lezen van de body: de paginacode staat in de body zelf, en een nieuwe pagina heeft nog geen sleutel. Getest met 40 MB uitgepakt uit minder dan 100 kB |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
 | De mod laat het spel crashen of haperen | Elke aanroep afgeschermd, netwerk buiten de game-thread, niets in de save |
@@ -91,18 +91,18 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
 | D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
-| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 512 kB (uitgepakt; de opgeslagen JSON is na opschonen niet groter) per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
-| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit 400 kB. Geen extra verzoek |
+| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 512 kB (uitgepakt; de opgeslagen JSON is na opschonen meestal kleiner, maar events en reeksen gaan ongewijzigd door en de samenvatting komt erbij, dus reken op ongeveer 512 kB plus enkele kB) per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
+| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit ongeveer 520 kB. Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms. Upload met gzip (meting 15 december, node, volledige upload-route met een D1-dubbel zonder netwerk, gemiddeld over 50 runs, 600 heren, 500 events, 500 reekspunten, `world.trade` 60 steden x 40 goederen): 270 kB uitgepakt (echte upload mod 0.2.1) 5,5 ms; 440 kB 6,4 ms; 630 kB 8,1 ms; 820 kB 9,8 ms; 950 kB 12 ms. Ruwweg 1 ms vast plus 1,25 ms per 100 kB, waarvan het streamend uitpakken een derde is en `JSON.parse` een zesde. Daarom `MAX_RAW` = 512 kB (zware synthetische upload rond 7 ms). De echte workerd kan anders uitvallen: meet na de uitrol in het dashboard (CPU-tijd per verzoek) en verlaag `MAX_RAW` als p99 boven de 8 ms komt |
 | Grootte van de upload (bandbreedte) | geen limiet | Gzip maakt de echte upload van 269 kB tot 37 kB (7x) |
 
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
 speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
 op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy
-weigerde de documentatie van Cloudflare. Klopt het, dan is één database vol bij ongeveer 31
-pagina's met volle sessies (40 × 400 kB). Dat blijft de grens tegen iemand die het met opzet doet:
+weigerde de documentatie van Cloudflare. Klopt het, dan is één database vol bij ongeveer 25
+pagina's met volle sessies (40 × 512 kB, ongeveer 20 MB). Dat blijft de grens tegen iemand die het met opzet doet:
 de dienst begrenst de bekende blokken, maar onbekende velden in de snapshot komen ongewijzigd door
-tot de 400 kB.
+tot de 512 kB.
 
 In de praktijk (schatting december 2026, nog niet gemeten in het spel): de mod houdt een upload onder
 350 kB en schrapt daarvoor eerst de oudste events en dagpunten. De zware blokken zijn samen 100 tot
@@ -113,8 +113,8 @@ nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en d
 snapshot. Per speler met één campagne: de nieuwste sessie tot 350 kB, plus 39 oudere van 80 kB
 (korte sessie) tot 220 kB (volle reeks en events), dus 3 tot 9 MB. Elke extra campagne kost hooguit
 170 kB extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 150 spelers; zonder
-het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 400 kB) blijft
-de 16 MB per pagina hierboven.
+het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 512 kB) blijft
+de 20 MB per pagina hierboven.
 Het portret voegt hooguit 80 kB per pagina toe. Komt een van
 beide in zicht, dan zijn de knoppen: langere tijd tussen uploads (de dienst kan `minInterval`
 teruggeven), minder sessies bewaren, eerder opruimen.

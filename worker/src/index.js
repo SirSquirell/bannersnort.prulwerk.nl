@@ -5,7 +5,8 @@
 // - De dienst vertrouwt niets wat binnenkomt: grootte, vorm en tempo worden hier afgedwongen.
 // - Alles moet binnen het gratis plan blijven, ook als iemand de dienst probeert te misbruiken.
 
-const MAX_BODY = 400 * 1024;            // bytes per upload, zoals ze binnenkomen (ook gzip)
+const MAX_BODY = 400 * 1024;            // bytes per ongecomprimeerde upload
+const MAX_GZIP = 160 * 1024;            // bytes van een gzip-upload zoals hij binnenkomt
 const MAX_RAW = 512 * 1024;             // bytes van een gzip-upload na het uitpakken (CPU: zie docs/veiligheid.md)
 const MIN_UPLOAD_INTERVAL = 25;         // seconden tussen uploads per pagina
 const MAX_SESSIONS_PER_PAGE = 40;
@@ -99,7 +100,7 @@ async function ingest(request, env) {
   const key = bearer(request);
   if (!key || key.length < 32 || key.length > 128) throw new HttpError(401, 'geen geldige uploadsleutel');
 
-  const body = await readJson(request, MAX_BODY, { allowGzip: true });
+  const body = await readJson(request, MAX_BODY, { allowGzip: true, maxGzip: MAX_GZIP });
   const pageId = body.page;
   const s = body.session;
   if (body.schema !== 1) throw new HttpError(400, 'onbekende schemaversie');
@@ -346,9 +347,11 @@ function cleanParty(p) {
 const MAX_EXPLAIN_LINES = 20;
 const EXPLAIN_KEYS = ['loyalty', 'security', 'food', 'prosperity', 'militia'];
 
+const MAX_FIEFS = 100;
+
 function cleanFiefs(list) {
   if (!Array.isArray(list)) return list;
-  return list.map((f) => {
+  return list.slice(0, MAX_FIEFS).map((f) => {
     if (!isObj(f) || f.explain === undefined) return f;
     const out = { ...f };
     const ex = cleanExplain(f.explain);
@@ -363,7 +366,7 @@ function cleanExplain(ex) {
   for (const k of EXPLAIN_KEYS) {
     if (!Array.isArray(ex[k])) continue;
     const lines = ex[k].slice(0, MAX_EXPLAIN_LINES)
-      .filter((l) => isObj(l) && finite(l.value))
+      .filter((l) => isObj(l) && finite(l.value) && typeof l.name === 'string' && l.name !== '')
       .map((l) => ({ name: str(l.name, 80), value: roundTo(l.value, 2) }));
     if (lines.length) out[k] = lines;
   }
@@ -867,14 +870,14 @@ function bearer(request) {
 
 // Met allowGzip (alleen de upload) mag de body gzip zijn: `Content-Encoding: gzip`. Gecomprimeerd hooguit
 // maxBytes, uitgepakt hooguit maxRaw; het uitpakken stopt zodra dat overschreden wordt (zip-bom).
-async function readJson(request, maxBytes, { allowGzip = false, maxRaw = MAX_RAW } = {}) {
+async function readJson(request, maxBytes, { allowGzip = false, maxGzip = maxBytes, maxRaw = MAX_RAW } = {}) {
   const declared = Number(request.headers.get('Content-Length') || 0);
   if (declared > maxBytes) throw new HttpError(413, 'te groot');
   let buf;
   const encoding = (request.headers.get('Content-Encoding') || '').trim().toLowerCase();
   if (allowGzip && encoding && encoding !== 'identity') {
     if (encoding !== 'gzip') throw new HttpError(415, 'alleen gzip als Content-Encoding');
-    buf = await gunzipLimited(request, maxBytes, maxRaw);
+    buf = await gunzipLimited(request, maxGzip, maxRaw);
   } else {
     buf = await request.arrayBuffer();
     if (buf.byteLength > maxBytes) throw new HttpError(413, 'te groot');

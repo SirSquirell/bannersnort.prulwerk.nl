@@ -107,6 +107,11 @@ assert.equal(r.status, 200, 'precies MAX_RAW uitgepakt mag nog');
 forgetThrottle();
 r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(randomBytes(500 * 1024)), headers: GZ });
 assert.equal(r.status, 413, 'gecomprimeerd boven MAX_BODY (onsamendrukbaar)');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(randomBytes(170 * 1024)), headers: GZ });
+assert.equal(r.status, 413, 'gzip boven MAX_GZIP (160 kB) wordt geweigerd');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(randomBytes(100 * 1024).toString('base64').slice(0, 100)), headers: GZ });
+assert.equal(r.status, 400, 'kleine gzip met onzin-JSON is 400, geen 413');
 r = await call('POST', '/v1/ingest', { auth: KEY, body: Buffer.from('dit is geen gzip'), headers: GZ });
 assert.equal(r.status, 400, 'header gzip maar body niet');
 const good = gzipSync(JSON.stringify(upload()));
@@ -699,7 +704,7 @@ st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: [
   { name: 'Lijst', explain: [{ name: 'x', value: 1 }] }] } });
 const fiefs = st.data.snapshot.fiefs;
 assert.deepEqual(fiefs[0], { name: 'Usek', loyalty: 55, oud: 'blijft', explain: {
-  loyalty: [{ name: 'Base', value: 1.23 }, { name: 'n'.repeat(80), value: -2.57 }, { name: '', value: 3 }],
+  loyalty: [{ name: 'Base', value: 1.23 }, { name: 'n'.repeat(80), value: -2.57 }],
   food: [{ name: 'Grain', value: 0.5 }] } }, 'explain: onbekende sleutels, rommelregels en lege onderdelen weg; naam hooguit 80, value 2 decimalen; rest van het fief blijft');
 assert.deepEqual(fiefs.slice(1, 6), [{ name: 'Zonder' }, 'raar', null, { name: 'Kapot' }, { name: 'Leeg' }], 'explain zonder geldige regels of in verkeerde vorm weg, rest van het fief blijft');
 assert.equal(fiefs[6].explain.loyalty.length, 20, 'hooguit 20 regels per onderdeel');
@@ -707,6 +712,19 @@ assert.equal(fiefs[6].explain.loyalty.at(-1).name, 'l19', 'de eerste 20 regels b
 assert.deepEqual(fiefs[7], { name: 'Lijst' }, 'explain als lijst weg');
 st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: 'tekst' } });
 assert.equal(st.data.snapshot.fiefs, 'tekst', 'fiefs zelf blijft ongemoeid (oud gedrag)');
+st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: many(500, (i) => ({ name: `F${i}` })) } });
+assert.equal(st.data.snapshot.fiefs.length, 100, 'hooguit 100 fiefs');
+assert.equal(st.data.snapshot.fiefs[99].name, 'F99', 'de eerste 100 blijven');
+st = await ingestAt({ snapshot: { key: { day: 2 }, fiefs: [{ name: 'A', explain: { loyalty: [{ value: 1 }, { name: '', value: 2 }, { name: 5, value: 3 }, { name: 'Ok', value: 4 }] } }] } });
+assert.deepEqual(st.data.snapshot.fiefs[0].explain, { loyalty: [{ name: 'Ok', value: 4 }] }, 'explain-regel zonder naam valt weg');
+{
+  const empties = many(20, () => ({ value: 1 }));
+  const snapshot = { key: { day: 2 }, fiefs: many(100, (i) => ({ name: `F${i}`, explain: { loyalty: empties, security: empties, food: empties, prosperity: empties, militia: empties } })) };
+  const rawBytes = Buffer.byteLength(JSON.stringify(snapshot));
+  await ingestAt({ snapshot });
+  const stored = sqlite.prepare('SELECT length(CAST(data AS BLOB)) AS n FROM sessions WHERE id = ?').get('20261203-190500-abc123').n;
+  assert.ok(stored <= rawBytes, `opgeslagen (${stored}) niet groter dan ruwe invoer (${rawBytes}) bij lege explain-regels`);
+}
 
 // recruits en canRecruit bij notabelen, in relations.notables en relations.localNotables
 const recOk = [{ name: 'Peasant', tier: 1, index: 0 }, { name: 'Vlandian Recruit', tier: 2, index: 1 }];
