@@ -195,14 +195,19 @@ snelkoppeling. Wat er gebeurt:
 - Log: `%LOCALAPPDATA%\BannerSnort\update.log`. `config.json` in `Documents` blijft onaangeroerd.
 - Het script werkt zichzelf niet bij. Is het script veranderd, draai de regel hierboven opnieuw.
 
-**Een release maken:** zet `<Version value>` in `mod/SubModule.xml` op de nieuwe versie, push
-naar `main`, en push dan een tag met precies die naam:
+**Een release maken:** zet `<Version value>` in `mod/SubModule.xml` op de nieuwe versie (bv.
+`a0.3.0`), zet die op `main`, en ga in GitHub naar Actions → build mod → Run workflow (branch
+`main`). De workflow bouwt de module en maakt zelf de tag en de GitHub Release met
+`BannerSnort-<versie>.zip`. Bestaat die versie al als release of tag, dan faalt hij: hoog eerst
+`<Version value>` op. Run workflow op een andere branch dan `main` faalt in de job `release`.
+
+Als alternatief (niet vanuit een cloudsessie, die kan geen tags pushen) kun je na de push naar
+`main` zelf een tag met precies die naam pushen:
 
 ```bash
 git tag a0.3.0 && git push origin a0.3.0
 ```
 
-De workflow `build mod` bouwt de module, controleert dat de tag gelijk is aan `<Version value>`
-(anders faalt hij) en maakt een GitHub Release met `BannerSnort-<tag>.zip`. Tags `a*` (alpha) en
-`b*` (beta) worden een prerelease, `v*` een gewone release. Herman pikt hem op bij de volgende
-start via de snelkoppeling.
+De workflow controleert dan dat de tag gelijk is aan `<Version value>` (anders faalt hij) en
+maakt de release. Versies `a*` (alpha) en `b*` (beta) worden een prerelease, `v*` een gewone
+release. Herman pikt hem op bij de volgende start via de snelkoppeling.

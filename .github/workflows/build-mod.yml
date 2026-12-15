@@ -3,6 +3,8 @@ name: build mod
 # Bouwt de mod en levert hem als artifact. Bij een tag v*, b* of a* (bv. v0.2.0, b0.2.0,
 # a0.3.0) maakt de job release daarnaast een GitHub Release met BannerSnort-<tag>.zip, die
 # mod/tools/BannerSnort-update.ps1 op de game-pc ophaalt. a* en b* worden een prerelease.
+# Run workflow (workflow_dispatch) op main doet hetzelfde zonder tag te pushen: de tag is dan
+# <Version value> uit mod/SubModule.xml en de workflow maakt tag en release zelf aan.
 on:
   push:
     # branches: '**' houdt gewone pushes zoals ze waren; de paths-filter geldt alleen voor
@@ -48,13 +50,13 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Alleen deze job mag schrijven, en alleen om de release te maken.
     permissions:
       contents: write
     env:
-      TAG: ${{ github.ref_name }}
+      EVENT: ${{ github.event_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -64,16 +66,32 @@ jobs:
           path: pkg/BannerSnort
 
       # De tag moet gelijk zijn aan <Version value=...> in de SubModule.xml die echt in de zip
-      # gaat; anders vergelijkt het updatescript appels met peren.
+      # gaat; anders vergelijkt het updatescript appels met peren. Bij Run workflow is de tag die
+      # versie, alleen vanaf main, en alleen als er nog geen release of tag met die naam is.
+      # TAG gaat via GITHUB_ENV naar de stappen zip en release.
       - name: check tag
         run: |
+          version=$(sed -n 's/.*<Version value="\([^"]*\)".*/\1/p' pkg/BannerSnort/SubModule.xml | head -n 1)
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::publiceren kan alleen vanaf main, niet vanaf $GITHUB_REF"; exit 1
+            fi
+            TAG="$version"
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
           if ! printf '%s' "$TAG" | grep -Eq '^[vab][0-9][0-9A-Za-z.-]*$'; then
             echo "::error::tag '$TAG' heeft niet de vorm v0.2.0, b0.2.0 of a0.3.0"; exit 1
           fi
-          version=$(sed -n 's/.*<Version value="\([^"]*\)".*/\1/p' pkg/BannerSnort/SubModule.xml | head -n 1)
           if [ "$version" != "$TAG" ]; then
             echo "::error::tag '$TAG' is niet gelijk aan <Version value=\"$version\"> in mod/SubModule.xml"; exit 1
           fi
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::release of tag '$TAG' bestaat al; hoog <Version value> in mod/SubModule.xml op"; exit 1
+            fi
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: zip
         run: |
@@ -82,8 +100,11 @@ jobs:
           cd ..
           unzip -l "BannerSnort-$TAG.zip" | grep -q ' BannerSnort/SubModule.xml$'
 
+      # Bij een gepushte tag moet die tag al bestaan (--verify-tag); bij Run workflow maakt
+      # gh de tag aan op de commit die net gebouwd is.
       - name: release
         run: |
           prerelease=""
           case "$TAG" in a*|b*) prerelease="--prerelease" ;; esac
-          gh release create "$TAG" "BannerSnort-$TAG.zip" --verify-tag --title "BannerSnort $TAG" --notes "BannerSnort $TAG" $prerelease
+          if [ "$EVENT" = "workflow_dispatch" ]; then where=(--target "$GITHUB_SHA"); else where=(--verify-tag); fi
+          gh release create "$TAG" "BannerSnort-$TAG.zip" "${where[@]}" --title "BannerSnort $TAG" --notes "BannerSnort $TAG" $prerelease
