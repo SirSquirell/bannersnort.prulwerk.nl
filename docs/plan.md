@@ -425,37 +425,38 @@ Na te kijken bij de eerste echte upload: klopt `speed × 24` met de reisdagen in
 hemelsbreed te grof (zee bij de Nords), en is 20 per goed te krap bij een groot budget (de route
 gebruikt dan maar een klein deel van het goud). Pas daarna bijstellen, niet vooraf.
 
-## Backlog (refinement 12 december)
+## Backlog (bijgewerkt 15 december)
 
 Volgorde gekozen door de regisseur. **M** = Mathijs moet iets doen, de rest doet de regisseur met de agents.
 
+Gedaan sinds 12 december:
+- 0.2.1 getest op herman (upload 15 december: wanderers, `loyaltyWhy`, skill-id's komen binnen).
+- Alpha's `a0.3.0` (trade, route, traits), `a0.4.0` (uitleg per fief, rekruten, warStatus, `minInterval`)
+  en `a0.5.0` (huwelijk, gevangen lords, quests, toernooien, dorpen, werkplaatsen); daarmee 5, 7 en
+  9a tot en met 9e uit de vorige backlog.
+- Upload met gzip, dienst met `MAX_RAW` 512 kB en `MAX_GZIP` 160 kB, uitgerold 15 december.
+- Releases via de knop Run workflow (build mod) en het updatescript op herman; eerste releases
+  `a0.5.0` en `a0.5.1` op 15 december.
+
 Nu:
-1. **M** 0.2.0 testen op herman. Daarna beta 0.2.0 en het label op `main`.
-2. **M** Enforce HTTPS in GitHub (Settings → Pages). Inloggen en het klembord hangen hieraan.
-3. Kaart "Kingdom politics" op Realm afmaken en live zetten (site, geen mod).
-4. Poort A voor prijzen per stad (onderzoek, loopt).
+1. **M** `a0.5.1` spelen via de snelkoppeling "Bannerlord + BannerSnort". Daarna leest de regisseur de
+   upload na: grootte, alle nieuwe blokken, `bannersnort.log`, CPU-tijd in het Cloudflare-dashboard.
+2. Betere waarschuwingen en advies op data die er al is (oud punt 8; loopt).
+3. **M** Enforce HTTPS in GitHub (Settings → Pages). Inloggen en het klembord hangen hieraan.
+4. **M** Portret in het spel testen; daarna staat `Portrait` standaard op `true`.
 
-Na de test van 0.2.0:
-5. Prijzen per stad als alpha `a0.3.0` op de werkbranch, als Poort A "ja" zegt.
-6. **M** Portret in het spel testen; daarna staat `Portrait` standaard op `true`.
-7. Mod houdt rekening met `minInterval` uit het antwoord van de dienst.
-8. Betere waarschuwingen op de data die er al is: dalende relaties, fiefs zonder governor, lege kas.
-
-Meer data voor het meedenken (12 december, elk eerst Poort A, dan alpha; alleen wat de speler in het spel ook ziet):
-9a. Karaktertrekken van lords (Honor, Mercy, Valor, Generosity, Calculating) en huwelijkskandidaten. Voeden Kingdom politics en het advies.
-9b. Rekruten per notable (welke troepen, welke relatie nodig).
-9c. Stand per oorlog: duur, verliezen, tribute, wapenstilstand.
-9d. Dorpsproductie en workshops te koop per stad, samen met de prijzen per stad.
-9e. Klein: toernooien, quests bij notables, lords in gevangenschap met losgeld.
-Elk nieuw blok krijgt ook een regel in `advice()` als er een duidelijke zet uit volgt; de rest gaat via de briefing en via de regisseur, die de upload zelf leest.
+Na de eerste upload van `a0.5.1`: drempels van de route bijstellen (20 per goed, hemelsbreed,
+`speed × 24`), en wat niet werkt eerst repareren voordat er data bijkomt.
 
 Vóór de Workshop (fase 6, één blok):
-9. Privacytekst in de Workshop-beschrijving, de vraag in het spel ook in het Nederlands.
-10. Meldpunt voor misbruik en een pagina kunnen blokkeren.
-11. Opslaglimiet van D1 nakijken en de remmen erop afstemmen.
-12. Token ook in de dienst intrekken bij uitloggen.
-13. Workshop-regels van TaleWorlds en Steam nakijken.
-14. `MAX_PAGES` openzetten, als laatste stap.
+5. Privacytekst in de Workshop-beschrijving, de vraag in het spel ook in het Nederlands.
+6. Meldpunt voor misbruik en een pagina kunnen blokkeren.
+7. Opslaglimiet van D1 nakijken en de remmen erop afstemmen.
+8. Token ook in de dienst intrekken bij uitloggen.
+9. Workshop-regels van TaleWorlds en Steam nakijken.
+10. Zip-bom in productie meten (rooktest uit de veiligheidsreview van 15 december); zo nodig de
+    paginacode in een header zodat de dienst de sleutel controleert vóór het uitpakken.
+11. `MAX_PAGES` openzetten, als laatste stap.
 
 Geparkeerd (YAGNI tot er vraag naar is):
 - Deellinks in de site (de dienst kan het al).
