@@ -48,6 +48,8 @@ const en = {
     ship: (c, s) => `${s} ${c === 1 ? 'ship' : 'ships'}`,
     minute: (c, s) => `${s} ${c === 1 ? 'minute' : 'minutes'}`,
     clan: (c, s) => `${s} ${c === 1 ? 'clan' : 'clans'}`,
+    fief: (c, s) => `${s} ${c === 1 ? 'fief' : 'fiefs'}`,
+    kingdom: (c, s) => `${s} ${c === 1 ? 'kingdom' : 'kingdoms'}`,
   },
   ago: {
     unknown: 'unknown',
@@ -193,6 +195,10 @@ const en = {
     loyaltyLow: (f, v, c) => `Loyalty in ${f} is ${v} (${c} per day). Rebellion threatens.`,
     loyaltyFalling: (f, v, c) => `Loyalty in ${f} is falling: ${v} (${c} per day).`,
     fiefFood: (f, days) => `Food in ${f} runs out in ${days}.`,
+    fiefStarving: (f) => `${f} has run out of food.`,
+    goldOut: (days, change) => `Your gold runs out within ${days} (${change} a day).`,
+    goldLow: (gold, cost) => `Your gold (${gold}) covers less than a week of costs (${cost} a day).`,
+    outnumbered: (count, theirs, ours) => `You are at war with ${count}: together strength ${theirs} against your kingdom’s ${ours}.`,
     security: (f, v) => `Security in ${f} is ${v}.`,
     governor: (f) => `${f} has no governor.`,
     building: (f) => `Nothing is being built in ${f}.`,
@@ -757,14 +763,37 @@ const en = {
     basisRulers: 'your relation with each kingdom’s ruler',
     propose: (p, c, have) => `Propose ${p} (costs ${c} influence; you have ${have}).`,
     basisPropose: (why) => `policy rating: ${why}`,
-    // Loyaliteit die daalt: de grootste negatieve post en een korte tip (zie loyaltyAdvice in model.js).
-    loyaltyDrop: (fief, loyalty, change, post, value, tip) => `${fief} is losing loyalty (${loyalty}, ${change} a day). Biggest drain: ${post} (${value}). ${tip}`,
-    basisLoyalty: 'the loyalty breakdown of that fief',
-    tipCulture: (culture) => (culture ? `Try a governor of ${culture} culture.` : 'Try a governor whose culture matches the fief.'),
+    // Leengoed met lage loyaliteit: de grootste negatieve post, een korte tip en wat een ander leengoed
+    // van hetzelfde type wel heeft (zie loyaltyAdvice in model.js).
+    loyaltyDrop: (fief, loyalty, change, post, value, tip, elsewhere) => `${fief} has low loyalty (${loyalty}, ${change} a day). Biggest drain: ${post} (${value}). ${tip}${elsewhere ? ` ${elsewhere}` : ''}`,
+    basisLoyalty: 'the loyalty breakdown of your fiefs',
+    tipCulture: (culture, who) => (culture ? `Try a governor of ${culture} culture${who ? `, such as ${who}` : ''}.` : 'Try a governor whose culture matches the fief.'),
     tipSecurity: 'Raise security with a bigger garrison or a governor with the right skills.',
     tipPolicy: 'Check the kingdom policies, or propose a different one.',
     tipFood: 'Get more food into the fief; starvation drags loyalty down.',
     tipGeneric: 'Build Festivals and Games, or appoint a governor.',
+    elsewhere: (other, value, post, fief) => `${other} gets ${value} from ${post}, which ${fief} lacks.`,
+    // Oorlog: de zwakste vijand als doel, en vrede met de sterkste als de vijanden samen sterker zijn.
+    warBoth: (strong, strongStr, weak, weakBits, count, theirs, ours) => `Seek peace with ${strong} (strength ${strongStr}) and target ${weak} (${weakBits}): your ${count} have ${theirs} strength together, your kingdom ${ours}.`,
+    warPeace: (strong, strongStr, count, theirs, ours) => `Seek peace with ${strong} (strength ${strongStr}): your ${count} have ${theirs} strength together, your kingdom ${ours}.`,
+    warTarget: (weak, weakBits, ours) => `Target ${weak}, your weakest enemy (${weakBits}; your kingdom ${ours}).`,
+    warBits: (strength, fiefs, armies) => [`strength ${strength}`, fiefs, armies].filter(Boolean).join(', '),
+    armies: (c, s) => (c === 0 ? 'no armies' : `${s} ${c === 1 ? 'army' : 'armies'}`),
+    enemies: (c, s) => `${s} enemies`,
+    basisWar: 'the strength, fiefs and armies of each kingdom at war with yours',
+    // Meer parties: vrije plaatsen en geld genoeg.
+    parties: (c, free, used, limit, money, change) => `Field ${free} more ${c === 1 ? 'party' : 'parties'}: ${used} of ${limit} in use, and you have ${money} gold (${change} a day).`,
+    partyLeaders: (names) => `Free to lead one: ${names}.`,
+    partyRecruit: (c, count, used, limit) => `Recruit ${count} ${c === 1 ? 'companion' : 'companions'} as leaders (${used} of ${limit} companion slots used).`,
+    basisParties: 'free party slots, your gold and bank against a month of costs, and a positive daily balance',
+    // Handelsroute en toernooi (mod a0.3 en a0.5).
+    route: (from, to, gain, days) => `Trade run: buy in ${from}, sell in ${to} for about ${gain} profit${days ? ` in ${days}` : ''}. See the Trade tab.`,
+    routeSell: (at, gain) => `Sell your cargo in ${at} for about ${gain}. See the Trade tab.`,
+    basisRoute: 'the route on the Trade tab, with a profit above a week of party wages',
+    tournamentHere: (town, prize) => `There is a tournament in ${town}, where you are now${prize ? ` (prize: ${prize})` : ''}.`,
+    tournamentNear: (town, days, prize) => `Tournament in ${town}, about ${days} away${prize ? ` (prize: ${prize})` : ''}.`,
+    prize: (name, value) => (value ? `${name}, worth about ${value}` : name),
+    basisTournament: 'tournaments you know of within two days’ ride',
     // Eigen clanleden in gevangenschap, een huwelijk en een vrij werkplaatsslot (zie extras.js).
     captive: (list) => `Members of your clan are held captive: ${list}. Pay the ransom or rescue them.`,
     captiveItem: (name, where, ransom) => `${name}${where || ransom ? ` (${[where, ransom ? `ransom ${ransom}` : null].filter(Boolean).join(', ')})` : ''}`,
@@ -790,6 +819,8 @@ const en = {
     groupLine: (clans, strength) => `${clans} · strength ${strength}`,
     you: 'you',
     youLine: (tier, strength) => `Your clan: tier ${tier} · strength ${strength}`,
+    rulerLine: (name, rel, standing) => `Ruler ${name}: ${rel} with you${standing ? ` (${standing})` : ''}`,
+    standing: { friend: 'a friend', neutral: 'neutral', enemy: 'an enemy' },
     compare: (yours, theirs) => `Could back you plus your own clan: strength ${yours}. Ruler’s side: strength ${theirs}.`,
     compareRuler: (yours, theirs) => `Loyal plus your own clan: strength ${yours}. Against you: strength ${theirs}.`,
     rule: (f) => `Could back you: the clan leader rates you higher than the ruler, and either likes you (above ${f}) or is at 0 or more with you and below 0 with the ruler. Ruler’s side: the ruling clan, and leaders above ${f} with the ruler who rate the ruler higher than you. Undecided: the rest, also when a relation is unknown.`,
@@ -1000,6 +1031,7 @@ const en = {
       politicsGroup: (label, count, strength) => `${label} (${count} ${count === 1 ? 'clan' : 'clans'}, strength ${strength})`,
       politicsClan: (name, tier, strength, you, ruler, ruling) => [name, ruling ? 'ruling clan' : null, `tier ${tier || '?'}`, `strength ${strength || '?'}`, `with me ${you || '?'}`, ruler === null || ruling ? null : `with ruler ${ruler || '?'}`].filter(Boolean).join(', '),
       politicsMine: (tier, strength) => `My clan: tier ${tier || '?'}, strength ${strength || '?'}`,
+      politicsRuler: (name, rel, standing) => `The ruler, ${name}: relation ${rel} with me${standing ? ` (${standing})` : ''}`,
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {

@@ -1,10 +1,11 @@
 // Afgeleide gegevens: waarschuwingen, oorlogen, gevechten, logboek, grafiekpunten, campagnes.
 // Alles hier leest onbetrouwbare data en geeft platte tekst terug; React zet die als tekst neer.
 import { T } from './text.js';
-import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot } from './format.js';
+import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
 import { loyaltyWhy } from './companions.js';
-import { captivesView, heldText, marriagePick, workshopPick } from './extras.js';
+import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
+import { tradeRoute, RESERVE_DAYS } from './route.js';
 
 // Renown waarop een clantier begint (spelregel, niet uit de upload).
 export const TIER_RENOWN = [0, 50, 150, 350, 900, 2350, 4900];
@@ -58,6 +59,44 @@ export function warInfo(snap) {
   return { kingdom: k, kname, mine, others, hasPairs: has(snap.warPairs) };
 }
 
+// Vijanden met sterkte, leengoederen en legers; wat in snapshot.wars ontbreekt, uit world.kingdoms (op naam).
+// `own`: de sterkte van je eigen rijk (kingdom.strength, anders world.kingdoms). Ontbrekend is null.
+export function enemyInfo(snap) {
+  const wi = warInfo(snap);
+  const byName = new Map();
+  const byId = new Map();
+  arr(obj(snap.world).kingdoms).forEach((k) => {
+    if (str(k.name) && !byName.has(k.name)) byName.set(k.name, k);
+    if (str(k.id) && !byId.has(k.id)) byId.set(k.id, k);
+  });
+  const pick = (a, b, f) => (isNum(a[f]) ? a[f] : isNum(b[f]) ? b[f] : null);
+  const enemies = wi.mine.map((w) => {
+    const k = obj(byName.get(w.name));
+    return { name: w.name, strength: pick(w, k, 'strength'), fiefs: pick(w, k, 'fiefs'), armies: pick(w, k, 'armies') };
+  });
+  const ownK = obj(byId.get(str(obj(snap.clan).kingdomId)) || byName.get(wi.kname));
+  const own = isNum(wi.kingdom.strength) ? wi.kingdom.strength : isNum(ownK.strength) ? ownK.strength : null;
+  const known = enemies.filter((e) => e.strength !== null);
+  const total = known.reduce((a, e) => a + e.strength, 0);
+  // Overtroefd: minstens twee vijanden met bekende sterkte, samen sterker dan jouw rijk.
+  const outnumbered = own !== null && known.length >= 2 && total > own;
+  return { enemies, known, own, total, outnumbered };
+}
+
+// Goud, bank, kosten en saldo per dag. Kosten: finance.expenses (alle uitgaven per dag), anders het loon
+// van je party. Ontbrekend is null.
+export function moneyInfo(snap) {
+  const key = obj(snap.key);
+  const fin = obj(snap.finance);
+  const p = obj(snap.party);
+  const g = isNum(key.gold) ? key.gold : obj(snap.hero).gold;
+  const gold = isNum(g) && g >= 0 ? g : null;
+  const bank = isNum(key.bank) && key.bank > 0 ? key.bank : 0;
+  const cost = isNum(fin.expenses) && fin.expenses < 0 ? -fin.expenses : isNum(p.wage) && p.wage > 0 ? p.wage : null;
+  const daily = isNum(fin.dailyChange) ? fin.dailyChange : null;
+  return { gold, bank, cost, daily };
+}
+
 // Oorlogsstand uit snapshot.warStatus: per oorlog duur, verliezen, belegeringen en tribute (per dag).
 // `wars`: lopende oorlogen; `peaces`: vrede met nog lopende tribute. null zonder het veld (oude mod).
 // Vrede zonder tribute valt weg. Een veld dat ontbreekt is null.
@@ -83,6 +122,16 @@ export function warStatusView(snap) {
 
 /* ---------------------------------------------------------------- waarschuwingen */
 
+// Drempels (vastgelegd 15 december; spelregels of keuzes van de site, niets uit één spel):
+//   - loyaliteit onder LOYALTY_REBEL: opstand dreigt (spel). Dalend en onder LOYALTY_LOW: waarschuwing
+//     als het tempo de opstandsgrens binnen LOYALTY_DAYS dagen haalt; een trage drift telt niet;
+//   - goud: op binnen een week bij een negatief saldo, of minder dan een week kosten zonder bekend saldo;
+//   - oorlog: twee of meer vijanden samen sterker dan je rijk, anders elke vijand boven 1,25 keer.
+export const LOYALTY_REBEL = 25;
+export const LOYALTY_LOW = 50;
+export const LOYALTY_DAYS = 30;
+export const WEEK = 7;
+
 export function alerts(snap) {
   const out = [];
   const p = obj(snap.party);
@@ -91,12 +140,23 @@ export function alerts(snap) {
   else if (isNum(p.foodDays) && p.foodDays <= 7) add('warn', T.alert.food(plural(p.foodDays, 'day')));
   if (isNum(p.morale) && p.morale < 30) add('bad', T.alert.morale(n(p.morale)));
   if (isNum(p.wounded) && isNum(p.troops) && p.troops > 0 && p.wounded / p.troops > 0.3) add('warn', T.alert.wounded(n(p.wounded), n(p.troops)));
+
+  // Geld: een negatief saldo dat het goud binnen een week opmaakt, of (zonder saldo) minder dan een week kosten.
+  const m = moneyInfo(snap);
+  if (m.gold !== null && m.daily !== null && m.daily < 0 && m.gold / -m.daily < WEEK) {
+    add('bad', T.alert.goldOut(plural(Math.max(1, Math.ceil(m.gold / -m.daily)), 'day'), signed(m.daily)));
+  } else if (m.gold !== null && m.cost !== null && (m.daily === null || m.daily < 0) && m.gold < WEEK * m.cost) {
+    add('warn', T.alert.goldLow(n(m.gold), n(m.cost)));
+  }
+
   arr(snap.fiefs).forEach((f) => {
     const name = txt(f.name);
     if (yes(f.underSiege)) add('bad', T.alert.siege(name));
-    if (isNum(f.loyalty) && f.loyalty < 25) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), signed(f.loyaltyChange, 1)));
-    else if (isNum(f.loyalty) && f.loyalty < 50 && f.loyaltyChange < 0) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), signed(f.loyaltyChange, 1)));
-    if (isNum(f.food) && isNum(f.foodChange) && f.foodChange < 0) {
+    if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)));
+    else if (isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && isNum(f.loyaltyChange) && f.loyaltyChange < 0
+      && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)));
+    if (isNum(f.food) && f.food <= 0 && isNum(f.foodChange) && f.foodChange < 0) add('bad', T.alert.fiefStarving(name));
+    else if (isNum(f.food) && isNum(f.foodChange) && f.foodChange < 0) {
       const days = f.food / -f.foodChange;
       if (days < 10) add(days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, plural(Math.round(days), 'day')));
     }
@@ -104,16 +164,17 @@ export function alerts(snap) {
     if ('governor' in f && !f.governor) add('warn', T.alert.governor(name));
     if ('building' in f && !f.building) add('warn', T.alert.building(name));
   });
-  arr(snap.members).forEach((m) => { if (yes(m.prisoner)) add('bad', T.alert.prisoner(txt(m.name))); });
+  arr(snap.members).forEach((x) => { if (yes(x.prisoner)) add('bad', T.alert.prisoner(txt(x.name))); });
   arr(snap.quests).forEach((q) => {
     if (isNum(q.daysLeft) && q.daysLeft < 5) add('warn', T.alert.quest(txt(q.title), n(q.daysLeft, 1)));
   });
-  const wi = warInfo(snap);
-  wi.mine.forEach((w) => {
-    if (isNum(w.strength) && isNum(wi.kingdom.strength) && w.strength > wi.kingdom.strength * 1.25) {
-      add('warn', T.alert.stronger(txt(w.name), n(w.strength), n(wi.kingdom.strength)));
-    }
-  });
+  const ei = enemyInfo(snap);
+  if (ei.outnumbered) add('warn', T.alert.outnumbered(plural(ei.known.length, 'kingdom'), n(ei.total), n(ei.own)));
+  else if (ei.own !== null) {
+    ei.enemies.forEach((w) => {
+      if (w.strength !== null && w.strength > ei.own * 1.25) add('warn', T.alert.stronger(txt(w.name), n(w.strength), n(ei.own)));
+    });
+  }
   out.sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1));
   return out;
 }
@@ -353,38 +414,70 @@ export function recruitInfo(x) {
 
 /* ---------------------------------------------------------------- advies */
 
-// De grootste negatieve post van de loyaliteit van een leengoed: uit explain.loyalty, bij een oudere
-// upload uit loyaltyWhy. null als er geen negatieve post is.
-function worstLoyaltyPost(f) {
+// De posten van de loyaliteit van een leengoed: uit explain.loyalty, bij een oudere upload uit loyaltyWhy.
+function loyaltyLines(f) {
   const ex = explainView(f).find((e) => e.key === 'loyalty');
-  const lines = ex ? ex.lines : loyaltyWhy(f);
+  return ex ? ex.lines : loyaltyWhy(f);
+}
+
+// De grootste negatieve post; null als er geen is.
+function worstPost(lines) {
   let worst = null;
   lines.forEach((r) => { if (r.value < 0 && (!worst || r.value < worst.value)) worst = r; });
   return worst;
 }
 
+// Een clanlid met de cultuur van het leengoed dat governor kan worden: volwassen, vrij, niet de speler en
+// nog geen governor. null zonder cultuur-id of zonder zo iemand.
+function governorOfCulture(snap, f) {
+  const cid = str(f.cultureId);
+  if (!cid) return null;
+  const m = arr(snap.members).find((x) => str(x.name) && x.cultureId === cid && !yes(x.isMain) && !yes(x.isChild) && !yes(x.prisoner) && !str(x.governorOf));
+  return m ? m.name : null;
+}
+
 // Korte tip bij een post, op trefwoord in de naam (de namen komen uit het spel, in de taal van de speler;
 // een onbekende naam krijgt de algemene tip).
-function loyaltyTip(post, f) {
+function loyaltyTip(post, f, snap) {
   const k = post.name.toLowerCase();
   const A = T.advice;
-  if (/cultur/.test(k)) return A.tipCulture(str(f.culture));
+  if (/cultur/.test(k)) return A.tipCulture(str(f.culture), str(f.culture) ? governorOfCulture(snap, f) : null);
   if (/polic/.test(k)) return A.tipPolicy;
   if (/secur/.test(k)) return A.tipSecurity;
   if (/food|starv|hunger/.test(k)) return A.tipFood;
   return A.tipGeneric;
 }
 
-// Het leengoed met dalende loyaliteit onder 50 en de laagste loyaliteit, met de grootste negatieve post.
+// De grootste pluspost die een ander leengoed van hetzelfde type (stad of kasteel) heeft en dit leengoed
+// niet, bijvoorbeeld een gebouw. Is het type van een van beide onbekend, dan telt het andere niet mee:
+// een stadsgebouw past niet in een kasteel. De drift (naar het evenwicht) is geen zet en telt niet; de
+// naam komt uit het spel, dus in een andere taal valt hij niet weg (dan staat er een drift, geen fout).
+function plusElsewhere(snap, f) {
+  if (!str(f.type)) return null;
+  const own = new Set(loyaltyLines(f).map((r) => r.name.toLowerCase()));
+  let best = null;
+  arr(snap.fiefs).forEach((o) => {
+    if (o === f || !str(o.name) || o.type !== f.type) return;
+    loyaltyLines(o).forEach((r) => {
+      if (r.value > 0 && !/drift/i.test(r.name) && !own.has(r.name.toLowerCase()) && (!best || r.value > best.value)) best = { fief: o.name, name: r.name, value: r.value };
+    });
+  });
+  return best;
+}
+
+// Het leengoed met de laagste loyaliteit onder LOYALTY_LOW dat daalt of onder LOYALTY_REBEL staat, met de
+// grootste negatieve post, een tip en wat een ander leengoed van hetzelfde type wel heeft.
 export function loyaltyAdvice(snap) {
   const list = arr(snap.fiefs)
-    .filter((f) => str(f.name) && isNum(f.loyalty) && isNum(f.loyaltyChange) && f.loyaltyChange < 0 && f.loyalty < 50)
+    .filter((f) => str(f.name) && isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && (f.loyalty < LOYALTY_REBEL || (isNum(f.loyaltyChange) && f.loyaltyChange < 0)))
     .sort((a, b) => a.loyalty - b.loyalty);
   for (const f of list) {
-    const post = worstLoyaltyPost(f);
+    const post = worstPost(loyaltyLines(f));
     if (post) {
+      const plus = plusElsewhere(snap, f);
+      const elsewhere = plus ? T.advice.elsewhere(plus.fief, signed(plus.value, 1), plus.name, f.name) : null;
       return {
-        text: T.advice.loyaltyDrop(f.name, n(f.loyalty), signed(f.loyaltyChange, 1), post.name, signed(post.value, 1), loyaltyTip(post, f)),
+        text: T.advice.loyaltyDrop(f.name, n(f.loyalty), perDay(f.loyaltyChange), post.name, signed(post.value, 1), loyaltyTip(post, f, snap), elsewhere),
         basis: T.advice.basisLoyalty,
       };
     }
@@ -392,12 +485,95 @@ export function loyaltyAdvice(snap) {
   return null;
 }
 
+// Oorlog: vrede met de sterkste vijand als de vijanden samen sterker zijn (alleen wie stemt), en de
+// zwakste vijand met leengoederen als doel als die zwakker is dan je rijk.
+function warAdvice(snap, voter) {
+  const ei = enemyInfo(snap);
+  if (ei.own === null || !ei.known.length) return null;
+  const A = T.advice;
+  const weak = ei.known
+    .filter((e) => e.strength < ei.own && (e.fiefs === null || e.fiefs > 0))
+    .sort((a, b) => a.strength - b.strength)[0] || null;
+  const strong = ei.outnumbered && voter ? ei.known.slice().sort((a, b) => b.strength - a.strength)[0] : null;
+  const bits = (e) => A.warBits(n(e.strength), e.fiefs === null ? null : plural(e.fiefs, 'fief'), e.armies === null ? null : A.armies(e.armies, n(e.armies)));
+  const count = A.enemies(ei.known.length, n(ei.known.length));
+  let text = null;
+  if (strong && weak && weak !== strong) text = A.warBoth(strong.name, n(strong.strength), weak.name, bits(weak), count, n(ei.total), n(ei.own));
+  else if (strong) text = A.warPeace(strong.name, n(strong.strength), count, n(ei.total), n(ei.own));
+  else if (weak) text = A.warTarget(weak.name, bits(weak), n(ei.own));
+  return text ? { text, basis: A.basisWar } : null;
+}
+
+// Meer parties: vrije plaatsen, een positief saldo en goud plus bank voor minstens PARTY_RESERVE_DAYS dagen
+// kosten. Noemt wie vrij is om te leiden, en hoeveel companions er nog bij moeten.
+export const PARTY_RESERVE_DAYS = 30;
+function partyAdvice(snap) {
+  const c = obj(snap.clan);
+  if (!isNum(c.parties) || !isNum(c.partyLimit)) return null;
+  const free = c.partyLimit - c.parties;
+  const m = moneyInfo(snap);
+  if (free < 1 || m.gold === null || m.cost === null || m.daily === null) return null;
+  const money = m.gold + m.bank;
+  if (m.daily <= 0 || money < PARTY_RESERVE_DAYS * m.cost) return null;
+  const A = T.advice;
+  const idle = arr(snap.members)
+    .filter((x) => str(x.name) && !yes(x.isMain) && !yes(x.isChild) && !yes(x.prisoner) && !yes(x.leadsParty) && !str(x.governorOf) && x.state !== 'Dead')
+    .map((x) => x.name);
+  const parts = [A.parties(free, n(free), n(c.parties), n(c.partyLimit), short(money), signed(m.daily))];
+  if (idle.length) parts.push(A.partyLeaders(joinNames(idle.slice(0, 3))));
+  const need = free - idle.length;
+  if (need > 0 && isNum(c.companions) && isNum(c.companionLimit) && c.companionLimit > c.companions) {
+    const k = Math.min(need, c.companionLimit - c.companions);
+    parts.push(A.partyRecruit(k, n(k), n(c.companions), n(c.companionLimit)));
+  }
+  return { text: parts.join(' '), basis: A.basisParties };
+}
+
+// Handelsroute (tab Trade): alleen als de winst groter is dan een week loon van je party.
+function routeAdvice(snap) {
+  const r = tradeRoute(snap);
+  if (!r || !r.stages.length || r.wage === null || r.gain < RESERVE_DAYS * r.wage) return null;
+  const first = r.stages[0];
+  const A = T.advice;
+  const days = r.days === null ? null : plural(Math.max(1, Math.round(r.days)), 'day');
+  const text = first.sellTown ? A.route(first.buyTown, first.sellTown, n(r.gain), days) : A.routeSell(first.buyTown, n(r.gain));
+  return { text, basis: A.basisRoute };
+}
+
+// Toernooi: in de stad waar je bent, of binnen TOURNAMENT_DAYS dagen rijden (hemelsbreed, zoals de route).
+// Posities uit world.trade.towns (zelfde townId); zonder positie of snelheid alleen "hier".
+export const TOURNAMENT_DAYS = 2;
+function tournamentAdvice(snap) {
+  const list = (tournamentsView(snap) || []).filter((t) => !t.hostile);
+  if (!list.length) return null;
+  const p = obj(snap.party);
+  const here = str(p.inSettlement);
+  const at = new Map();
+  arr(obj(obj(snap.world).trade).towns).forEach((t) => { if (str(t.id) && plot(t.x) && plot(t.y) && !at.has(t.id)) at.set(t.id, t); });
+  const speed = plot(p.speed) && p.speed > 0 ? p.speed : null;
+  const away = (t) => {
+    if (here && t.town === here) return 0;
+    const pos = t.townId ? at.get(t.townId) : null;
+    if (!pos || !plot(p.x) || !plot(p.y) || speed === null) return null;
+    return Math.hypot(pos.x - p.x, pos.y - p.y) / (speed * 24);
+  };
+  const near = list.map((t) => ({ t, d: away(t) })).filter((x) => x.d !== null && x.d <= TOURNAMENT_DAYS)
+    .sort((a, b) => a.d - b.d || (b.t.prizeValue || 0) - (a.t.prizeValue || 0))[0];
+  if (!near) return null;
+  const A = T.advice;
+  const prize = near.t.prize ? A.prize(near.t.prize, near.t.prizeValue ? n(near.t.prizeValue) : null) : null;
+  const text = near.d === 0 ? A.tournamentHere(near.t.town, prize) : A.tournamentNear(near.t.town, plural(Math.max(1, Math.round(near.d)), 'day'), prize);
+  return { text, basis: A.basisTournament };
+}
+
 const joinNames = (list) => list.join(', ');
 
-// Drie tot acht stappen om je positie te verbeteren, op volgorde van urgentie. Rekenregels op de
+// Hooguit MAX_ADVICE stappen om je positie te verbeteren, op volgorde van belang. Rekenregels op de
 // data; een regel zonder de data die hij nodig heeft valt stil weg.
+export const MAX_ADVICE = 6;
 export function advice(snap) {
   const out = [];
+  const push = (x) => { if (x) out.push(x); };
   const role = playerRole(snap);
   const c = obj(snap.clan);
   const p = obj(snap.party);
@@ -409,15 +585,7 @@ export function advice(snap) {
   const voter = role === 'ruler' || role === 'vassal';
   const inf = influenceInfo(snap);
 
-  // 1. Openstaande besluiten.
-  const decisions = strs(snap.decisions);
-  if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
-
-  // 1b. Een leengoed waarvan de loyaliteit daalt: de grootste post en een tip.
-  const drop = loyaltyAdvice(snap);
-  if (drop) out.push(drop);
-
-  // 1c. Een eigen clanlid in gevangenschap: waar, en het losgeld als dat bekend is.
+  // 1. Een eigen clanlid in gevangenschap: waar, en het losgeld als dat bekend is.
   const cv = captivesView(snap);
   if (cv && cv.own.length) {
     const list = cv.own.slice(0, 2).map((r) => T.advice.captiveItem(r.name, heldText(r), isNum(r.ransom) ? n(r.ransom) : null));
@@ -425,7 +593,20 @@ export function advice(snap) {
     out.push({ text: T.advice.captive(joinNames(list)), basis: T.advice.basisCaptive });
   }
 
-  // 2. Het slechtste actieve beleid intrekken.
+  // 2. Openstaande besluiten.
+  const decisions = strs(snap.decisions);
+  if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
+
+  // 3. Het leengoed met de laagste loyaliteit: de grootste post, een tip en wat elders helpt.
+  push(loyaltyAdvice(snap));
+
+  // 4. Oorlog: vrede met de sterkste, de zwakste als doel. Niet voor een clan zonder rijk.
+  if (role !== 'none') push(warAdvice(snap, voter));
+
+  // 5. Meer parties als je ze kunt betalen.
+  push(partyAdvice(snap));
+
+  // 6. Het slechtste actieve beleid intrekken.
   const pv = policyView(snap);
   if (voter && pv) {
     const bad = pv.active.find((x) => x.rating && x.rating.score <= -1);
@@ -437,7 +618,7 @@ export function advice(snap) {
     }
   }
 
-  // 3. Vorst: clans in je rijk waarvan de leider jou niet mag; die kunnen overlopen.
+  // 7. Vorst: clans in je rijk waarvan de leider jou niet mag; die kunnen overlopen.
   if (role === 'ruler') {
     const unhappy = arr(world.clans)
       .filter((x) => myKid && x.kingdomId === myKid && !yes(x.isPlayer) && isNum(x.leaderRelationWithRuler) && x.leaderRelationWithRuler < 0)
@@ -447,7 +628,7 @@ export function advice(snap) {
     if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy });
   }
 
-  // 4. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.
+  // 8. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.
   if (role === 'vassal') {
     const cold = arr(rel.lords)
       .filter((x) => yes(x.isClanLeader) && inMyKingdom(x) && isNum(x.relation) && x.relation < 0)
@@ -457,8 +638,23 @@ export function advice(snap) {
     if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold)), basis: T.advice.basisBefriend });
   }
 
-  // 5. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
-  //    Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).
+  // 9. Een winstgevende handelsroute en 10. een toernooi dichtbij (mod a0.3 en a0.5).
+  push(routeAdvice(snap));
+  push(tournamentAdvice(snap));
+
+  // 11. Niet getrouwd en een kandidaat uit een clan van tier 4+ in je eigen of een sterk rijk: de beste noemen.
+  const mate = marriagePick(snap);
+  if (mate) {
+    const who = T.advice.marriageWho(str(mate.clan), str(mate.kingdom), n(mate.tier), mate.relation === null ? null : signed(mate.relation));
+    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage });
+  }
+
+  // 12. Een vrij werkplaatsslot en een werkplaats die te koop staat.
+  const shop = workshopPick(snap);
+  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop });
+
+  // 13. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
+  //     Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).
   if (role === 'vassal' || role === 'none') {
     const rules = obj(world.rules);
     const ti = tierInfo(snap);
@@ -476,7 +672,7 @@ export function advice(snap) {
     }
   }
 
-  // 6. Huurling of losse clan: de vorsten die je het meest mogen.
+  // 14. Huurling of losse clan: de vorsten die je het meest mogen.
   if (role === 'mercenary' || role === 'none') {
     const best = arr(rel.lords)
       .filter((x) => yes(x.isRuler) && isNum(x.relation) && x.relation > 0 && str(x.kingdom) && !(role === 'mercenary' && inMyKingdom(x)))
@@ -486,26 +682,14 @@ export function advice(snap) {
     if (best.length) out.push({ text: T.advice.rulers(joinNames(best)), basis: T.advice.basisRulers });
   }
 
-  // 6b. Niet getrouwd en een kandidaat uit een clan van tier 4+ in je eigen of een sterk rijk: de beste noemen.
-  const mate = marriagePick(snap);
-  if (mate) {
-    const who = T.advice.marriageWho(str(mate.clan), str(mate.kingdom), n(mate.tier), mate.relation === null ? null : signed(mate.relation));
-    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage });
-  }
-
-  // 6c. Een vrij werkplaatsslot en een werkplaats die te koop staat.
-  const shop = workshopPick(snap);
-  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop });
-
-  // 7. Een goed beleid voorstellen als je de invloed hebt.
+  // 15. Een goed beleid voorstellen als je de invloed hebt.
   if (voter && pv && isNum(inf.cost) && isNum(inf.have) && inf.have >= inf.cost) {
     const good = pv.worth[0];
     if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why) });
   }
 
-  // Acht in plaats van vijf (sinds a0.5.0): de nieuwe regels (gevangen clanlid, huwelijk, werkplaats)
-  // zouden anders vrijwel altijd wegvallen achter beleid en loyaliteit. De volgorde blijft die van urgentie.
-  return out.slice(0, 8);
+  // Zes (15 december, regisseur): meer leest niemand. Wat daarna komt valt weg; de volgorde is die van belang.
+  return out.slice(0, MAX_ADVICE);
 }
 
 /* ---------------------------------------------------------------- campagnes */

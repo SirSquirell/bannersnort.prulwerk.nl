@@ -465,6 +465,27 @@ Geparkeerd (YAGNI tot er vraag naar is):
 - Nieuwe beelden en looks (alleen op de Mac of herman).
 - Zelf hosten, versleuteling aan de kant van de speler.
 
+## Waarschuwingen en advies (15 december, backlogpunt 8)
+
+Drempels en aannames, per speler uit de data, niets uit het spel van Adwa:
+- Loyalty: onder 25 urgent; dalend en onder 50 alleen een waarschuwing als het huidige tempo de 25
+  binnen 30 dagen haalt. Advies: laagste fief, grootste minpost (`explain.loyalty`, anders
+  `loyaltyWhy`; posten met "drift" tellen niet), bij Owner Culture een vrij clanlid van de cultuur
+  van de fief, en de grootste pluspost die een fief van hetzelfde type wel heeft.
+- Kas: kosten = `-finance.expenses`, anders `party.wage`; goud zonder bank. Urgent als een negatief
+  saldo het goud binnen 7 dagen opmaakt; waarschuwing onder 7 dagen kosten bij negatief of onbekend saldo.
+- Oorlog: overtroefd = minstens 2 vijanden met bekende sterkte, samen sterker dan het eigen rijk (één
+  melding). Vorst en vazal krijgen "vrede met de sterkste", iedereen met een rijk "target de zwakste
+  met fiefs".
+- Parties: vrije slots, positief saldo en goud+bank ≥ 30 dagen kosten; hooguit 3 vrije clanleden
+  genoemd, anders hoeveel companions erbij kunnen.
+- Route: alleen als de winst ≥ 7 dagen partyloon. Toernooi: hier, of binnen 2 dagen hemelsbreed.
+- Relatie van de vorst met jou staat op Kingdom politics en in de briefing, niet als advies.
+- Hooguit 6 adviezen, vaste volgorde van belang (gevangen clanlid, besluiten, loyalty, oorlog,
+  parties, beleid, clans, route, toernooi, huwelijk, werkplaats, eigen rijk, beleid voorstellen).
+- Dalende relaties kunnen niet: relaties staan alleen in de nieuwste sessie en er zijn geen
+  relatie-events.
+
 ## Versies: alpha, beta, release (12 december)
 
 Bannerlord kent in `SubModule.xml` zelf de voorvoegsels `a` (alpha), `b` (beta) en `v` (release). Wij gebruiken ze zo:

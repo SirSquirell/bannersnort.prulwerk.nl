@@ -233,6 +233,15 @@
      "detail": "ByKingDecision"
     },
     {
+     "type": "fiefGained",
+     "text": "Gained: Hongeros Castle",
+     "day": 630.6,
+     "date": "Summer 19, 1091",
+     "at": 1796285000,
+     "settlement": "Hongeros Castle",
+     "detail": "ByKingDecision"
+    },
+    {
      "type": "birth",
      "text": "Lucon was born",
      "day": 627.4,
@@ -790,19 +799,20 @@
     "renown": 1921.0,
     "influence": 455.5,
     "tier": 4,
-    "fiefs": 2,
+    "fiefs": 3,
     "troops": 118,
     "wounded": 14,
     "prisoners": 9,
     "bank": 22380
    },
    "finance": {
-    "dailyChange": 552,
-    "income": 2307,
+    "dailyChange": 662,
+    "income": 2417,
     "expenses": -1755,
     "lines": [
      { "name": "Lycaron", "value": 860 },
      { "name": "Usek Castle", "value": 140 },
+     { "name": "Hongeros Castle", "value": 110 },
      { "name": "Village taxes", "value": 260 },
      { "name": "Wool Weavery in Vostrum", "value": 624 },
      { "name": "Smithy in Lycaron", "value": 378 },
@@ -1223,7 +1233,8 @@
      "hp": 100,
      "maxHp": 100,
      "prisoner": false,
-     "settlement": "Lycaron",
+     "settlement": "Hongeros Castle",
+     "governorOf": "Hongeros Castle",
      "skills": [
       {
        "id": "Charm",
@@ -1392,6 +1403,33 @@
       ]
      },
      "villages": []
+    },
+    {
+     "name": "Hongeros Castle",
+     "type": "castle",
+     "prosperity": 760.0,
+     "prosperityChange": 0.4,
+     "cultureId": "empire",
+     "culture": "Empire",
+     "loyalty": 58.0,
+     "loyaltyChange": 0.6,
+     "loyaltyWhy": [
+      { "name": "Governor perks", "value": 0.5 },
+      { "name": "Policy: Senate", "value": -0.5 },
+      { "name": "Loyalty drift", "value": 0.6 }
+     ],
+     "security": 64.0,
+     "securityChange": 0.3,
+     "food": 210.0,
+     "foodChange": 3.0,
+     "militia": 58.0,
+     "garrison": 60,
+     "governor": "Elys",
+     "building": "Barracks",
+     "underSiege": false,
+     "villages": [
+      { "name": "Gersegos", "hearth": 380, "state": "Normal" }
+     ]
     }
    ],
    "workshops": [
@@ -1612,7 +1650,7 @@
     "clans": [
      { "name": "Pethros", "id": "pethros", "kingdomId": "empire_s", "tier": 6, "strength": 3100, "fiefs": 6, "leader": "Rhagaea", "leaderRelation": 33, "leaderRelationWithRuler": null, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
      { "name": "Lonalion", "id": "lonalion", "kingdomId": "empire_s", "tier": 4, "strength": 1450, "fiefs": 3, "leader": "Garios", "leaderRelation": 64, "leaderRelationWithRuler": 22, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
-     { "name": "dey Adwa (example)", "id": "player_faction", "kingdomId": "empire_s", "tier": 4, "strength": 820, "fiefs": 2, "leader": "Adwa", "leaderRelation": null, "leaderRelationWithRuler": 33, "isMercenary": false, "isMinorFaction": false, "isPlayer": true },
+     { "name": "dey Adwa (example)", "id": "player_faction", "kingdomId": "empire_s", "tier": 4, "strength": 820, "fiefs": 3, "leader": "Adwa", "leaderRelation": null, "leaderRelationWithRuler": 33, "isMercenary": false, "isMinorFaction": false, "isPlayer": true },
      { "name": "Vizarte", "id": "vizarte", "kingdomId": "empire_s", "tier": 4, "strength": 1210, "fiefs": 2, "leader": "Ira", "leaderRelation": -14, "leaderRelationWithRuler": 5, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
      { "name": "Elaltes", "id": "elaltes", "kingdomId": "empire_s", "tier": 3, "strength": 980, "fiefs": 2, "leader": "Phadon", "leaderRelation": 41, "leaderRelationWithRuler": -12, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
      { "name": "Phalentes", "id": "phalentes", "kingdomId": "empire_s", "tier": 3, "strength": 760, "fiefs": 1, "leader": "Apys", "leaderRelation": -22, "leaderRelationWithRuler": -30, "isMercenary": false, "isMinorFaction": false, "isPlayer": false },
@@ -1719,7 +1757,7 @@
    ],
    "decisions": [
     "Who should receive Ortysia?",
-    "Make peace with Aserai"
+    "Make peace with Khuzait Khanate"
    ],
    "fleet": {
     "count": 3,
@@ -1789,7 +1827,7 @@
     "renown": 1921.0,
     "influence": 455.5,
     "tier": 4,
-    "fiefs": 2,
+    "fiefs": 3,
     "troops": 118,
     "wounded": 14,
     "prisoners": 9
@@ -1867,7 +1905,7 @@
    "end": {
     "day": 389,
     "date": "Autumn 12, 1088",
-    "gold": 38650,
+    "gold": 1380,
     "level": 14,
     "renown": 502.5,
     "influence": 58.0,
@@ -4254,7 +4292,7 @@
      {
       "day": 387,
       "date": "Autumn 10, 1088",
-      "gold": 37686,
+      "gold": 1700,
       "level": 14,
       "renown": 497.6,
       "influence": 57.2,
@@ -4273,7 +4311,7 @@
      {
       "day": 388,
       "date": "Autumn 11, 1088",
-      "gold": 38168,
+      "gold": 1540,
       "level": 14,
       "renown": 500.0,
       "influence": 57.6,
@@ -4295,7 +4333,7 @@
     "key": {
      "day": 389,
      "date": "Autumn 12, 1088",
-     "gold": 38650,
+     "gold": 1380,
      "level": 14,
      "renown": 502.5,
      "influence": 58.0,
@@ -4309,7 +4347,7 @@
      "name": "Nadira",
      "level": 14,
      "age": 24,
-     "gold": 38650,
+     "gold": 1380,
      "hp": 88,
      "maxHp": 104,
      "culture": "Aserai",
@@ -4362,6 +4400,14 @@
      "foodDays": 9,
      "wage": 310,
      "speed": 6.2,
+     "capacity": 900,
+     "weight": 410,
+     "x": 306.0,
+     "y": 418.0,
+     "cargo": [
+      { "item": "velvet", "name": "Velvet", "count": 18, "weight": 1 },
+      { "item": "date_fruit", "name": "Dates", "count": 30, "weight": 8 }
+     ],
      "army": null,
      "inSettlement": null,
      "lastSettlement": "Quyaz",
@@ -4534,7 +4580,53 @@
      ]
     },
     "policies": [],
-    "decisions": []
+    "decisions": [],
+    "finance": {
+     "dailyChange": -160,
+     "income": 150,
+     "expenses": -310,
+     "lines": [
+      { "name": "Olive Press in Quyaz", "value": 150 },
+      { "name": "Party wages", "value": -310 }
+     ]
+    },
+    "world": {
+     "tournaments": [
+      { "town": "Qasira", "townId": "town_a2", "prize": "Gilded Desert Saber", "prizeValue": 4100 },
+      { "town": "Sanala", "townId": "town_a4" }
+     ],
+     "trade": {
+      "items": [
+       { "id": "velvet", "name": "Velvet", "weight": 1 },
+       { "id": "date_fruit", "name": "Dates", "weight": 8 },
+       { "id": "salt", "name": "Salt", "weight": 10 },
+       { "id": "oil", "name": "Oil", "weight": 10 }
+      ],
+      "towns": [
+       { "id": "town_a1", "name": "Quyaz", "x": 300.0, "y": 420.0, "goods": [
+        { "item": "velvet", "buy": 298, "sell": 236, "until": 396 },
+        { "item": "date_fruit", "buy": 21, "sell": 17, "until": 395 },
+        { "item": "salt", "buy": 70, "sell": 56, "until": 394 },
+        { "item": "oil", "buy": 52, "sell": 41, "until": 396 }
+       ] },
+       { "id": "town_a2", "name": "Qasira", "x": 340.0, "y": 455.0, "goods": [
+        { "item": "velvet", "buy": 330, "sell": 268, "until": 397 },
+        { "item": "date_fruit", "buy": 30, "sell": 24, "until": 395 },
+        { "item": "salt", "buy": 41, "sell": 33, "until": 396 },
+        { "item": "oil", "buy": 98, "sell": 79, "until": 394 }
+       ] },
+       { "id": "town_a3", "name": "Askar", "x": 250.0, "y": 470.0, "goods": [
+        { "item": "velvet", "buy": 310, "sell": 249, "until": 393 },
+        { "item": "date_fruit", "buy": 48, "sell": 39, "until": 396 },
+        { "item": "oil", "buy": 60, "sell": 48, "until": 395 }
+       ] },
+       { "id": "town_a4", "name": "Sanala", "x": 395.0, "y": 385.0, "goods": [
+        { "item": "salt", "buy": 92, "sell": 74, "until": 396 },
+        { "item": "date_fruit", "buy": 26, "sell": 21, "until": 397 }
+       ] }
+      ]
+     }
+    }
    }
   },
   "20261110-194500-early1": {

@@ -24,7 +24,7 @@
 // Huurlingen (isMercenary) staan apart en tellen niet mee in de sommen: ze dienen voor geld. Of ze in
 // het spel meestemmen weten we voor zo'n factie niet zeker, dus de site zegt alleen "mercenary".
 import { isNum, obj, arr, str, yes } from './format.js';
-import { playerRole, relLimits } from './model.js';
+import { playerRole, relLimits, standing } from './model.js';
 
 const strength = (c) => (isNum(c.strength) ? c.strength : 0);
 
@@ -89,6 +89,15 @@ export function kingdomPolitics(snap) {
     strength: mine && isNum(mine.strength) ? mine.strength : null,
   };
   const mine0 = isNum(me.strength) ? me.strength : 0;
+  // De relatie van de vorst met jou (niet als je zelf vorst bent): uit de rij van de heersende clan, anders
+  // uit relations.lords (isRuler in je eigen rijk). null zonder naam of zonder getal.
+  let rulerRel = null;
+  if (!ruler && rulerName) {
+    const rc = voters.find(isRuling);
+    const lord = arr(obj(s.relations).lords).find((l) => yes(l.isRuler) && l.kingdomId === kid && isNum(l.relation));
+    const rel = rc && isNum(rc.leaderRelation) ? rc.leaderRelation : lord ? lord.relation : null;
+    if (isNum(rel)) rulerRel = { name: rulerName, relation: rel, standing: limits ? standing(rel, limits) : null };
+  }
   return {
     mode: ruler ? 'ruler' : 'subject',
     kingdom: str(k.name) || str(obj(s.kingdom).name) || str(obj(s.clan).kingdom),
@@ -96,6 +105,7 @@ export function kingdomPolitics(snap) {
     rulingClan: ruler ? null : (voters.find(isRuling) || {}).name || null,
     limits,
     me,
+    rulerRel,
     groups,
     mercs: group('mercs', mercs),
     // De vergelijking bovenaan: jouw kant (met je eigen clan) tegenover de andere kant.

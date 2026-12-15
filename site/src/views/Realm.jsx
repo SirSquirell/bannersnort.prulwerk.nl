@@ -779,6 +779,11 @@ function PoliticsCard({ snap }) {
         <Box sx={{ px: 1.5, py: 1, mb: 1.5, borderRadius: 1, bgcolor: 'tint.bg', color: 'tint.on' }}>
           <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{txt(p.me.name)} ({P.you})</Typography>
           <Typography variant="caption" component="div" sx={NUM}>{P.youLine(n(p.me.tier), n(p.me.strength))}</Typography>
+          {p.rulerRel ? (
+            <Typography variant="caption" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
+              {P.rulerLine(p.rulerRel.name, signed(p.rulerRel.relation), p.rulerRel.standing ? P.standing[p.rulerRel.standing] : null)}
+            </Typography>
+          ) : null}
         </Box>
         <Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>
           {ruler ? P.compareRuler(n(p.yours), n(p.theirs)) : P.compare(n(p.yours), n(p.theirs))}

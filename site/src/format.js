@@ -44,6 +44,16 @@ export function signed(v, digits = 0) {
   if (!plot(v)) return T.dash;
   return nf(digits, true).format(digits ? v : Math.round(v));
 }
+// Kort bedrag voor een adviesregel: 2.6M, 48K. Onder de 10.000 gewoon voluit.
+let compactNf = null;
+export function short(v) {
+  if (!plot(v)) return T.dash;
+  if (Math.abs(v) < 10000) return n(v);
+  if (!compactNf) compactNf = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+  return compactNf.format(v);
+}
+// Verandering per dag: twee decimalen als één decimaal 0 zou tonen (-0.03 is geen 0).
+export const perDay = (v) => signed(v, isNum(v) && Math.abs(v) < 0.1 ? 2 : 1);
 // Aantal met eenheid, bijvoorbeeld plural(3, 'day') -> "3 days".
 export const plural = (count, unit) => T.units[unit](count, n(count));
 

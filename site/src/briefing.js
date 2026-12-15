@@ -191,7 +191,10 @@ function politicsSection(snap) {
   const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
   const f = p.limits ? p.limits.friendAbove : 0;
   const rule = p.mode === 'ruler' ? P.ruleRuler(f, p.limits ? p.limits.enemyBelow : 0) : P.rule(f);
-  const parts = [`## ${B().politics}`, `${B().politicsNote}\n${rule}`, item(B().politicsMine(val(p.me.tier), val(p.me.strength)))];
+  const parts = [`## ${B().politics}`, `${B().politicsNote}\n${rule}`, [
+    item(B().politicsMine(val(p.me.tier), val(p.me.strength))),
+    p.rulerRel ? item(B().politicsRuler(p.rulerRel.name, sgn(p.rulerRel.relation), p.rulerRel.standing ? P.standing[p.rulerRel.standing] : null)) : null,
+  ].filter(Boolean).join('\n')];
   const groups = p.mercs.count ? [...p.groups, p.mercs] : p.groups;
   groups.forEach((g) => {
     const lines = g.clans.map((c) => item(B().politicsClan(c.name, val(c.tier), val(c.strength), sgn(c.leaderRelation),

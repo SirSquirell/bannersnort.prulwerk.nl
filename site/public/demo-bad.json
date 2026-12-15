@@ -589,8 +589,10 @@
      "x": 1
     }
    },
+   "finance": { "dailyChange": "-5", "income": 1e400, "expenses": { "x": 1 }, "lines": "x" },
    "world": {
-    "tournaments": [null, { "town": {} }, { "town": "T", "prizeValue": "x", "hostile": "yes" }],
+    "kingdoms": [null, 5, { "name": "Real Foe", "id": {}, "strength": 1e400, "fiefs": "x", "armies": -1 }, { "name": {}, "strength": 10 }, { "name": "Real Foe", "strength": 50 }],
+    "tournaments": [null, { "town": {} }, { "town": "T", "prizeValue": "x", "hostile": "yes" }, { "town": "Here", "townId": "__proto__", "prize": ["x"], "prizeValue": -3 }, { "town": "Far", "townId": "toString", "prize": "P", "prizeValue": 1e400 }],
     "issues": [null, { "title": {} }, { "title": "Q", "relation": "x", "isLord": "yes", "giver": 5 }],
     "workshopSlots": { "owned": "x", "max": null },
     "towns": [null, 5, { "town": "Tn", "villages": "many", "workshops": {} }, { "town": "Tm", "townId": "constructor", "villages": [null, { "name": {}, "produces": 5 }], "workshops": [null, { "type": "W", "price": "x", "forSale": 1 }] }],
