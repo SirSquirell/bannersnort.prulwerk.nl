@@ -2,7 +2,8 @@
 //   node worker/test.mjs
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import worker from './src/index.js';
 
@@ -70,6 +71,64 @@ r = await call('POST', '/v1/ingest', { body: 'x'.repeat(500 * 1024), auth: KEY }
 assert.equal(r.status, 413, 'te grote upload');
 r = await call('POST', '/v1/ingest', { body: '{kapot', auth: KEY });
 assert.equal(r.status, 400, 'kapotte JSON');
+
+// --- gzip-upload (Content-Encoding: gzip)
+const GZ = { 'Content-Encoding': 'gzip' };
+const storedSession = () => { const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE id = ?').get('20261203-190500-abc123'); const d = JSON.parse(row.data); delete d.receivedAt; return { d, summary: row.summary }; };
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: upload() });
+assert.equal(r.status, 200, 'ongecomprimeerd (oude mod, geen header)');
+const plainStored = storedSession();
+sqlite.exec("DELETE FROM sessions");
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(JSON.stringify(upload())), headers: GZ });
+assert.equal(r.status, 200, 'gzip-upload slaagt');
+assert.deepEqual(storedSession(), plainStored, 'gzip geeft dezelfde opgeslagen sessie als ongecomprimeerd');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(JSON.stringify(upload())), headers: { 'Content-Encoding': 'GZip' } });
+assert.equal(r.status, 200, 'Content-Encoding is niet hoofdlettergevoelig');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: JSON.stringify(upload()), headers: { 'Content-Encoding': 'identity' } });
+assert.equal(r.status, 200, 'identity telt als geen codering');
+forgetThrottle();
+// Zip-bom: ~25 kB gecomprimeerd, 40 MB uitgepakt. Moet stoppen zodra MAX_RAW (512 kB) is bereikt.
+const bomb = gzipSync(Buffer.from('{"a":"' + 'a'.repeat(40 * 1024 * 1024) + '"}'));
+assert.ok(bomb.length < 100 * 1024, 'testbom is klein gecomprimeerd');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: bomb, headers: GZ });
+assert.equal(r.status, 413, 'zip-bom wordt geweigerd');
+// Net boven de grens uitgepakt: 413. Net eronder: de JSON-controle (geen 413).
+const padded = (n) => gzipSync(Buffer.from(JSON.stringify({ ...upload(), pad: 'a'.repeat(n) })));
+const overhead = Buffer.byteLength(JSON.stringify({ ...upload(), pad: '' }));
+r = await call('POST', '/v1/ingest', { auth: KEY, body: padded(512 * 1024 - overhead + 1), headers: GZ });
+assert.equal(r.status, 413, 'één byte boven MAX_RAW uitgepakt');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: padded(512 * 1024 - overhead), headers: GZ });
+assert.equal(r.status, 200, 'precies MAX_RAW uitgepakt mag nog');
+forgetThrottle();
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync(randomBytes(500 * 1024)), headers: GZ });
+assert.equal(r.status, 413, 'gecomprimeerd boven MAX_BODY (onsamendrukbaar)');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: Buffer.from('dit is geen gzip'), headers: GZ });
+assert.equal(r.status, 400, 'header gzip maar body niet');
+const good = gzipSync(JSON.stringify(upload()));
+r = await call('POST', '/v1/ingest', { auth: KEY, body: good.subarray(0, good.length - 12), headers: GZ });
+assert.equal(r.status, 400, 'afgekapte gzip');
+const flipped = Buffer.from(good); flipped[flipped.length - 6] ^= 0xff;
+r = await call('POST', '/v1/ingest', { auth: KEY, body: flipped, headers: GZ });
+assert.equal(r.status, 400, 'gzip met kapotte checksum');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync('{kapot'), headers: GZ });
+assert.equal(r.status, 400, 'geldige gzip met kapotte JSON');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: gzipSync('[1,2]'), headers: GZ });
+assert.equal(r.status, 400, 'geldige gzip met JSON die geen object is');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: new Uint8Array(0), headers: GZ });
+assert.equal(r.status, 400, 'lege body met gzip-header');
+for (const enc of ['br', 'deflate', 'gzip, br', 'zstd']) {
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: good, headers: { 'Content-Encoding': enc } });
+  assert.equal(r.status, 415, `Content-Encoding ${enc} wordt geweigerd`);
+}
+// Alleen de upload pakt gzip uit: een andere route met gzip-body krijgt gewoon 'geen JSON'.
+r = await call('POST', '/v1/auth', { body: gzipSync('{}'), headers: GZ });
+assert.ok(r.status >= 400 && r.status < 500, 'andere routes pakken niets uit');
+forgetThrottle();
 
 // --- uiterlijkvelden in clan
 const stateClan = async (over) => {
