@@ -6,7 +6,7 @@
 // de notities van de speler zelf mogen meerdere regels houden.
 import { T } from './text.js';
 import { obj, arr, str, isNum, plot, yes } from './format.js';
-import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView } from './model.js';
+import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
@@ -309,6 +309,7 @@ function eventLine(e) {
 // snap: de snapshot van de gekozen campagne. notes: de tekst uit het notitieveld (ook niet-opgeslagen).
 // extra.sessions: de sessiesamenvattingen van deze campagne (nieuwste eerst, zoals de app ze heeft).
 // extra.events: de events van de huidige sessie.
+// extra.series: de dagpunten van de huidige sessie (voor de geschatte bankrente).
 export function briefing(snap, notes, extra = {}) {
   const s = obj(snap);
   const goal = typeof notes === 'string' && notes.trim() ? notes.trim() : B().noGoal;
@@ -322,12 +323,14 @@ export function briefing(snap, notes, extra = {}) {
   const tournaments = tournamentsSection(s);
   const issues = issuesSection(s);
   const towns = townsSection(s);
+  const interest = bankInterest(s, extra.series);
 
   const head = [
     B().intro.join('\n'),
     `## ${B().goal}\n${goal}`,
     `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
+    interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
     politicsSection(s),
     warSection(s),
     fiefSection(s),

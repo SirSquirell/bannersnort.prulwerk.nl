@@ -97,6 +97,36 @@ export function moneyInfo(snap) {
   return { gold, bank, cost, daily };
 }
 
+// Rente van een bankmod (zoals Simple Bank) die de rente direct op het saldo bijschrijft: die staat
+// niet in finance.lines en telt niet mee in finance.dailyChange. Geschat uit de dagpunten van deze
+// sessie (series, plus key als nieuwste punt). Een bruikbare stap: 0,5 tot 1,5 dag verder en een saldo
+// dat 0 tot 1% per dag steeg; al het andere (storting, opname, gat in de reeks) valt weg. Voet: mediaan
+// van de laatste INTEREST_STEPS bruikbare stappen. Rente per dag: huidig saldo (key.bank) maal de voet.
+// null zonder bank, bij een saldo van 0 of lager, zonder bruikbare stap of bij minder dan 1 goud per dag.
+const INTEREST_STEPS = 5;
+export function bankInterest(snap, series) {
+  const key = obj(obj(snap).key);
+  const bank = key.bank;
+  if (!plot(bank) || bank <= 0) return null;
+  const pts = arr(series).map(obj).filter((p) => plot(p.day) && plot(p.bank)).sort((x, y) => x.day - y.day);
+  if (plot(key.day) && (!pts.length || key.day > pts[pts.length - 1].day)) pts.push({ day: key.day, bank });
+  const rates = [];
+  for (let i = pts.length - 1; i > 0 && rates.length < INTEREST_STEPS; i--) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const dt = b.day - a.day;
+    if (dt < 0.5 || dt > 1.5 || a.bank <= 0) continue;
+    const rate = (b.bank / a.bank - 1) / dt;
+    if (rate > 0 && rate < 0.01) rates.push(rate);
+  }
+  if (!rates.length) return null;
+  rates.sort((x, y) => x - y);
+  const mid = Math.floor(rates.length / 2);
+  const rate = rates.length % 2 ? rates[mid] : (rates[mid - 1] + rates[mid]) / 2;
+  const perDay = Math.round(bank * rate);
+  return perDay > 0 ? { rate, perDay } : null;
+}
+
 // Oorlogsstand uit snapshot.warStatus: per oorlog duur, verliezen, belegeringen en tribute (per dag).
 // `wars`: lopende oorlogen; `peaces`: vrede met nog lopende tribute. null zonder het veld (oude mod).
 // Vrede zonder tribute valt weg. Een veld dat ontbreekt is null.

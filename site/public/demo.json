@@ -324,8 +324,8 @@
      "prosperity": 4120,
      "workshopIncome": 4700,
      "caravanGold": 15200,
-     "bank": 20000,
-     "netWorth": 214650
+     "bank": 20147,
+     "netWorth": 214797
     },
     {
      "day": 614,
@@ -345,8 +345,8 @@
      "prosperity": 4126,
      "workshopIncome": 4737,
      "caravanGold": 15390,
-     "bank": 20140,
-     "netWorth": 217030
+     "bank": 20248,
+     "netWorth": 217138
     },
     {
      "day": 615,
@@ -366,8 +366,8 @@
      "prosperity": 4132,
      "workshopIncome": 4774,
      "caravanGold": 15580,
-     "bank": 20280,
-     "netWorth": 219410,
+     "bank": 20349,
+     "netWorth": 219479,
      "fiefStats": [
       {
        "name": "Lycaron",
@@ -394,8 +394,8 @@
      "prosperity": 4139,
      "workshopIncome": 4811,
      "caravanGold": 15770,
-     "bank": 20420,
-     "netWorth": 218190
+     "bank": 20451,
+     "netWorth": 218221
     },
     {
      "day": 617,
@@ -415,8 +415,8 @@
      "prosperity": 4145,
      "workshopIncome": 4848,
      "caravanGold": 15960,
-     "bank": 20560,
-     "netWorth": 220570
+     "bank": 19053,
+     "netWorth": 219063
     },
     {
      "day": 618,
@@ -436,8 +436,8 @@
      "prosperity": 4151,
      "workshopIncome": 4885,
      "caravanGold": 16150,
-     "bank": 20700,
-     "netWorth": 222950,
+     "bank": 19148,
+     "netWorth": 221398,
      "extra": {
       "Smithing stamina": 45,
       "Bandit hideouts cleared": 3
@@ -468,8 +468,8 @@
      "prosperity": 4157,
      "workshopIncome": 4922,
      "caravanGold": 16340,
-     "bank": 20840,
-     "netWorth": 225330,
+     "bank": 19244,
+     "netWorth": 223734,
      "extra": {
       "Smithing stamina": 58,
       "Bandit hideouts cleared": 3
@@ -493,8 +493,8 @@
      "prosperity": 4163,
      "workshopIncome": 4959,
      "caravanGold": 16530,
-     "bank": 20980,
-     "netWorth": 224110,
+     "bank": 19340,
+     "netWorth": 222470,
      "extra": {
       "Smithing stamina": 71,
       "Bandit hideouts cleared": 3
@@ -518,8 +518,8 @@
      "prosperity": 4170,
      "workshopIncome": 4996,
      "caravanGold": 16720,
-     "bank": 21120,
-     "netWorth": 222290,
+     "bank": 19437,
+     "netWorth": 220607,
      "extra": {
       "Smithing stamina": 84,
       "Bandit hideouts cleared": 3
@@ -550,8 +550,8 @@
      "prosperity": 4176,
      "workshopIncome": 5033,
      "caravanGold": 16910,
-     "bank": 21260,
-     "netWorth": 228870,
+     "bank": 19534,
+     "netWorth": 227144,
      "extra": {
       "Smithing stamina": 97,
       "Bandit hideouts cleared": 4
@@ -575,8 +575,8 @@
      "prosperity": 4182,
      "workshopIncome": 5070,
      "caravanGold": 17100,
-     "bank": 21400,
-     "netWorth": 231250,
+     "bank": 19632,
+     "netWorth": 229482,
      "extra": {
       "Smithing stamina": 50,
       "Bandit hideouts cleared": 4
@@ -600,8 +600,8 @@
      "prosperity": 4188,
      "workshopIncome": 5107,
      "caravanGold": 14690,
-     "bank": 21540,
-     "netWorth": 227430,
+     "bank": 19730,
+     "netWorth": 225620,
      "extra": {
       "Smithing stamina": 63,
       "Bandit hideouts cleared": 4
@@ -632,8 +632,8 @@
      "prosperity": 5014,
      "workshopIncome": 4724,
      "caravanGold": 17480,
-     "bank": 21680,
-     "netWorth": 292410,
+     "bank": 21829,
+     "netWorth": 292559,
      "extra": {
       "Smithing stamina": 76,
       "Bandit hideouts cleared": 4
@@ -657,8 +657,8 @@
      "prosperity": 5021,
      "workshopIncome": 4761,
      "caravanGold": 17670,
-     "bank": 21820,
-     "netWorth": 294790,
+     "bank": 21938,
+     "netWorth": 294908,
      "extra": {
       "Smithing stamina": 89,
       "Bandit hideouts cleared": 5
@@ -682,8 +682,8 @@
      "prosperity": 5027,
      "workshopIncome": 4798,
      "caravanGold": 17860,
-     "bank": 21960,
-     "netWorth": 297170,
+     "bank": 22048,
+     "netWorth": 297258,
      "extra": {
       "Smithing stamina": 42,
       "Bandit hideouts cleared": 5
@@ -719,8 +719,8 @@
      "prosperity": 5033,
      "workshopIncome": 4835,
      "caravanGold": 18050,
-     "bank": 22100,
-     "netWorth": 295950,
+     "bank": 22158,
+     "netWorth": 296008,
      "extra": {
       "Smithing stamina": 55,
       "Bandit hideouts cleared": 5
@@ -744,8 +744,8 @@
      "prosperity": 5039,
      "workshopIncome": 4872,
      "caravanGold": 18240,
-     "bank": 22240,
-     "netWorth": 298330,
+     "bank": 22269,
+     "netWorth": 298359,
      "extra": {
       "Smithing stamina": 68,
       "Bandit hideouts cleared": 5
@@ -806,8 +806,8 @@
     "bank": 22380
    },
    "finance": {
-    "dailyChange": 662,
-    "income": 2417,
+    "dailyChange": 617,
+    "income": 2372,
     "expenses": -1755,
     "lines": [
      { "name": "Lycaron", "value": 860 },
@@ -816,7 +816,6 @@
      { "name": "Village taxes", "value": 260 },
      { "name": "Wool Weavery in Vostrum", "value": 624 },
      { "name": "Smithy in Lycaron", "value": 378 },
-     { "name": "Bank interest", "value": 45 },
      { "name": "Party wages", "value": -1420 },
      { "name": "Garrison wages", "value": -335 }
     ]

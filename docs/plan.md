@@ -445,6 +445,11 @@ Nu:
 3. **M** Enforce HTTPS in GitHub (Settings → Pages). Inloggen en het klembord hangen hieraan.
 4. **M** Portret in het spel testen; daarna staat `Portrait` standaard op `true`.
 
+Bankrente (16 december): de site schat de rente van Simple Bank uit de dagpunten (mediaan van de laatste
+5 schone dagstappen, `bankInterest` in `site/src/model.js`); op de upload van 15 december 0,24% per dag,
+≈ +7.860. Of de voet vast is of per schijf werkt, zoekt een lokale sessie op herman uit in `SimpleBank.dll`;
+pas als de voet zuiver leesbaar is, stuurt de mod hem mee.
+
 Na de eerste upload van `a0.5.1`: drempels van de route bijstellen (20 per goed, hemelsbreed,
 `speed × 24`), en wat niet werkt eerst repareren voordat er data bijkomt.
 

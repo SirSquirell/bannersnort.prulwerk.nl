@@ -27,7 +27,7 @@ import SceneBand from '../components/SceneBand.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
-import { SectionCard, KV, Row, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, toneColor } from '../components/bits.jsx';
+import { SectionCard, KV, Row, Line, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, toneColor } from '../components/bits.jsx';
 import {
   GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon,
 } from '../components/icons.js';
@@ -35,7 +35,7 @@ import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
-import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo } from '../model.js';
+import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo, bankInterest } from '../model.js';
 import { traitText } from '../traits.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
@@ -118,7 +118,7 @@ export default function Now({ mobile }) {
       <Box>
         <Grid container spacing={2}>
           <Grid item xs={12} sm={6} lg={3} sx={{ order: 1 }}><ClanCard snap={snap} tier={tier} /></Grid>
-          <Grid item xs={12} lg={5} sx={{ order: { xs: 3, lg: 2 } }}><FinanceCard snap={snap} /></Grid>
+          <Grid item xs={12} lg={5} sx={{ order: { xs: 3, lg: 2 } }}><FinanceCard snap={snap} data={data} /></Grid>
           <Grid item xs={12} sm={6} lg={4} sx={{ order: { xs: 2, lg: 3 } }}><MembersCard members={members} onOpen={(m) => setDetail({ kind: 'member', item: m })} /></Grid>
         </Grid>
       </Box>
@@ -288,7 +288,7 @@ function Overline({ children, note }) {
   );
 }
 
-function FinanceCard({ snap }) {
+function FinanceCard({ snap, data }) {
   const p = obj(snap.party);
   const hero = obj(snap.hero);
   const key = obj(snap.key);
@@ -298,6 +298,8 @@ function FinanceCard({ snap }) {
   const cv = arr(snap.caravans);
   const purse = isNum(hero.gold) ? hero.gold : key.gold;
   const bank = isNum(key.bank) ? key.bank : null;
+  // Rente die een bankmod direct op het saldo bijschrijft; staat los van het totaal per dag van het spel.
+  const interest = bankInterest(snap, obj(obj(data).session).series);
   const finLines = arr(fin.lines).filter((l) => str(l.name) && isNum(l.value)).map((l, i) => ({ key: i, main: l.name, right: signed(l.value), tone: signTone(l.value) }));
   return (
     <SectionCard title={T.finance.heading} subheader={T.finance.sub} titleId="card-finance">
@@ -306,6 +308,9 @@ function FinanceCard({ snap }) {
         bank != null ? [T.finance.bank, n(bank), bank < 0 ? 'down' : null] : null,
         bank != null && isNum(purse) ? [T.finance.total, n(purse + bank)] : null,
       ]} />
+      {interest ? (
+        <Line main={T.finance.interest} sub={T.finance.interestNote} right={T.finance.perDayApprox(signed(interest.perDay))} tone="up" />
+      ) : null}
 
       {hasFin ? (
         <>

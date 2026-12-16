@@ -52,7 +52,7 @@ export default function Plans() {
   // Alles in dezelfde klik, anders houdt een popup-blokker het nieuwe tabblad tegen. Eerst het
   // kopiëren starten (dat vraagt de focus van deze pagina), dan pas het tabblad openen.
   const discuss = (url) => {
-    const brief = briefing(snap, text, { sessions, events: obj(obj(data).session).events });
+    const brief = briefing(snap, text, { sessions, events: obj(obj(data).session).events, series: obj(obj(data).session).series });
     setAiStatus('');
     const copying = copyText(brief);
     window.open(url, '_blank', 'noopener,noreferrer');
