@@ -610,7 +610,8 @@ function RelationsTable({ snap }) {
   const ageFilter = anyAge && (lo !== null || hi !== null);
   const filtering = Boolean(needle) || kingdom !== '*' || (limits && stand !== 'all') || leaders || war || ageFilter;
   const shown = useMemo(() => sortRows(lords.filter((x) => {
-    if (needle && !`${x.name} ${str(x.clan) || ''}`.toLowerCase().includes(needle)) return false;
+    // Zoeken op naam, clan en (mod 0.6.0) de plek waar de heer laatst gezien is.
+    if (needle && !`${x.name} ${str(x.clan) || ''} ${str(x.settlement) || ''}`.toLowerCase().includes(needle)) return false;
     if (kingdom !== '*' && kingdomKey(x) !== kingdom) return false;
     if (limits && stand !== 'all' && standing(x.relation, limits) !== stand) return false;
     if (leaders && !yes(x.isClanLeader)) return false;
@@ -645,8 +646,8 @@ function RelationsTable({ snap }) {
   return (
     <SectionCard title={T.realm.relations} subheader={counts} noPad titleId="card-relations">
       <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1, pt: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-        <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)} placeholder={T.rel.search}
-          inputProps={{ 'aria-label': T.rel.search, maxLength: 60 }} sx={{ flex: { xs: '1 1 100%', sm: '0 1 240px' }, minWidth: { sm: 200 } }} />
+        <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)} placeholder={anySeen ? T.rel.searchSeen : T.rel.search}
+          inputProps={{ 'aria-label': anySeen ? T.rel.searchSeen : T.rel.search, maxLength: 60 }} sx={{ flex: { xs: '1 1 100%', sm: '0 1 240px' }, minWidth: { sm: 200 } }} />
         <TextField select size="small" label={T.rel.kingdom} value={kingdom} onChange={(e) => setKingdom(e.target.value)} sx={{ ...field, minWidth: 150 }}>
           <MenuItem value="*">{T.rel.allKingdoms}</MenuItem>
           {kingdoms.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
@@ -899,6 +900,7 @@ function RecruitGroupHead({ g }) {
     <>
       <Typography variant="overline" component="h3" sx={{ display: 'block', lineHeight: 1.6, color: 'text.secondary' }}>{T.recruit.groups[g.key]}</Typography>
       <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{plural(g.clans.length, 'clan')}</Typography>
+      {g.key === 'mercs' ? <Typography variant="caption" color="text.secondary" component="div">{T.recruit.mercNote}</Typography> : null}
     </>
   );
 }

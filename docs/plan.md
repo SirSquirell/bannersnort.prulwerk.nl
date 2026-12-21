@@ -443,13 +443,18 @@ Aannames per speler:
   dat de leider ja zegt (prijs en overtuigen komen in het gesprek). Een mod die een eigen
   `DefectionModel` zet, verandert dit antwoord; de site neemt het zoals het komt. `false` en
   ontbrekend tellen voor de volgorde gelijk. Een oude mod stuurt het niet: geen regel, geen uitleg en
-  de volgorde van vroeger;
+  de volgorde van vroeger. Bij huurlingen (groep Mercenaries) geeft het spel altijd `false`:
+  die huur je in een ander gesprek, ze lopen niet over. Daar dus geen game check en geen invloed op de
+  volgorde, maar bij de groepskop (kaart en briefing) "Mercenaries are hired in conversation, not
+  persuaded to switch.";
 - `relations.lords[].settlement` (mod 0.6.0): de plek waar de heer het laatst gezien is, zelfde regel
   als `leaderSettlement`. Kolom "Last seen" in de relatietabel op Realm (vanaf 1200 breed, na
   Kingdom, sorteerbaar; de tabel krijgt dan smallere marges zodat hij op 1366 past), daaronder en
   op de telefoon als "seen near X" bij de heer, en in de tooltip van de naam. Ook een kolom in de
   Markdown-tabel (Copy table en briefing). Alleen als minstens één heer een plek heeft: een oude mod
-  geeft geen lege kolom;
+  geeft geen lege kolom. Het zoekveld van de tabel zoekt ook op die plek ("wie zit er bij X"), net als
+  op naam en clan, zonder tweede veld; de placeholder wordt dan "Search name, clan or place". Een
+  oude mod houdt "Search name or clan";
 - briefing: per groep hooguit 15 regels (de eerste in dezelfde volgorde), met de controle van het
   spel samen onder 9.000 tekens.
 

@@ -19,6 +19,10 @@
 // (leaderCanDefect true, mod 0.6.0), dan de hoogste relatie van de leider met jou (onbekend onderaan),
 // dan de sterkste. false en ontbrekend tellen gelijk: alleen een ja van het spel zegt iets.
 //
+// Huurlingen (groep mercs) werf je in het spel door ze in te huren, in een ander gesprek dan overlopen;
+// het spel geeft daar altijd false. Daarom bij hen geen controle (canDefect null) en telt die niet mee
+// voor de volgorde of voor hasDefect; de kaart en de briefing zetten één regel bij de groepskop.
+//
 // leaderCanDefect is het antwoord van DefectionModel.CanHeroDefectToFaction(leider, jouw rijk). Wat dat
 // model precies controleert weten we niet; het is de eigen controle van het spel, geen garantie dat de
 // leider in het gesprek ja zegt (prijs en overtuigen komen daar pas).
@@ -85,9 +89,11 @@ export function recruitTargets(snap) {
       // true, false of null (oude mod, of het spel gaf geen antwoord).
       canDefect: typeof c.leaderCanDefect === 'boolean' ? c.leaderCanDefect : null,
     };
+    const merc = Boolean(ck) && (yes(c.isMercenary) || yes(c.isMinorFaction));
+    if (merc) row.canDefect = null;
     if (row.canDefect !== null) hasDefect = true;
     if (!ck) buckets.none.push(row);
-    else if (yes(c.isMercenary) || yes(c.isMinorFaction)) buckets.mercs.push(row);
+    else if (merc) buckets.mercs.push(row);
     else {
       row.withRuler = isNum(c.leaderRelationWithRuler) ? c.leaderRelationWithRuler : null;
       buckets.vassals.push(row);

@@ -223,7 +223,7 @@ function recruitSection(snap) {
     const rows = g.clans.slice(0, RECRUITS);
     const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), plot(c.fiefs) ? plural(c.fiefs, 'fief') : '', val(c.strength), c.leader, sgn(c.leaderRelation),
       g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c), c.canDefect)));
-    parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${lines.join('\n')}`);
+    parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${g.key === 'mercs' ? `${R.mercNote}\n` : ''}${lines.join('\n')}`);
   });
   return parts.join('\n\n');
 }
