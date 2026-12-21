@@ -15,7 +15,13 @@
 //   - none: geen kingdomId;
 //   - mercs: isMercenary of isMinorFaction, in dienst van een ander rijk;
 //   - vassals: de rest.
-// Binnen een groep de hoogste relatie van de leider met jou eerst (onbekend onderaan), dan de sterkste.
+// Binnen een groep eerst de clans waarvan het spel zegt dat de leider naar jou kan overlopen
+// (leaderCanDefect true, mod 0.6.0), dan de hoogste relatie van de leider met jou (onbekend onderaan),
+// dan de sterkste. false en ontbrekend tellen gelijk: alleen een ja van het spel zegt iets.
+//
+// leaderCanDefect is het antwoord van DefectionModel.CanHeroDefectToFaction(leider, jouw rijk). Wat dat
+// model precies controleert weten we niet; het is de eigen controle van het spel, geen garantie dat de
+// leider in het gesprek ja zegt (prijs en overtuigen komen daar pas).
 import { isNum, obj, arr, str, yes } from './format.js';
 import { playerRole, relLimits } from './model.js';
 
@@ -23,6 +29,7 @@ export const RECRUIT_GROUPS = ['none', 'mercs', 'vassals'];
 
 const rel = (v) => (isNum(v) ? v : -Infinity);
 const strength = (c) => (isNum(c.strength) ? c.strength : 0);
+const first = (c) => (c.canDefect === true ? 1 : 0);
 const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 
 // null als de kaart er niet hoort: geen vorst, geen world-blok (oude mod) of geen eigen rijk te vinden.
@@ -51,6 +58,8 @@ export function recruitTargets(snap) {
 
   // Of de data waar de leider is al meestuurt (mod 0.6.0); een oude mod heeft het veld bij geen clan.
   const hasPlaces = all.some((c) => Object.hasOwn(c, 'leaderSettlement') || Object.hasOwn(c, 'leaderIsPrisoner'));
+  // Idem voor de controle van het spel (leaderCanDefect, mod 0.6.0): alleen dan de uitleg bij de kaart.
+  let hasDefect = false;
 
   const buckets = { none: [], mercs: [], vassals: [] };
   all.forEach((c) => {
@@ -73,7 +82,10 @@ export function recruitTargets(snap) {
       atWar: Boolean(ck) && (myWars.has(ck) || ids(obj(k).wars).includes(kid)),
       place: str(c.leaderSettlement),
       prisoner: yes(c.leaderIsPrisoner),
+      // true, false of null (oude mod, of het spel gaf geen antwoord).
+      canDefect: typeof c.leaderCanDefect === 'boolean' ? c.leaderCanDefect : null,
     };
+    if (row.canDefect !== null) hasDefect = true;
     if (!ck) buckets.none.push(row);
     else if (yes(c.isMercenary) || yes(c.isMinorFaction)) buckets.mercs.push(row);
     else {
@@ -84,13 +96,14 @@ export function recruitTargets(snap) {
 
   const groups = RECRUIT_GROUPS.map((key) => ({
     key,
-    clans: buckets[key].slice().sort((a, b) => rel(b.leaderRelation) - rel(a.leaderRelation) || strength(b) - strength(a)),
+    clans: buckets[key].slice().sort((a, b) => first(b) - first(a) || rel(b.leaderRelation) - rel(a.leaderRelation) || strength(b) - strength(a)),
   })).filter((g) => g.clans.length);
 
   return {
     kingdom: str(obj(byId.get(kid)).name) || kname,
     limits: relLimits(s),
     hasPlaces,
+    hasDefect,
     count: groups.reduce((t, g) => t + g.clans.length, 0),
     groups,
   };

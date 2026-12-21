@@ -36,8 +36,8 @@ const WANDERERS = 20;
 // world.trade (tot 60 steden met elk 40 goederen, 15-100 kB) gaat nooit mee in de JSON; alleen de
 // beste marges als tabel (zie tradeSection).
 const TRADES = 10;
-// Clans to invite (recruit.js): per groep hooguit 15 regels van ~160 tekens, dus samen onder 7.500 tekens,
-// ook bij 200 clans in world.clans. De volledige lijst staat nog in de JSON (world.clans), die TRIMS inkort.
+// Clans to invite (recruit.js): per groep hooguit 15 regels van ~190 tekens (met de controle van het
+// spel), dus samen onder 9.000 tekens, ook bij 200 clans in world.clans. De volledige lijst staat nog in de JSON (world.clans), die TRIMS inkort.
 const RECRUITS = 15;
 
 // Velden die nooit mee mogen: het portret, en voor de zekerheid alles wat naar een login riekt.
@@ -218,11 +218,11 @@ function recruitSection(snap) {
   const val = (v) => (plot(v) ? num(v) : '');
   const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
   const where = (c) => (c.prisoner ? (c.place ? R.prisonerNear(c.place) : R.prisoner) : c.place ? R.lastSeen(c.place) : '');
-  const parts = [`## ${B().recruit}`, B().recruitNote];
+  const parts = [`## ${B().recruit}`, r.hasDefect ? `${B().recruitNote} ${B().recruitDefectNote}` : B().recruitNote];
   r.groups.forEach((g) => {
     const rows = g.clans.slice(0, RECRUITS);
     const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), plot(c.fiefs) ? plural(c.fiefs, 'fief') : '', val(c.strength), c.leader, sgn(c.leaderRelation),
-      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c))));
+      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c), c.canDefect)));
     parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${lines.join('\n')}`);
   });
   return parts.join('\n\n');

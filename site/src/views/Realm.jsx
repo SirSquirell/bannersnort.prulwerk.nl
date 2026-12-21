@@ -406,6 +406,8 @@ const COLS = {
   age: { label: T.rel.age, tip: () => T.rel.tip.age, get: (x) => (isNum(x.age) ? x.age : null), num: true },
   clan: { label: T.rel.clan, tip: () => T.rel.tip.clan, get: (x) => str(x.clan) },
   kingdom: { label: T.rel.kingdom, tip: () => T.rel.tip.kingdom, get: (x) => str(x.kingdom) },
+  // Laatst gezien (settlement, mod 0.6.0, optioneel): alleen een kolom als minstens één heer een plek heeft.
+  seen: { label: T.rel.seen, tip: () => T.rel.tip.seen, get: (x) => str(x.settlement) },
   relation: { label: T.rel.relation, tip: (limits) => T.rel.tip.relation(limits), get: (x) => (isNum(x.relation) ? x.relation : null), num: true },
   leader: { label: T.rel.leader, tip: () => T.rel.tip.leader, get: (x) => (yes(x.isRuler) ? 2 : yes(x.isClanLeader) ? 1 : 0), num: true },
   war: { label: T.rel.atWar, short: T.rel.atWarCol, tip: () => T.rel.tip.war, get: (x) => (yes(x.atWarWithYou) ? 1 : 0), num: true },
@@ -421,6 +423,8 @@ const COLS = {
 //   Karaktertrekken alleen in de tooltip van de naam.
 // - Telefoon (onder sm): geen tabel maar kaarten, met een eigen sorteerkeuze; trekken en leeftijd op de kaart.
 // - Age (a0.5.0) komt in WIDE en MID direct na de naam, alleen als een heer een leeftijd heeft.
+// - Last seen (0.6.0) komt in WIDE na het rijk, alleen als een heer een plek heeft. In MID en op de
+//   telefoon staat hij als "seen near X" onder de naam; in de tooltip van de naam altijd.
 const WIDE = ['name', 'clan', 'kingdom', 'relation', 'leader', 'war', 'opinion'];
 const MID = ['name', 'clan', 'relation', 'war', 'opinion'];
 const PHONE_PAGE = 50; // kaarten per keer op de telefoon: 600 kaarten tegelijk zijn traag en eindeloos
@@ -473,6 +477,7 @@ function LordSummary({ x, limits }) {
     [S.war, yes(x.atWarWithYou) ? T.rel.yes : S.no],
     [S.opinion, isNum(x.relationWithRuler) ? signed(x.relationWithRuler) : T.dash],
     isNum(x.age) ? [S.age, n(x.age)] : null,
+    str(x.settlement) ? [S.seen, x.settlement] : null,
     traitList(x.traits).length ? [S.traits, traitText(x.traits)] : null,
   ].filter(Boolean);
   return (
@@ -501,8 +506,9 @@ const nameSx = (t) => ({
 
 // Eén rij, gememoriseerd: bij typen in het zoekveld of een ander filter worden alleen nieuwe rijen
 // opgebouwd. Met 600 heren en drie tooltips per rij scheelt dat merkbaar.
-const LordRow = memo(function LordRow({ x, wide, limits, traits, age }) {
-  const sub = [wide ? null : (yes(x.isRuler) ? T.rel.rulerSub : yes(x.isClanLeader) ? T.rel.leaderSub : null), flags(x) || null].filter(Boolean).join(' · ');
+const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen }) {
+  const sub = [wide ? null : (yes(x.isRuler) ? T.rel.rulerSub : yes(x.isClanLeader) ? T.rel.leaderSub : null), flags(x) || null,
+    !wide && str(x.settlement) ? T.rel.seenShort(x.settlement) : null].filter(Boolean).join(' · ');
   return (
     <TableRow hover>
       <TableCell sx={{ minWidth: 150 }}>
@@ -514,8 +520,9 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age }) {
       {age ? <TableCell align="right" sx={NUM}>{isNum(x.age) ? n(x.age) : T.dash}</TableCell> : null}
       {wide ? (
         <>
-          <TableCell><Clip text={txt(x.clan)} max={{ lg: 170, xl: 260 }} /></TableCell>
-          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: 170, xl: 260 }} /></TableCell>
+          <TableCell><Clip text={txt(x.clan)} max={{ lg: seen ? 140 : 170, xl: 260 }} /></TableCell>
+          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: seen ? 140 : 170, xl: 260 }} /></TableCell>
+          {seen ? <TableCell><Clip text={txt(x.settlement)} max={{ lg: 120, xl: 220 }} /></TableCell> : null}
         </>
       ) : (
         <TableCell>
@@ -559,7 +566,8 @@ const LordCard = memo(function LordCard({ x, limits, first }) {
       </Stack>
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, ...NUM }}>
         {[yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.leader : null, isNum(x.age) ? T.rel.ageShort(n(x.age)) : null, flags(x) || null,
-          isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null].filter(Boolean).join(' · ')}
+          isNum(x.relationWithRuler) ? T.rel.opinionShort(signed(x.relationWithRuler)) : null,
+          str(x.settlement) ? T.rel.seenShort(x.settlement) : null].filter(Boolean).join(' · ')}
         {yes(x.atWarWithYou) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 500 }}>{' · ' + T.rel.atWar}</Box> : null}
       </Typography>
       {traitList(x.traits).length ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traitText(x.traits)}</Typography> : null}
@@ -576,6 +584,7 @@ function RelationsTable({ snap }) {
   const lords = useMemo(() => arr(rel.lords).filter((x) => str(x.name)), [rel.lords]);
   const anyTraits = useMemo(() => lords.some((x) => traitList(x.traits).length), [lords]);
   const anyAge = useMemo(() => lords.some((x) => isNum(x.age)), [lords]);
+  const anySeen = useMemo(() => lords.some((x) => str(x.settlement)), [lords]);
   const [ageFrom, setAgeFrom] = useState('');
   const [ageTo, setAgeTo] = useState('');
   const [q, setQ] = useState('');
@@ -624,7 +633,10 @@ function RelationsTable({ snap }) {
     p.then(() => setCopied(T.rel.copied(n(rows.length))), () => setFallback(md));
   };
 
-  const base = wide ? (anyTraits ? [...WIDE, 'traits'] : WIDE) : MID;
+  const wideCols = anySeen ? [...WIDE.slice(0, 3), 'seen', ...WIDE.slice(3)] : WIDE;
+  const base = wide ? (anyTraits ? [...wideCols, 'traits'] : wideCols) : MID;
+  // Met Last seen erbij krijgt de brede tabel smallere marges, zodat hij op 1366 niet horizontaal scrolt.
+  const tight = wide && anySeen;
   const cols = anyAge ? [base[0], 'age', ...base.slice(1)] : base;
   const headLabel = (id) => (!wide && id === 'clan' ? T.rel.clanKingdom : COLS[id].short || COLS[id].label);
   const headTip = (id) => (!wide && id === 'clan' ? T.rel.tip.clanKingdom : COLS[id].tip(limits));
@@ -658,7 +670,7 @@ function RelationsTable({ snap }) {
         {phone ? (
           <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
             <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
-              {Object.keys(COLS).filter((id) => !COLS[id].nosort && (id !== 'age' || anyAge)).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+              {Object.keys(COLS).filter((id) => !COLS[id].nosort && (id !== 'age' || anyAge) && (id !== 'seen' || anySeen)).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
             </TextField>
             <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
               <ReverseIcon />
@@ -694,7 +706,7 @@ function RelationsTable({ snap }) {
         <TableContainer tabIndex={0} role="region" aria-label={T.rel.scrollLabel}
           sx={(t) => ({ maxHeight: 'min(70vh, 760px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
           <Table stickyHeader size="small" aria-labelledby="card-relations"
-            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: wide ? 'nowrap' : 'normal' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
+            sx={{ '& th, & td': { px: tight ? 1 : 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: wide ? 'nowrap' : 'normal' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
                 {cols.map((id) => (COLS[id].nosort ? (
@@ -711,7 +723,7 @@ function RelationsTable({ snap }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} age={anyAge} />)}
+              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} age={anyAge} seen={wide && anySeen} />)}
             </TableBody>
           </Table>
         </TableContainer>
@@ -891,6 +903,12 @@ function RecruitGroupHead({ g }) {
   );
 }
 
+// De eigen controle van het spel (leaderCanDefect, mod 0.6.0). Gewone tekstkleur: het is geen belofte.
+function DefectLine({ v }) {
+  if (v === null) return null;
+  return <Typography variant="caption" color="text.secondary" component="div">{v ? T.recruit.defectYes : T.recruit.defectNo}</Typography>;
+}
+
 function AtWar() {
   return <Typography variant="caption" component="div" sx={{ color: toneColor('down'), fontWeight: 500 }}>{T.recruit.atWar}</Typography>;
 }
@@ -905,13 +923,14 @@ function RecruitCard({ snap }) {
   const R = T.recruit;
   const limits = r.limits;
   const cols = ['clan', 'talk', 'you', 'ruler', 'where'];
-  const tip = (id) => (id === 'you' ? R.tip.you(limits) : R.tip[id]);
+  const tip = (id) => (id === 'you' ? R.tip.you(limits) : id === 'clan' || id === 'talk' ? R.tip[id](r.hasDefect) : R.tip[id]);
   const traits = (c) => leaderTraits(c, byName);
 
   return (
     <SectionCard title={R.heading} subheader={R.sub(r.kingdom, r.count)} noPad titleId="card-recruit">
       <Box sx={{ px: 2, pb: 1.5 }}>
         <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{R.noPromise}</Typography>
+        {r.hasDefect && r.count ? <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>{R.defectNote}</Typography> : null}
         {!r.hasPlaces && r.count ? <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>{R.oldMod}</Typography> : null}
       </Box>
 
@@ -928,6 +947,7 @@ function RecruitCard({ snap }) {
                     {c.atWar ? <AtWar /> : null}
                     <Typography variant="body2" component="div" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{R.cols.talk}: {txt(c.leader)}</Typography>
                     {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
+                    <DefectLine v={c.canDefect} />
                     <Typography variant="caption" color={c.prisoner ? 'warning.main' : 'text.secondary'} component="div" sx={{ overflowWrap: 'anywhere' }}>{whereText(c)}</Typography>
                   </Box>
                   <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
@@ -973,6 +993,7 @@ function RecruitCard({ snap }) {
                     <TableCell sx={{ minWidth: 120 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(c.leader)}</Typography>
                       {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
+                      <DefectLine v={c.canDefect} />
                     </TableCell>
                     <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} /></TableCell>
                     <TableCell align="right">

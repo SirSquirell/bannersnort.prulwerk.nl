@@ -31,12 +31,17 @@ const M = () => T.rel.md;
 
 // Alle heren in de volgorde waarin ze binnenkomen. Lege cel = onbekend of niet van toepassing
 // (geen rijk, geen vorst); dat scheelt tekens in de briefing.
+// Last seen (settlement, mod 0.6.0) staat er alleen als minstens één heer een plek heeft: een oude mod
+// geeft zo geen lege kolom.
 export function lordsMarkdown(lords) {
-  const rows = (Array.isArray(lords) ? lords : []).filter((x) => x && str(x.name)).map((x) => [
+  const list = (Array.isArray(lords) ? lords : []).filter((x) => x && str(x.name));
+  const seen = list.some((x) => str(x.settlement));
+  const rows = list.map((x) => [
     x.name,
     int(x.age),
     str(x.clan) || '',
     str(x.kingdom) || '',
+    ...(seen ? [str(x.settlement) || ''] : []),
     sgn(x.relation),
     yes(x.isRuler) ? M().ruler : yes(x.isClanLeader) ? M().clanLeader : '',
     yes(x.atWarWithYou) ? M().yes : '',
@@ -45,7 +50,8 @@ export function lordsMarkdown(lords) {
     traitText(x.traits, { ascii: true }),
     [yes(x.isMercenary) ? M().mercenary : null, yes(x.isPrisoner) ? M().prisoner : null].filter(Boolean).join(', '),
   ]);
-  return table(M().lordCols, rows);
+  const head = M().lordCols;
+  return table(seen ? [...head.slice(0, 4), M().seenCol, ...head.slice(4)] : head, rows);
 }
 
 // Rekruten als "2/3: Recruit T1, Veteran T2": hoeveel slots je kunt nemen van het totaal, en welke

@@ -94,11 +94,23 @@ Voor de clanadviseur (wie past waar, 5 december, nog steeds `schema: 1`, alles o
 minstens één levend lid, zonder bandieten en zonder minor factions buiten een rijk, sterkste eerst,
 hooguit 200. Per clan `name`, `id`, `kingdomId`, `tier`, `strength`, `fiefs`, `leader`,
 `leaderRelation` (leider met jou), `leaderRelationWithRuler` (leider met de vorst van zijn rijk),
-`isMercenary`, `isMinorFaction`, `isPlayer`. Vanaf mod `0.6.0-alpha` (21 december, nog niet gebouwd of
+`isMercenary`, `isMinorFaction`, `isPlayer`. Vanaf mod `0.6.0-alpha` (21 december, release `a0.6.0`, nog niet
 in het spel gestart) ook `leaderSettlement` (waar de leider het laatst gezien is, zelfde regel als
 `world.wanderers[].settlement`: `LastKnownClosestSettlement`, anders `CurrentSettlement`) en
 `leaderIsPrisoner` (alleen als `true`). Beide ontbreken zonder leider of zonder plek. Rond 35 B per
 clan, bij 200 clans rond 7 kB, hooguit ongeveer 25 kB; zit in `world`, dus alleen in de nieuwste sessie.
+Ook vanaf `0.6.0-alpha`: `leaderCanDefect` (`true` of `false`), het antwoord van
+`Campaign.Current.Models.DefectionModel.CanHeroDefectToFaction(leider, rijk van de speler)` (1.5.7,
+`bool`; vanilla `DefaultDefectionModel`). Wat het model precies controleert weten we niet (de
+referentiebestanden hebben geen methodebodies); het is een voorwaarde van het spel, geen kans dat de
+leider ja zegt. Alleen als de clan van de speler een rijk heeft (ook als huurling: de site beslist of
+hij vorst is), de clan een leider heeft en niet al in dat rijk zit; anders, of als de aanroep faalt,
+ontbreekt het. Hooguit 24 B per clan, bij 200 clans ongeveer 5 kB.
+
+`relations.lords[].settlement` (vanaf `0.6.0-alpha`): waar de heer het laatst gezien is, zelfde regel
+als `world.wanderers[].settlement` en `world.clans[].leaderSettlement`; ontbreekt zonder plek. Rond 21
+tot 36 B per heer, bij 600 heren 13 tot 22 kB, met namen van 80 tekens hooguit ongeveer 58 kB;
+`relations.lords` staat in `HEAVY_PATHS`, dus alleen in de nieuwste sessie.
 
 Voor de look van de site heeft het `clan`-blok acht optionele velden (nog steeds `schema: 1`):
 `cultureId` en `kingdomId` (de ruwe `StringId` in kleine letters; `kingdomId` is `null` zonder
@@ -402,7 +414,8 @@ De regel:
   in jouw dienst) en de heersende clan van een ander rijk;
 - groepen: **No kingdom** (geen `kingdomId`), **Mercenaries** (`isMercenary` of `isMinorFaction`, in
   dienst van een ander rijk), **Vassals of other kingdoms** (de rest);
-- volgorde: hoogste relatie van de leider met jou eerst (onbekend onderaan), dan sterkte;
+- volgorde: eerst de clans met `leaderCanDefect` `true` (de controle van het spel, zie hieronder),
+  dan de hoogste relatie van de leider met jou (onbekend onderaan), dan sterkte;
 - per clan: rijk, tier, aantal fiefs (een clan die overloopt neemt ze mee; 0 staat er ook, onbekend valt weg), sterkte, leider (met trekken uit `relations.lords` op naam), relatie met jou,
   bij een vazal de relatie met zijn eigen vorst, oorlog met jouw rijk (uit `wars` van beide rijken),
   plek (`leaderSettlement`) en gevangen (`leaderIsPrisoner`);
@@ -423,7 +436,22 @@ Aannames per speler:
   live positie. Een oude mod (voor 0.6.0) stuurt het niet: dan een streepje en één regel dat een
   nieuwere mod de plek meestuurt. `leaderIsPrisoner` komt alleen mee als het waar is;
 - `world.clans` heeft hooguit 200 clans, sterkste eerst: een heel zwakke clan kan ontbreken;
-- briefing: per groep hooguit 15 regels (de eerste in dezelfde volgorde), samen onder 7.000 tekens.
+- `leaderCanDefect` (mod 0.6.0) is het antwoord van `DefectionModel.CanHeroDefectToFaction(leider,
+  jouw rijk)`. Wat het model controleert weten we niet; de site toont het als "Game check: can switch
+  to you" of "Game check: cannot switch now" onder de leider, in gewone tekstkleur (geen groen: het
+  is geen belofte), met één regel uitleg boven de lijst: de eigen controle van het spel, geen garantie
+  dat de leider ja zegt (prijs en overtuigen komen in het gesprek). Een mod die een eigen
+  `DefectionModel` zet, verandert dit antwoord; de site neemt het zoals het komt. `false` en
+  ontbrekend tellen voor de volgorde gelijk. Een oude mod stuurt het niet: geen regel, geen uitleg en
+  de volgorde van vroeger;
+- `relations.lords[].settlement` (mod 0.6.0): de plek waar de heer het laatst gezien is, zelfde regel
+  als `leaderSettlement`. Kolom "Last seen" in de relatietabel op Realm (vanaf 1200 breed, na
+  Kingdom, sorteerbaar; de tabel krijgt dan smallere marges zodat hij op 1366 past), daaronder en
+  op de telefoon als "seen near X" bij de heer, en in de tooltip van de naam. Ook een kolom in de
+  Markdown-tabel (Copy table en briefing). Alleen als minstens één heer een plek heeft: een oude mod
+  geeft geen lege kolom;
+- briefing: per groep hooguit 15 regels (de eerste in dezelfde volgorde), met de controle van het
+  spel samen onder 9.000 tekens.
 
 ## Prijzen per stad (Poort A, 12 december): ja
 

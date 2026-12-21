@@ -562,6 +562,9 @@ const en = {
     clanKingdom: 'Clan · kingdom',
     traits: 'Traits',
     age: 'Age',
+    // relations.lords[].settlement (mod 0.6.0): waar de heer het laatst gezien is.
+    seen: 'Last seen',
+    seenShort: (place) => `seen near ${place}`,
     ageFrom: 'Age from',
     ageTo: 'Age to',
     ageShort: (a) => `age ${a}`,
@@ -577,12 +580,13 @@ const en = {
       war: 'Yes when their faction is at war with yours.',
       opinion: 'Their relation with the ruler of their own kingdom. Low means a clan that may leave, or that you could win over. Empty for rulers and lords without a kingdom.',
       age: 'Their age in years, as the game shows it.',
+      seen: 'Where they were last seen, as the encyclopedia in the game shows it at the time of the upload. Not a live position.',
       traits: 'Personality traits as the game shows them, from −3 to +3 (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating); they shape how a lord reacts to what you do.',
     },
     // Samenvatting bij een naam (tooltip). Alleen tekst uit de data.
     sum: {
       clan: 'Clan', kingdom: 'Kingdom', relation: 'Relation with you', leader: 'Clan leader', war: 'At war with you',
-      opinion: 'Opinion of their ruler', age: 'Age', traits: 'Traits', no: 'No', standing: { friend: 'friend', neutral: 'neutral', enemy: 'enemy' },
+      opinion: 'Opinion of their ruler', age: 'Age', seen: 'Last seen', traits: 'Traits', no: 'No', standing: { friend: 'friend', neutral: 'neutral', enemy: 'enemy' },
     },
     sortLabel: 'Sort by',
     reverse: 'Reverse order',
@@ -605,6 +609,8 @@ const en = {
       notableCols: ['Name', 'Settlement', 'Occupation', 'Relation', 'Power', 'Recruits'],
       recruitTroop: (name, tier) => `${name}${tier === null ? '' : ` T${tier}`}`,
       ruler: 'ruler', clanLeader: 'clan leader', yes: 'yes', mercenary: 'mercenary', prisoner: 'prisoner',
+      // Kolom na Kingdom, alleen als minstens één heer een plek heeft (mod 0.6.0).
+      seenCol: 'Last seen',
     },
     notables: 'Notables in your fiefs',
     notablesSub: 'Their support decides who you can recruit there',
@@ -849,7 +855,11 @@ const en = {
   recruit: {
     heading: 'Clans to invite',
     sub: (k, count) => `${count} ${count === 1 ? 'clan' : 'clans'} outside ${k || 'your kingdom'}, and who to talk to`,
-    noPromise: 'Sorted by relations only. The site does not know what the game asks for in the conversation (gold, relation), so this is a sorted list, not a promise.',
+    noPromise: 'The site does not know what the game asks for in the conversation (gold, relation), so this is a sorted list, not a promise.',
+    // leaderCanDefect (mod 0.6.0): de eigen controle van het spel, geen belofte.
+    defectNote: '“Game check” is the game’s own test of whether a leader may switch to your kingdom now. Clans that pass it come first in each group. It is not a promise that the leader says yes: the price and persuading come in the conversation.',
+    defectYes: 'Game check: can switch to you',
+    defectNo: 'Game check: cannot switch now',
     oldMod: 'Where each leader was last seen comes with a newer version of the mod.',
     none: 'No clans outside your kingdom in this upload.',
     groups: { none: 'No kingdom', mercs: 'Mercenaries', vassals: 'Vassals of other kingdoms' },
@@ -859,8 +869,8 @@ const en = {
     prisonerNear: (place) => `Prisoner, last seen near ${place}`,
     cols: { clan: 'Clan', talk: 'Talk to', you: 'With you', ruler: 'With their ruler', where: 'Where' },
     tip: {
-      clan: 'The clan, its kingdom, tier, fiefs and strength. A clan that joins you brings its fiefs. A red line means their kingdom is at war with yours. Highest relation with you first within each group.',
-      talk: 'The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).',
+      clan: (defect) => `The clan, its kingdom, tier, fiefs and strength. A clan that joins you brings its fiefs. A red line means their kingdom is at war with yours. Within each group: ${defect ? 'clans that pass the game check first, then ' : ''}highest relation with you first.`,
+      talk: (defect) => `The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).${defect ? ' Game check: whether the game itself lets this leader switch to your kingdom now. Not a promise that they say yes.' : ''}`,
       you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
       ruler: 'For vassals: the leader’s relation with the ruler of their own kingdom. Lower means less tied to that ruler.',
       where: 'Where the leader was last seen, as the encyclopedia in the game shows it at the time of the upload.',
@@ -1063,9 +1073,11 @@ const en = {
       recruit: 'Clans to invite',
       recruitNote: 'I rule my kingdom. Clans outside it, grouped and sorted by the site: highest relation of the leader with me first, then strength. Not a forecast: the site does not know what the game asks for in the conversation (gold, relation). Where a leader is: where they were last seen at the time of the upload.',
       recruitGroup: (label, shown, total) => `${label} (${total} ${total === 1 ? 'clan' : 'clans'}${shown < total ? `, the first ${shown}` : ''})`,
-      recruitClan: (name, kingdom, tier, fiefs, strength, leader, you, ruler, atWar, where) => [
+      recruitDefectNote: 'Game check: the game’s own test (DefectionModel) of whether the leader may switch to my kingdom now, at the time of the upload. Within each group, clans that pass it come first. Not a promise that the leader agrees: the price and persuading come in the conversation.',
+      recruitClan: (name, kingdom, tier, fiefs, strength, leader, you, ruler, atWar, where, defect) => [
         name, kingdom ? `of ${kingdom}` : null, atWar ? 'at war with me' : null, `tier ${tier || '?'}`, fiefs || null, `strength ${strength || '?'}`,
         `talk to ${leader || '?'}`, `with me ${you || '?'}`, ruler ? `with their ruler ${ruler}` : null, where || null,
+        defect === true ? 'game check: can switch to me' : defect === false ? 'game check: cannot switch now' : null,
       ].filter(Boolean).join(', '),
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
