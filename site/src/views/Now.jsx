@@ -37,6 +37,7 @@ import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
 import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo, bankInterest } from '../model.js';
 import { traitText } from '../traits.js';
+import { mentorsView } from '../extras.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
 const below = (v, limit) => isNum(v) && v < limit;
@@ -616,6 +617,18 @@ export function questItems(snap) {
   }));
 }
 
+// Mentoren uit de hoofdquest (snapshot.storyHeroes), onder de questlijst. Niets zonder het blok.
+export function QuestMentors({ snap }) {
+  const rows = mentorsView(snap);
+  if (!rows) return null;
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.mentors.heading}</Typography>
+      <Lines items={rows.map((r, i) => ({ key: i, main: r.name, sub: r.role, right: r.status, tone: r.state === 'prisoner' ? 'warn' : null }))} />
+    </Box>
+  );
+}
+
 /* ---------------------------------------------------------------- vloot (War Sails) */
 
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -691,6 +704,7 @@ function QuestsCard({ snap }) {
   return (
     <SectionCard title={T.quests.heading} titleId="card-quests" sx={{ height: 'auto', flex: 1 }}>
       <Lines items={questItems(snap)} empty={T.quests.none} />
+      <QuestMentors snap={snap} />
     </SectionCard>
   );
 }

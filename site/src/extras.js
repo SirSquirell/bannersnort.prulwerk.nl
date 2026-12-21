@@ -136,6 +136,26 @@ export function issuesView(snap) {
   }));
 }
 
+// snapshot.storyHeroes (mod 0.6.1): de twee mentoren uit de hoofdquest, [{ role, name, settlement?,
+// isPrisoner?, isDead? }]. Ontbreekt in sandbox en bij een oude mod: dan null. role is alleen een sleutel
+// in T.mentors.roles; een onbekende rol geeft geen label, alleen de naam. Hooguit MAX_MENTORS regels.
+const MAX_MENTORS = 4;
+export function mentorsView(snap) {
+  const list = obj(snap).storyHeroes;
+  if (!Array.isArray(list)) return null;
+  const rows = arr(list).filter((h) => str(h.name)).slice(0, MAX_MENTORS).map((h) => {
+    const near = str(h.settlement);
+    const state = yes(h.isDead) ? 'dead' : yes(h.isPrisoner) ? 'prisoner' : near ? 'near' : null;
+    return {
+      name: h.name,
+      role: typeof h.role === 'string' && Object.hasOwn(T.mentors.roles, h.role) ? T.mentors.roles[h.role] : null,
+      state,
+      status: state === 'dead' ? T.mentors.dead : state === 'prisoner' ? T.mentors.prisoner : state === 'near' ? T.mentors.near(near) : T.dash,
+    };
+  });
+  return rows.length ? rows : null;
+}
+
 /* ---------------------------------------------------------------- steden: dorpen en werkplaatsen */
 
 // world.towns gekoppeld aan world.trade via townId (= world.trade.towns[].id): of de stad in oorlog is met

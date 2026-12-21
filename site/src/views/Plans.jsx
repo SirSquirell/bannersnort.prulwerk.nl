@@ -15,7 +15,7 @@ import { T } from '../text.js';
 import { messageOf } from '../api.js';
 import { strs, obj } from '../format.js';
 import { alerts } from '../model.js';
-import { questItems } from './Now.jsx';
+import { questItems, QuestMentors } from './Now.jsx';
 import { briefing } from '../briefing.js';
 
 // Alleen voor schermlezers: het nieuwe tabblad aankondigen.
@@ -108,6 +108,7 @@ export default function Plans() {
           ) : null}
           <SectionCard title={T.quests.heading} titleId="card-plan-quests">
             <Lines items={questItems(snap)} empty={T.quests.none} />
+            <QuestMentors snap={snap} />
           </SectionCard>
         </Stack>
       </Grid>

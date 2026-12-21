@@ -256,6 +256,15 @@ const en = {
     days: (d) => `${d} days`,
     none: 'No active quests.',
   },
+  // snapshot.storyHeroes: de mentoren uit de hoofdquest van de verhaalcampagne.
+  mentors: {
+    heading: 'Main quest mentors',
+    roles: { imperial: 'pro-Empire mentor', antiImperial: 'anti-Empire mentor' },
+    near: (s) => `Last seen near ${s}`,
+    prisoner: 'Prisoner',
+    dead: 'Dead',
+    unknown: 'whereabouts unknown',
+  },
 
   // ---------------------------------------------------------------- party
   fleet: {

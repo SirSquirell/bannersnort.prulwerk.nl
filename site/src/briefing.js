@@ -11,7 +11,7 @@ import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { recruitTargets } from './recruit.js';
 import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
-import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView } from './extras.js';
+import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView, mentorsView } from './extras.js';
 import { tradeView } from './trade.js';
 import { tradeRoute, routeNotes } from './route.js';
 
@@ -298,6 +298,14 @@ function issuesSection(snap) {
   return `## ${B().issues(rows.length)}\n${B().issuesNote}\n\n${issuesMarkdown(rows)}`;
 }
 
+// Mentoren uit de hoofdquest: één regel per held, rol en waar hij is.
+function mentorsSection(snap) {
+  const v = mentorsView(snap);
+  if (!v) return null;
+  const lines = v.map((r) => item(`${r.name}${r.role ? ` (${r.role})` : ''}: ${r.state ? r.status : T.mentors.unknown}`));
+  return `## ${T.mentors.heading}\n${lines.join('\n')}`;
+}
+
 // Dorpen en werkplaatsen per stad, één regel per stad, met het aantal werkplaatsen dat ik mag hebben.
 function townsSection(snap) {
   const v = townsView(snap);
@@ -345,6 +353,7 @@ export function briefing(snap, notes, extra = {}) {
   const captives = captivesSection(s);
   const tournaments = tournamentsSection(s);
   const issues = issuesSection(s);
+  const mentors = mentorsSection(s);
   const towns = townsSection(s);
   const interest = bankInterest(s, extra.series);
 
@@ -362,6 +371,7 @@ export function briefing(snap, notes, extra = {}) {
     captives,
     tournaments,
     issues,
+    mentors,
     routeSection(s),
     tradeSection(s),
     towns,
@@ -396,6 +406,7 @@ export function briefing(snap, notes, extra = {}) {
   if (captives) delete cleaned.captives;
   if (tournaments) dropWorld(cleaned, ['tournaments']);
   if (issues) dropWorld(cleaned, ['issues']);
+  if (mentors) delete cleaned.storyHeroes;
   if (towns) dropWorld(cleaned, ['towns', 'workshopSlots']);
   const allWanderers = obj(cleaned.world).wanderers;
   const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;

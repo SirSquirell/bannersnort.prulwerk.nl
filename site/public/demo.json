@@ -1496,6 +1496,10 @@
      "daysLeft": 18.0
     }
    ],
+   "storyHeroes": [
+    { "role": "imperial", "name": "Marsena the Elder", "settlement": "Lycaron" },
+    { "role": "antiImperial", "name": "Ostred Halvar", "settlement": "Hongeros Castle", "isPrisoner": true }
+   ],
    "warPairs": [
     {
      "a": "Southern Empire",

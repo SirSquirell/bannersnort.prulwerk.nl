@@ -495,6 +495,7 @@
      "daysLeft": -1
     }
    ],
+   "storyHeroes": [null, 3, { "name": {} }, { "role": "constructor", "name": "Odd Mentor", "settlement": {}, "isDead": "yes" }, { "role": "imperial", "name": "Dead Mentor", "isDead": true, "isPrisoner": true }],
    "kingdom": {
     "name": {},
     "ruler": 3,

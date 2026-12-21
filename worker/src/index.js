@@ -277,7 +277,7 @@ const CLAN_ROLES = ['ruler', 'vassal', 'mercenary', 'none'];
 // Blokken die helemaal door de dienst worden opgeschoond: alleen bekende velden blijven over.
 // Geen object (of een lijst waar een lijst hoort) → het blok gaat weg, de rest van de upload blijft.
 const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo,
-  prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives };
+  prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives, storyHeroes: cleanStoryHeroes };
 
 function cleanSnapshot(snap) {
   const fleet = cleanFleet(snap.fleet);
@@ -433,6 +433,7 @@ function pick(o, fields) {
     else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
     else if (t === INT) { if (Number.isSafeInteger(v)) out[f] = v; }
     else if (t === NNINT) { if (Number.isSafeInteger(v) && v >= 0) out[f] = v; }
+    else if (Array.isArray(t)) { if (t.includes(v)) out[f] = v; }   // vaste waarden (enum)
     else if (typeof t === 'object') { if (Number.isInteger(v) && v >= t.lo && v <= t.hi) out[f] = v; }
     else if (typeof v === 'string') out[f] = v.slice(0, t);
   }
@@ -597,6 +598,14 @@ function cleanCaptives(list) {
 const MAX_PRISONER_HEROES = 40;
 function cleanPrisonerHeroes(list) {
   return pickList(list, MAX_PRISONER_HEROES, { name: 80, faction: 80, ransom: NNINT });
+}
+
+// Verhaalhelden (snapshot.storyHeroes): hooguit 4 (de mod stuurt er 2), role is een van twee vaste waarden.
+// Een ander role laat alleen dat veld wegvallen. Klein (~120 B per held), dus niet in HEAVY_PATHS.
+const MAX_STORY_HEROES = 4;
+const F_STORY_HERO = { role: ['imperial', 'antiImperial'], name: 80, settlement: 80, isPrisoner: BOOL, isDead: BOOL };
+function cleanStoryHeroes(list) {
+  return pickList(list, MAX_STORY_HEROES, F_STORY_HERO);
 }
 
 // Wereldblokken tournaments, issues, towns en workshopSlots (zie cleanWorld).

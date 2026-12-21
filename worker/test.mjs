@@ -549,6 +549,25 @@ assert.equal(wd.length, 60 - 3, 'hooguit 60 invoeritems, daarna vallen er 3 niet
 assert.equal(wd.at(-1).skills.length, 8, 'hooguit 8 skills');
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { wanderers: 'tekst' } } });
 assert.ok(!('wanderers' in st.data.snapshot.world), 'wanderers in verkeerde vorm weg');
+// storyHeroes: geldig door, onbekend veld en rare role weg, tekst afgekapt, hooguit 4
+const shOk = { role: 'imperial', name: 'Rhagaea', settlement: 'Epicrotea', isPrisoner: false, isDead: false };
+st = await ingestAt({ snapshot: { key: { day: 2 }, storyHeroes: [
+  { ...shOk, extra: 'weg' },
+  { role: 'antiImperial', name: 'n'.repeat(90), settlement: 's'.repeat(90), isPrisoner: 'ja', isDead: true },
+  { role: 'Imperial', name: 'x' }, { role: '<b>', name: 'y' }, { role: { a: 1 }, name: 'z' },
+] } });
+const sh = st.data.snapshot.storyHeroes;
+assert.deepEqual(sh[0], shOk, 'storyHeroes: geldige held komt door, onbekend veld weg');
+assert.deepEqual(sh[1], { role: 'antiImperial', name: 'n'.repeat(80), settlement: 's'.repeat(80), isDead: true }, 'storyHeroes: tekst afgekapt, bool als tekst weg');
+assert.deepEqual(sh[2], { name: 'x' }, 'storyHeroes: role met andere hoofdletters valt weg');
+assert.deepEqual(sh[3], { name: 'y' }, 'storyHeroes: role met rare tekst valt weg');
+assert.equal(sh.length, 4, 'storyHeroes: hooguit 4, het vijfde (role als object) valt af');
+st = await ingestAt({ snapshot: { key: { day: 2 }, storyHeroes: [{ role: { a: 1 }, name: 'z' }, { name: 'q' }, 'raar', null] } });
+assert.deepEqual(st.data.snapshot.storyHeroes, [{ name: 'z' }, { name: 'q' }], 'storyHeroes: role als object en ontbrekende role vallen weg, niet-objecten ook');
+st = await ingestAt({ snapshot: { key: { day: 2 }, storyHeroes: many(9, () => shOk) } });
+assert.equal(st.data.snapshot.storyHeroes.length, 4, 'storyHeroes: meer dan 4 afgekapt');
+st = await ingestAt({ snapshot: { key: { day: 2 }, storyHeroes: 'tekst' } });
+assert.ok(!('storyHeroes' in st.data.snapshot), 'storyHeroes als tekst valt weg');
 // lords[].age: geheel getal 0..150
 st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { lords: [{ ...lordOk, age: 150 }, { name: 'a0', age: 0 }, { name: 'a1', age: 151 },
   { name: 'a2', age: -1 }, { name: 'a3', age: 30.5 }, { name: 'a4', age: '30' }, { name: 'a5', age: null }, { name: 'a6', age: Infinity }] } } });
