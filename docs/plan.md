@@ -387,6 +387,44 @@ Aannames per speler:
 - de kaart staat er ook voor een huurling-speler (in een rijk, niet de vorst); of een huurling een
   factie mag beginnen weten we niet.
 
+### Clans werven (21 december)
+
+Wens van Mathijs: "als king zien welke clans ik kan inviten, wie ik moet spreken en waar die volgens
+de laatst bekende data is". Kaart "Clans to invite" op Realm (onder Kingdom politics) en een sectie
+in de briefing, uit `world.clans` en `world.kingdoms`. Code: `site/src/recruit.js`
+(`recruitTargets`), `RecruitCard` in `site/src/views/Realm.jsx`, `recruitSection` in
+`site/src/briefing.js`. Demo: `?demo=ruler` (de gewone demo, met de speler als vorst; de demonoot
+linkt ernaar).
+
+De regel:
+- alleen als `playerRole` `ruler` is en er een `world`-blok is;
+- kandidaten: elke clan uit `world.clans` behalve de eigen clan, clans in je eigen rijk (ook huurlingen
+  in jouw dienst) en de heersende clan van een ander rijk;
+- groepen: **No kingdom** (geen `kingdomId`), **Mercenaries** (`isMercenary` of `isMinorFaction`, in
+  dienst van een ander rijk), **Vassals of other kingdoms** (de rest);
+- volgorde: hoogste relatie van de leider met jou eerst (onbekend onderaan), dan sterkte;
+- per clan: rijk, tier, sterkte, leider (met trekken uit `relations.lords` op naam), relatie met jou,
+  bij een vazal de relatie met zijn eigen vorst, oorlog met jouw rijk (uit `wars` van beide rijken),
+  plek (`leaderSettlement`) en gevangen (`leaderIsPrisoner`);
+- geen eigen drempels: de voorwaarden van het gesprek in het spel (goud, relatie) staan niet in de
+  data. De kaart zegt in één regel dat het een gesorteerde lijst is, geen belofte.
+
+Aannames per speler:
+- het eigen rijk komt uit `clan.kingdomId`, anders de eigen rij in `world.clans`, anders de naam van
+  het rijk in `world.kingdoms`; zonder rijk geen kaart;
+- een rijk uit een mod werkt gewoon: alles gaat op `kingdomId`, de naam is alleen tekst. Heeft dat rijk
+  geen rij in `world.kingdoms`, dan kent de site zijn vorst en oorlogen niet: de heersende clan valt
+  dan niet weg en de oorlogsmarkering ontbreekt;
+- de heersende clan herkennen we aan `rulingClan`, anders aan de leider gelijk aan `rulerName`;
+  dezelfde beperking bij dubbele namen als bij Kingdom politics;
+- de mod stuurt minor factions zonder rijk niet mee (`WorldClans`), dus No kingdom is meestal klein
+  of leeg; lege groepen staan er niet;
+- `leaderSettlement` is de "last seen near" van de encyclopedie op het moment van de upload, geen
+  live positie. Een oude mod (voor 0.6.0) stuurt het niet: dan een streepje en één regel dat een
+  nieuwere mod de plek meestuurt. `leaderIsPrisoner` komt alleen mee als het waar is;
+- `world.clans` heeft hooguit 200 clans, sterkste eerst: een heel zwakke clan kan ontbreken;
+- briefing: per groep hooguit 15 regels (de eerste in dezelfde volgorde), samen onder 7.000 tekens.
+
 ## Prijzen per stad (Poort A, 12 december): ja
 
 Het spel houdt zelf bij welke prijzen de speler kent: trade rumors, dezelfde lijst als de tooltip

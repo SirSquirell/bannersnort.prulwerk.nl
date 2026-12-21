@@ -29,7 +29,7 @@ import {
   NowIcon, SessionsIcon, RealmIcon, FamilyIcon, CompanionsIcon, TradeIcon, PlansIcon, HistoryIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
   ExpandIcon, CheckIcon, CampaignIcon, GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon,
 } from './icons.js';
-import { DEMO_OLD, DEMO_BAD } from '../api.js';
+import { DEMO_OLD, DEMO_BAD, DEMO_RULER } from '../api.js';
 import { T } from '../text.js';
 import { isNum, obj, txt, str, n, plural, realDate } from '../format.js';
 import { tone } from '../model.js';
@@ -281,11 +281,23 @@ export function PhoneNav({ page, go, lastUploadAt, onSignOut, onDelete, campaign
 
 /* ---------------------------------------------------------------- demo en voet */
 
+const demoLink = { fontWeight: 500, whiteSpace: 'nowrap' };
+
 export function DemoNote() {
+  const variant = DEMO_OLD || DEMO_BAD || DEMO_RULER;
   return (
     <Alert severity="info" role="note" sx={{ mb: 3 }}
-      action={<Link href={DEMO_OLD || DEMO_BAD ? '?demo=1' : '?demo=old'} color="inherit" sx={{ fontWeight: 500, whiteSpace: 'nowrap', alignSelf: 'center', mr: 1 }}>{DEMO_OLD || DEMO_BAD ? T.demo.showFull : T.demo.showOld}</Link>}>
-      {DEMO_BAD ? T.demo.noteBad : DEMO_OLD ? T.demo.noteOld : T.demo.note}
+      action={(
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems="flex-end" sx={{ alignSelf: 'center', mr: 1 }}>
+          {variant ? <Link href="?demo=1" color="inherit" sx={demoLink}>{T.demo.showFull}</Link> : (
+            <>
+              <Link href="?demo=ruler" color="inherit" sx={demoLink}>{T.demo.showRuler}</Link>
+              <Link href="?demo=old" color="inherit" sx={demoLink}>{T.demo.showOld}</Link>
+            </>
+          )}
+        </Stack>
+      )}>
+      {DEMO_BAD ? T.demo.noteBad : DEMO_OLD ? T.demo.noteOld : DEMO_RULER ? T.demo.noteRuler : T.demo.note}
     </Alert>
   );
 }

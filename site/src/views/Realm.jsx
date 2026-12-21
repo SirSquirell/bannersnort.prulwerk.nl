@@ -34,6 +34,7 @@ import MarriageCard from '../components/Marriage.jsx';
 import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
+import { recruitTargets } from '../recruit.js';
 import { traitText, traitList, traitsByName } from '../traits.js';
 
 const mark = (
@@ -141,6 +142,8 @@ export default function Realm() {
       <WarStatusCard snap={snap} />
 
       <PoliticsCard snap={snap} />
+
+      <RecruitCard snap={snap} />
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
 
@@ -863,6 +866,125 @@ function PoliticsCard({ snap }) {
                 )) : (
                   <TableRow><TableCell colSpan={cols.length}><Typography variant="body2" color="text.secondary">{P.none}</Typography></TableCell></TableRow>
                 )}
+              </TableBody>
+            ))}
+          </Table>
+        </TableContainer>
+      )}
+    </SectionCard>
+  );
+}
+
+/* ---------------------------------------------------------------- clans werven */
+
+// Waar de leider het laatst gezien is: "Prisoner" (met de plek als die er is), "Last seen near X" of een
+// streepje. Een oude mod stuurt het veld niet; dan ook een streepje en een regel boven de lijst.
+const whereText = (c) => (c.prisoner ? (c.place ? T.recruit.prisonerNear(c.place) : T.recruit.prisoner) : c.place ? T.recruit.lastSeen(c.place) : T.dash);
+const recruitSub = (c) => [c.kingdom, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ');
+
+function RecruitGroupHead({ g }) {
+  return (
+    <>
+      <Typography variant="overline" component="h3" sx={{ display: 'block', lineHeight: 1.6, color: 'text.secondary' }}>{T.recruit.groups[g.key]}</Typography>
+      <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{plural(g.clans.length, 'clan')}</Typography>
+    </>
+  );
+}
+
+function AtWar() {
+  return <Typography variant="caption" component="div" sx={{ color: toneColor('down'), fontWeight: 500 }}>{T.recruit.atWar}</Typography>;
+}
+
+// Alleen voor de vorst (zie recruit.js): clans buiten je rijk, met wie je spreekt en waar die is.
+function RecruitCard({ snap }) {
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const r = useMemo(() => recruitTargets(snap), [snap]);
+  const byName = useMemo(() => traitsByName(obj(snap.relations).lords), [snap]);
+  if (!r) return null;
+  const R = T.recruit;
+  const limits = r.limits;
+  const cols = ['clan', 'talk', 'you', 'ruler', 'where'];
+  const tip = (id) => (id === 'you' ? R.tip.you(limits) : R.tip[id]);
+  const traits = (c) => leaderTraits(c, byName);
+
+  return (
+    <SectionCard title={R.heading} subheader={R.sub(r.kingdom, r.count)} noPad titleId="card-recruit">
+      <Box sx={{ px: 2, pb: 1.5 }}>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{R.noPromise}</Typography>
+        {!r.hasPlaces && r.count ? <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>{R.oldMod}</Typography> : null}
+      </Box>
+
+      {!r.count ? <Box sx={{ px: 2, pb: 2 }}><Empty>{R.none}</Empty></Box> : phone ? (
+        <Box sx={{ pb: 1 }}>
+          {r.groups.map((g) => (
+            <Box key={g.key} component="section" aria-label={R.groups[g.key]}>
+              <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><RecruitGroupHead g={g} /></Box>
+              {g.clans.map((c, i) => (
+                <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+                    {recruitSub(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{recruitSub(c)}</Typography> : null}
+                    {c.atWar ? <AtWar /> : null}
+                    <Typography variant="body2" component="div" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{R.cols.talk}: {txt(c.leader)}</Typography>
+                    {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
+                    <Typography variant="caption" color={c.prisoner ? 'warning.main' : 'text.secondary'} component="div" sx={{ overflowWrap: 'anywhere' }}>{whereText(c)}</Typography>
+                  </Box>
+                  <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                    <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
+                      {T.rel.leaderRel} {isNum(c.leaderRelation) ? signed(c.leaderRelation) : T.dash}
+                    </Typography>
+                    {g.key === 'vassals' ? (
+                      <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>
+                        {T.rel.leaderRuler} {isNum(c.withRuler) ? signed(c.withRuler) : T.dash}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                </Stack>
+              ))}
+            </Box>
+          ))}
+        </Box>
+      ) : (
+        <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
+          <Table size="small" aria-labelledby="card-recruit"
+            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child td': { borderBottom: 0 } }}>
+            <TableHead>
+              <TableRow>
+                {cols.map((id) => (
+                  <TableCell key={id} align={id === 'you' || id === 'ruler' ? 'right' : 'left'} sx={{ whiteSpace: 'nowrap' }}>
+                    <HeadTip label={R.cols[id]} tip={tip(id)} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            {r.groups.map((g) => (
+              <TableBody key={g.key}>
+                <TableRow>
+                  <TableCell component="th" scope="colgroup" colSpan={cols.length} sx={{ pt: 2 }}><RecruitGroupHead g={g} /></TableCell>
+                </TableRow>
+                {g.clans.map((c, i) => (
+                  <TableRow key={i} hover>
+                    <TableCell sx={{ minWidth: 160 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+                      {recruitSub(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{recruitSub(c)}</Typography> : null}
+                      {c.atWar ? <AtWar /> : null}
+                    </TableCell>
+                    <TableCell sx={{ minWidth: 120 }}>
+                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(c.leader)}</Typography>
+                      {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
+                    </TableCell>
+                    <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} /></TableCell>
+                    <TableCell align="right">
+                      <Typography variant="body2" sx={NUM} color={g.key === 'vassals' ? 'text.primary' : 'text.secondary'}>
+                        {g.key === 'vassals' && isNum(c.withRuler) ? signed(c.withRuler) : T.dash}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ minWidth: 140 }}>
+                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={c.prisoner ? 'warning.main' : c.place ? 'text.primary' : 'text.secondary'}>{whereText(c)}</Typography>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             ))}
           </Table>

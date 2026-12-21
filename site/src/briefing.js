@@ -9,6 +9,7 @@ import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
+import { recruitTargets } from './recruit.js';
 import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
 import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView } from './extras.js';
 import { tradeView } from './trade.js';
@@ -35,6 +36,9 @@ const WANDERERS = 20;
 // world.trade (tot 60 steden met elk 40 goederen, 15-100 kB) gaat nooit mee in de JSON; alleen de
 // beste marges als tabel (zie tradeSection).
 const TRADES = 10;
+// Clans to invite (recruit.js): per groep hooguit 15 regels van ~150 tekens, dus samen onder 7.000 tekens,
+// ook bij 200 clans in world.clans. De volledige lijst staat nog in de JSON (world.clans), die TRIMS inkort.
+const RECRUITS = 15;
 
 // Velden die nooit mee mogen: het portret, en voor de zekerheid alles wat naar een login riekt.
 // De dienst bewaart de paginacode niet in de upload, maar een latere wijziging mag hier niet lekken.
@@ -205,6 +209,25 @@ function politicsSection(snap) {
   return parts.join('\n\n');
 }
 
+// Clans to invite (recruit.js), alleen voor de vorst: dezelfde groepen en volgorde als de kaart op Realm.
+// null als de kaart er niet is; ook geen sectie als er geen enkele kandidaat is.
+function recruitSection(snap) {
+  const r = recruitTargets(snap);
+  if (!r || !r.count) return null;
+  const R = T.recruit;
+  const val = (v) => (plot(v) ? num(v) : '');
+  const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
+  const where = (c) => (c.prisoner ? (c.place ? R.prisonerNear(c.place) : R.prisoner) : c.place ? R.lastSeen(c.place) : '');
+  const parts = [`## ${B().recruit}`, B().recruitNote];
+  r.groups.forEach((g) => {
+    const rows = g.clans.slice(0, RECRUITS);
+    const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), val(c.strength), c.leader, sgn(c.leaderRelation),
+      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c))));
+    parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${lines.join('\n')}`);
+  });
+  return parts.join('\n\n');
+}
+
 // De beste marges uit trade.js als Markdown-tabel. null zonder trade-blok (oude mod).
 function tradeSection(snap) {
   const tv = tradeView(snap);
@@ -332,6 +355,7 @@ export function briefing(snap, notes, extra = {}) {
     `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
     politicsSection(s),
+    recruitSection(s),
     warSection(s),
     fiefSection(s),
     marriage,

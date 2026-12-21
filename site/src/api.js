@@ -2,7 +2,7 @@
 // Het token staat zoals altijd in localStorage onder bs.token, de paginacode onder bs.page.
 import { API as RAW_API } from './config.js';
 import { T } from './text.js';
-import { arr, obj, plural } from './format.js';
+import { arr, obj, plural, yes } from './format.js';
 
 const API = String(RAW_API || '').replace(/\/+$/, '');
 const params = new URLSearchParams(window.location.search);
@@ -10,6 +10,8 @@ export const DEMO = params.has('demo');
 export const DEMO_OLD = params.get('demo') === 'old';
 // ?demo=bad: een upload vol verkeerde types, om te zien dat niets omvalt.
 export const DEMO_BAD = params.get('demo') === 'bad';
+// ?demo=ruler: dezelfde demo, maar de speler is vorst van zijn rijk (voor wat alleen een vorst ziet).
+export const DEMO_RULER = params.get('demo') === 'ruler';
 export const HAS_API = Boolean(API);
 
 // localStorage kan ontbreken of weigeren (privévenster): dan gewoon niets onthouden.
@@ -108,8 +110,25 @@ async function demoLoad() {
   if (!demoData) {
     const res = await fetch(DEMO_BAD ? 'demo-bad.json' : 'demo.json');
     demoData = obj(await res.json());
+    if (DEMO_RULER) asRuler(demoData);
   }
   return demoData;
+}
+
+// Maakt van de speler in de nieuwste upload de vorst van zijn eigen rijk. Alles komt uit de demo zelf
+// (naam van de held en de clan, kingdomId), zodat er geen naam vast in de site staat.
+function asRuler(d) {
+  const snap = obj(obj(d.data).snapshot);
+  const clan = obj(snap.clan);
+  const kid = clan.kingdomId;
+  const hero = obj(snap.hero).name;
+  if (typeof kid !== 'string' || !kid) return;
+  clan.role = 'ruler';
+  Object.assign(obj(snap.kingdom), { isRuler: true, ruler: hero, rulingClan: clan.name });
+  const world = obj(snap.world);
+  arr(world.kingdoms).forEach((k) => { if (k.id === kid) Object.assign(k, { rulerName: hero, rulingClan: clan.name }); });
+  arr(world.clans).forEach((c) => { if (c.kingdomId === kid) c.leaderRelationWithRuler = yes(c.isPlayer) ? null : c.leaderRelation; });
+  arr(obj(snap.relations).lords).forEach((l) => { if (l.kingdomId === kid) Object.assign(l, { isRuler: false, relationWithRuler: l.relation }); });
 }
 
 async function demoApi(path, opts) {

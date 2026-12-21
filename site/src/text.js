@@ -154,6 +154,8 @@ const en = {
     note: 'Example data. This is not a real campaign.',
     noteOld: 'Example data as an older mod sends it, without the newer fields.',
     noteBad: 'Test data with broken values of the wrong type. Nothing here should break the page.',
+    noteRuler: 'Example data, played as the ruler of the kingdom. This is not a real campaign.',
+    showRuler: 'Show as a ruler',
     showFull: 'Show full example',
     showOld: 'Show as an older mod',
   },
@@ -843,6 +845,28 @@ const en = {
     scrollLabel: 'Kingdom politics table',
   },
 
+  // ---------------------------------------------------------------- clans werven (zie recruit.js)
+  recruit: {
+    heading: 'Clans to invite',
+    sub: (k, count) => `${count} ${count === 1 ? 'clan' : 'clans'} outside ${k || 'your kingdom'}, and who to talk to`,
+    noPromise: 'Sorted by relations only. The site does not know what the game asks for in the conversation (gold, relation), so this is a sorted list, not a promise.',
+    oldMod: 'Where each leader was last seen comes with a newer version of the mod.',
+    none: 'No clans outside your kingdom in this upload.',
+    groups: { none: 'No kingdom', mercs: 'Mercenaries', vassals: 'Vassals of other kingdoms' },
+    atWar: 'at war with you',
+    lastSeen: (place) => `Last seen near ${place}`,
+    prisoner: 'Prisoner',
+    prisonerNear: (place) => `Prisoner, last seen near ${place}`,
+    cols: { clan: 'Clan', talk: 'Talk to', you: 'With you', ruler: 'With their ruler', where: 'Where' },
+    tip: {
+      clan: 'The clan, its kingdom, tier and strength. A red line means their kingdom is at war with yours. Highest relation with you first within each group.',
+      talk: 'The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).',
+      you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
+      ruler: 'For vassals: the leader’s relation with the ruler of their own kingdom. Lower means less tied to that ruler.',
+      where: 'Where the leader was last seen, as the encyclopedia in the game shows it at the time of the upload.',
+    },
+  },
+
   // ---------------------------------------------------------------- familie
   family: {
     family: 'Family',
@@ -1036,6 +1060,13 @@ const en = {
       politicsClan: (name, tier, strength, you, ruler, ruling) => [name, ruling ? 'ruling clan' : null, `tier ${tier || '?'}`, `strength ${strength || '?'}`, `with me ${you || '?'}`, ruler === null || ruling ? null : `with ruler ${ruler || '?'}`].filter(Boolean).join(', '),
       politicsMine: (tier, strength) => `My clan: tier ${tier || '?'}, strength ${strength || '?'}`,
       politicsRuler: (name, rel, standing) => `The ruler, ${name}: relation ${rel} with me${standing ? ` (${standing})` : ''}`,
+      recruit: 'Clans to invite',
+      recruitNote: 'I rule my kingdom. Clans outside it, grouped and sorted by the site: highest relation of the leader with me first, then strength. Not a forecast: the site does not know what the game asks for in the conversation (gold, relation). Where a leader is: where they were last seen at the time of the upload.',
+      recruitGroup: (label, shown, total) => `${label} (${total} ${total === 1 ? 'clan' : 'clans'}${shown < total ? `, the first ${shown}` : ''})`,
+      recruitClan: (name, kingdom, tier, strength, leader, you, ruler, atWar, where) => [
+        name, kingdom ? `of ${kingdom}` : null, atWar ? 'at war with me' : null, `tier ${tier || '?'}`, `strength ${strength || '?'}`,
+        `talk to ${leader || '?'}`, `with me ${you || '?'}`, ruler ? `with their ruler ${ruler}` : null, where || null,
+      ].filter(Boolean).join(', '),
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {
