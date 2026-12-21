@@ -7,12 +7,14 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.GameState;
 using TaleWorlds.CampaignSystem.MapEvents;
 using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
+using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
 
 namespace BannerSnort
@@ -718,6 +720,61 @@ namespace BannerSnort
                 if (clan != Clan.PlayerClan) return;
                 AddEvent("tier", "Clan is now tier " + clan.Tier, new JObject { ["tier"] = clan.Tier });
             });
+        }
+
+        // ------------------------------------------------------------------ sneltoets
+
+        // Ctrl+Shift+U: meteen uploaden (sinds 0.6.1), bijvoorbeeld na een belangrijke gebeurtenis.
+        // Waar zolang de toets vast zit, zodat ingedrukt houden niet herhaalt. Alleen op de game-thread.
+        private static bool _hotkeyHeld;
+
+        /// <summary>
+        /// Elke frame vanuit SubModule.OnApplicationTick (game-thread). 1.5.7: TaleWorlds.InputSystem
+        /// Input.IsKeyDown(InputKey) → bool; InputKey.U, LeftControl, RightControl, LeftShift, RightShift.
+        /// Een fout bij het lezen van de toetsen komt bij de aanroeper (die zet de sneltoets dan uit);
+        /// een fout bij het uploaden blijft in de Guard hieronder.
+        /// </summary>
+        internal static void HotkeyTick()
+        {
+            var down = Input.IsKeyDown(InputKey.U)
+                && (Input.IsKeyDown(InputKey.LeftControl) || Input.IsKeyDown(InputKey.RightControl))
+                && (Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift));
+            if (!down)
+            {
+                _hotkeyHeld = false;
+                return;
+            }
+            if (_hotkeyHeld) return;
+            _hotkeyHeld = true;
+            Guard("hotkey upload", ForceUpload);
+        }
+
+        /// <summary>
+        /// Dezelfde Flush als de uur-tick (zelfde payload, Trim, lokale kopie, Uploader.Send op een
+        /// eigen thread), maar nu meteen. Alleen op de campagnekaart (MapState, net als Portrait.OnMap),
+        /// alleen met toestemming, en de rem van Uploader geldt gewoon.
+        /// </summary>
+        private static void ForceUpload()
+        {
+            if (_session == null || Campaign.Current == null) return;
+            var states = GameStateManager.Current;
+            if (states == null || !(states.ActiveState is MapState)) return;
+            var cfg = Config.Current;
+            if (!cfg.UploadEnabled)
+            {
+                Say("BannerSnort: uploading is off.");
+                return;
+            }
+            if (!Uploader.CanSend)
+            {
+                var wait = Uploader.SecondsUntilAllowed;
+                if (wait <= 0) Say("BannerSnort: an upload is already running.");
+                else if (wait < 120) Say("BannerSnort: wait " + wait + " s before the next upload.");
+                else Say("BannerSnort: wait " + (wait + 59) / 60 + " min before the next upload.");
+                return;
+            }
+            Say("BannerSnort: uploading...");
+            Flush(false);
         }
 
         // ------------------------------------------------------------------ hulp

@@ -35,6 +35,15 @@ namespace BannerSnort
             get { return _busy == 0 && DateTime.UtcNow >= _nextAllowedUtc; }
         }
 
+        /// <summary>
+        /// Hele seconden tot de rem weer een upload toelaat (eigen minimum, minInterval van de dienst of
+        /// de wachttijd na een fout); 0 als dat nu al mag. Voor de melding van de sneltoets.
+        /// </summary>
+        public static int SecondsUntilAllowed
+        {
+            get { return (int)Math.Ceiling(Math.Max(0, (_nextAllowedUtc - DateTime.UtcNow).TotalSeconds)); }
+        }
+
         /// <summary>Seconden sinds de laatst gestarte upload; heel groot als er nog geen was.</summary>
         public static double SecondsSinceLastSend
         {

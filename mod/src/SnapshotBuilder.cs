@@ -209,6 +209,7 @@ namespace BannerSnort
             Try(o, "wars", () => Wars());
             Try(o, "quests", () => Quests());
             Try(o, "prisonerHeroes", () => PrisonerHeroes());
+            Try(o, "storyHeroes", () => StoryHeroes());
             Try(o, "captives", () => Captives());
             Try(o, "marriage", () => Marriage());
             Try(o, "relations", () => Relations());
@@ -1008,6 +1009,49 @@ namespace BannerSnort
                 });
             }
             return arr;
+        }
+
+        /// <summary>
+        /// De twee mentoren uit de hoofdquest van de verhaalcampagne (sinds 0.6.1): Istiana
+        /// (pro-keizerrijk) en Arzagos (anti-keizerrijk), met de laatst bekende plek (LastSeenPlace,
+        /// zelfde regel als de heren). In sandbox bestaan ze niet: Hero.Find geeft null en het blok
+        /// blijft leeg (Build laat een lege lijst dan weg).
+        ///
+        /// Bewust zonder verwijzing naar StoryMode.dll: in sandbox is die module niet geladen en zou het
+        /// JIT-en van een methode met StoryModeHeroes buiten elke try/catch om falen. We zoeken op
+        /// StringId via Hero.Find(string) (TaleWorlds.CampaignSystem 1.5.7: public static Hero
+        /// Find(string stringId)). De ids komen uit Bannerlord.ReferenceAssemblies.StoryMode
+        /// 1.5.7.125802, StoryMode.dll: de user-string-heap bevat ze in exact de volgorde van de getters
+        /// van StoryModeObjects.StoryModeHeroes (ElderBrother tutorial_npc_brother, LittleBrother,
+        /// LittleSister, Tacitus, Radagos, ImperialMentor storymode_imperial_mentor_istiana,
+        /// AntiImperialMentor storymode_imperial_mentor_arzagos, RadagosHenchman radagos_henchman).
+        /// Let op: ook Arzagos heet in het spel "imperial_mentor". De methodebodies zijn in de
+        /// referentiebestanden gestript, dus de koppeling getter-id volgt uit die volgorde, niet uit IL.
+        /// </summary>
+        private static JArray StoryHeroes()
+        {
+            var arr = new JArray();
+            StoryHero(arr, "imperial", "storymode_imperial_mentor_istiana");
+            StoryHero(arr, "antiImperial", "storymode_imperial_mentor_arzagos");
+            return arr.Count == 0 ? null : arr;
+        }
+
+        private static void StoryHero(JArray arr, string role, string stringId)
+        {
+            TryAdd(arr, "story hero " + role, () =>
+            {
+                // Of Hero.Find ook dode helden vindt, is zonder methodebody niet na te gaan; daarom
+                // nog een keer in Hero.DeadOrDisabledHeroes (1.5.7: MBReadOnlyList<Hero>).
+                var h = Hero.Find(stringId)
+                        ?? Hero.DeadOrDisabledHeroes.FirstOrDefault(x => x != null && x.StringId == stringId);
+                if (h == null) return null;
+                var o = new JObject { ["role"] = role };
+                TryC(o, "name", () => S(h.Name));
+                TryC(o, "settlement", () => LastSeenPlace(h));
+                TryC(o, "isPrisoner", () => h.IsPrisoner);
+                TryC(o, "isDead", () => h.IsDead);
+                return o;
+            });
         }
 
         private static RansomValueCalculationModel RansomModelOrNull()

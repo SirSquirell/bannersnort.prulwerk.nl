@@ -112,6 +112,25 @@ als `world.wanderers[].settlement` en `world.clans[].leaderSettlement`; ontbreek
 tot 36 B per heer, bij 600 heren 13 tot 22 kB, met namen van 80 tekens hooguit ongeveer 58 kB;
 `relations.lords` staat in `HEAVY_PATHS`, dus alleen in de nieuwste sessie.
 
+`storyHeroes` (vanaf mod `0.6.1-alpha`, 21 december, nog niet in het spel gestart; `schema: 1`,
+optioneel): de twee mentoren uit de hoofdquest van de verhaalcampagne,
+`[{ role, name, settlement, isPrisoner, isDead }]`. `role` is `imperial` (Istiana) of `antiImperial`
+(Arzagos), `settlement` dezelfde "last seen"-regel als bij de heren (ontbreekt zonder plek),
+`isPrisoner` en `isDead` alleen als `true`. De mod zoekt ze op `StringId` met `Hero.Find`, zonder
+verwijzing naar `StoryMode.dll` (zodat sandbox niet op een ontbrekend type stuit):
+`storymode_imperial_mentor_istiana` en `storymode_imperial_mentor_arzagos` (ja, ook Arzagos heet
+`imperial_mentor`). Die ids staan in `StoryMode.dll` uit `Bannerlord.ReferenceAssemblies.StoryMode`
+1.5.7.125802, in de volgorde van de getters van `StoryModeHeroes` (`ImperialMentor`,
+`AntiImperialMentor`); de methodebodies zijn daar gestript, dus het is afgeleid uit die volgorde,
+niet uit IL. In sandbox, of als een held niet bestaat, valt die regel weg; zonder regels ontbreekt het
+blok. Rond 120 B per held, dus niet in `HEAVY_PATHS`.
+
+Sneltoets (vanaf mod `0.6.1-alpha`): **Ctrl+Shift+U** op de campagnekaart uploadt meteen, met dezelfde
+payload als de uur-tick. Alleen met toestemming ("yes" in het spel); anders de melding "uploading is
+off". De rem van de mod en van de dienst geldt gewoon: te vroeg geeft "wait N s" (of "N min" na een
+fout). Ingedrukt houden herhaalt niet. Leest de toetsen in `OnApplicationTick`; gaat dat mis, dan
+staat de sneltoets uit tot het spel opnieuw start.
+
 Voor de look van de site heeft het `clan`-blok acht optionele velden (nog steeds `schema: 1`):
 `cultureId` en `kingdomId` (de ruwe `StringId` in kleine letters; `kingdomId` is `null` zonder
 koninkrijk), en `color`, `color2`, `kingdomColor`, `kingdomColor2`, `cultureColor`,
@@ -571,6 +590,15 @@ Drempels en aannames, per speler uit de data, niets uit het spel van Adwa:
   parties, beleid, clans, route, toernooi, huwelijk, werkplaats, eigen rijk, beleid voorstellen).
 - Dalende relaties kunnen niet: relaties staan alleen in de nieuwste sessie en er zijn geen
   relatie-events.
+
+## Mentoren hoofdquest (21 december)
+
+Mod 0.6.1 stuurt optioneel `snapshot.storyHeroes`: `[{ role, name, settlement?, isPrisoner?, isDead? }]`, de pro- en de anti-keizerlijke mentor uit de hoofdquest. De site toont ze onder de questlijst (Now en Plans, "Main quest mentors") en als korte sectie in de briefing (`mentorsView` in `site/src/extras.js`). Aannames:
+- het blok ontbreekt in sandbox en bij een oude mod: dan geen regels, ook geen lege kop;
+- namen en plaatsen komen uit de data, in de taal van de speler; niets staat vast in de site;
+- `role` is alleen een sleutel (`imperial`, `antiImperial`); een onbekende rol (mod, latere versie) geeft alleen de naam;
+- volgorde van status: `isDead`, dan `isPrisoner`, dan "Last seen near" `settlement`, anders een streepje (briefing: "whereabouts unknown");
+- hooguit 4 regels, alleen entries met een naam; de demo gebruikt verzonnen namen en plaatsen die al in de demo staan.
 
 ## Versies: alpha, beta, release (12 december)
 

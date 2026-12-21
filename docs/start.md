@@ -115,6 +115,12 @@ Spelen, ja zeggen op de vraag, inloggen op de site met de code en het wachtwoord
 
 Klaar als: de stand binnen een minuut op de site staat en de sessie na afloop klopt.
 
+De mod uploadt vanzelf na een gevecht, en na een andere gebeurtenis of een nieuwe dag bij het
+eerstvolgende uur in het spel; hooguit eens per minuut. Wil je de site meteen bijwerken (na een belangrijke gebeurtenis), druk dan op
+de campagnekaart op **Ctrl+Shift+U** (vanaf mod 0.6.1). Je ziet "BannerSnort: uploading...", of
+"BannerSnort: wait N s" als de vorige upload te kort geleden was. Zonder toestemming zegt hij
+"BannerSnort: uploading is off".
+
 ### Open: beelden en nieuw uiterlijk — beeldmaker, daarna site-bouwer (alleen op Mac of herman)
 
 Mathijs vindt de site van 3 december lelijk ("1995"). Wat er aan beelden nodig is en in welke
