@@ -62,6 +62,8 @@ export function recruitTargets(snap) {
     const row = {
       name: c.name,
       tier: isNum(c.tier) ? c.tier : null,
+      // Een clan die overloopt neemt zijn fiefs mee.
+      fiefs: isNum(c.fiefs) ? c.fiefs : null,
       strength: isNum(c.strength) ? c.strength : null,
       leader: str(c.leader),
       leaderRelation: isNum(c.leaderRelation) ? c.leaderRelation : null,

@@ -859,7 +859,7 @@ const en = {
     prisonerNear: (place) => `Prisoner, last seen near ${place}`,
     cols: { clan: 'Clan', talk: 'Talk to', you: 'With you', ruler: 'With their ruler', where: 'Where' },
     tip: {
-      clan: 'The clan, its kingdom, tier and strength. A red line means their kingdom is at war with yours. Highest relation with you first within each group.',
+      clan: 'The clan, its kingdom, tier, fiefs and strength. A clan that joins you brings its fiefs. A red line means their kingdom is at war with yours. Highest relation with you first within each group.',
       talk: 'The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).',
       you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
       ruler: 'For vassals: the leader’s relation with the ruler of their own kingdom. Lower means less tied to that ruler.',
@@ -1063,8 +1063,8 @@ const en = {
       recruit: 'Clans to invite',
       recruitNote: 'I rule my kingdom. Clans outside it, grouped and sorted by the site: highest relation of the leader with me first, then strength. Not a forecast: the site does not know what the game asks for in the conversation (gold, relation). Where a leader is: where they were last seen at the time of the upload.',
       recruitGroup: (label, shown, total) => `${label} (${total} ${total === 1 ? 'clan' : 'clans'}${shown < total ? `, the first ${shown}` : ''})`,
-      recruitClan: (name, kingdom, tier, strength, leader, you, ruler, atWar, where) => [
-        name, kingdom ? `of ${kingdom}` : null, atWar ? 'at war with me' : null, `tier ${tier || '?'}`, `strength ${strength || '?'}`,
+      recruitClan: (name, kingdom, tier, fiefs, strength, leader, you, ruler, atWar, where) => [
+        name, kingdom ? `of ${kingdom}` : null, atWar ? 'at war with me' : null, `tier ${tier || '?'}`, fiefs || null, `strength ${strength || '?'}`,
         `talk to ${leader || '?'}`, `with me ${you || '?'}`, ruler ? `with their ruler ${ruler}` : null, where || null,
       ].filter(Boolean).join(', '),
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,

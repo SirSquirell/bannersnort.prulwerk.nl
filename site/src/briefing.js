@@ -5,7 +5,7 @@
 // elke regel met gamedata gaat door item(), de tabellen door cell() en de rest zit in de JSON. Alleen
 // de notities van de speler zelf mogen meerdere regels houden.
 import { T } from './text.js';
-import { obj, arr, str, isNum, plot, yes } from './format.js';
+import { obj, arr, str, isNum, plot, yes, plural } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
@@ -36,7 +36,7 @@ const WANDERERS = 20;
 // world.trade (tot 60 steden met elk 40 goederen, 15-100 kB) gaat nooit mee in de JSON; alleen de
 // beste marges als tabel (zie tradeSection).
 const TRADES = 10;
-// Clans to invite (recruit.js): per groep hooguit 15 regels van ~150 tekens, dus samen onder 7.000 tekens,
+// Clans to invite (recruit.js): per groep hooguit 15 regels van ~160 tekens, dus samen onder 7.500 tekens,
 // ook bij 200 clans in world.clans. De volledige lijst staat nog in de JSON (world.clans), die TRIMS inkort.
 const RECRUITS = 15;
 
@@ -221,7 +221,7 @@ function recruitSection(snap) {
   const parts = [`## ${B().recruit}`, B().recruitNote];
   r.groups.forEach((g) => {
     const rows = g.clans.slice(0, RECRUITS);
-    const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), val(c.strength), c.leader, sgn(c.leaderRelation),
+    const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), plot(c.fiefs) ? plural(c.fiefs, 'fief') : '', val(c.strength), c.leader, sgn(c.leaderRelation),
       g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c))));
     parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${lines.join('\n')}`);
   });

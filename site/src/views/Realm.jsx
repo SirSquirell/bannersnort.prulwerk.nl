@@ -880,7 +880,7 @@ function PoliticsCard({ snap }) {
 // Waar de leider het laatst gezien is: "Prisoner" (met de plek als die er is), "Last seen near X" of een
 // streepje. Een oude mod stuurt het veld niet; dan ook een streepje en een regel boven de lijst.
 const whereText = (c) => (c.prisoner ? (c.place ? T.recruit.prisonerNear(c.place) : T.recruit.prisoner) : c.place ? T.recruit.lastSeen(c.place) : T.dash);
-const recruitSub = (c) => [c.kingdom, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ');
+const recruitSub = (c) => [c.kingdom, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.fiefs) ? plural(c.fiefs, 'fief') : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ');
 
 function RecruitGroupHead({ g }) {
   return (

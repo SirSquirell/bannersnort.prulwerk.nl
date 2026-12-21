@@ -403,7 +403,7 @@ De regel:
 - groepen: **No kingdom** (geen `kingdomId`), **Mercenaries** (`isMercenary` of `isMinorFaction`, in
   dienst van een ander rijk), **Vassals of other kingdoms** (de rest);
 - volgorde: hoogste relatie van de leider met jou eerst (onbekend onderaan), dan sterkte;
-- per clan: rijk, tier, sterkte, leider (met trekken uit `relations.lords` op naam), relatie met jou,
+- per clan: rijk, tier, aantal fiefs (een clan die overloopt neemt ze mee; 0 staat er ook, onbekend valt weg), sterkte, leider (met trekken uit `relations.lords` op naam), relatie met jou,
   bij een vazal de relatie met zijn eigen vorst, oorlog met jouw rijk (uit `wars` van beide rijken),
   plek (`leaderSettlement`) en gevangen (`leaderIsPrisoner`);
 - geen eigen drempels: de voorwaarden van het gesprek in het spel (goud, relatie) staan niet in de
