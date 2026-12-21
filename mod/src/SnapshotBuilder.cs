@@ -1255,6 +1255,12 @@ namespace BannerSnort
                 // Leeftijd zoals de encyclopedie hem toont (Hero.Age → float, afgerond naar beneden zoals
                 // bij hero en members). Rond 10 B per heer, bij 550 heren zo'n 5,5 kB.
                 TryC(o, "age", () => (int)h.Age);
+                // Sinds 0.6.0: waar de heer het laatst gezien is, zelfde regel als world.wanderers en
+                // world.clans[].leaderSettlement (LastSeenPlace). Ontbreekt zonder plek. Grootte:
+                // ,"settlement":"Pravend" is 23 B, met een gewone naam (5 tot 20 tekens) 21 tot 36 B,
+                // bij een naam van 80 tekens 96 B. Bij 600 heren 13 tot 22 kB, hooguit ongeveer
+                // 58 kB; relations.lords staat in HEAVY_PATHS, dus alleen in de nieuwste sessie.
+                TryC(o, "settlement", () => LastSeenPlace(h));
                 // Rond 40 B per heer met trekken; bij 600 heren hooguit zo'n 24 kB extra.
                 if (knowModel != null) TryC(o, "traits", () => KnownTraits(knowModel, h));
                 arr.Add(o);
@@ -2178,6 +2184,16 @@ namespace BannerSnort
                 Log.Info("world: " + clans.Count + " clans, only the " + MaxClans + " strongest are sent");
             }
             var me = Hero.MainHero;
+            Kingdom myKingdom = null;
+            try
+            {
+                myKingdom = Clan.PlayerClan == null ? null : Clan.PlayerClan.Kingdom;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("world clans own kingdom", e);
+            }
+            var defectModel = myKingdom == null ? null : DefectionModelOrNull();
             var arr = new JArray();
             foreach (var c0 in clans.OrderByDescending(x => SafeStrength(x)).Take(MaxClans))
             {
@@ -2209,9 +2225,43 @@ namespace BannerSnort
                 // 25 kB. Zit in world, dus alleen in de nieuwste sessie.
                 TryC(o, "leaderSettlement", () => LastSeenPlace(c.Leader));
                 TryC(o, "leaderIsPrisoner", () => c.Leader != null && c.Leader.IsPrisoner);
+                // Sinds 0.6.0: of het spel de leider van deze clan nu naar het rijk van de speler laat
+                // overlopen. 1.5.7: Campaign.Current.Models.DefectionModel (GameModels, openbare getter)
+                // -> bool CanHeroDefectToFaction(Hero hero, Kingdom kingdom); vanilla is dat
+                // DefaultDefectionModel. Wat het model precies controleert weten we niet: de
+                // referentiebestanden hebben geen methodebodies. Het is een voorwaarde van het spel,
+                // geen kans dat de leider ja zegt. Alleen als de speler een rijk heeft (ook als
+                // huurling: de site beslist of hij vorst is), de clan een leider heeft en niet al in
+                // dat rijk zit; anders, of als de aanroep faalt, weg. Via Try (niet TryC), zodat false
+                // ook meegaat. Grootte: ,"leaderCanDefect":false is 24 B, bij 200 clans hooguit
+                // ongeveer 5 kB; zit in world, dus alleen in de nieuwste sessie.
+                if (defectModel != null)
+                    Try(o, "leaderCanDefect", () =>
+                    {
+                        if (c.Leader == null || c.Kingdom == myKingdom) return null;
+                        return defectModel.CanHeroDefectToFaction(c.Leader, myKingdom);
+                    });
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Campaign.Current.Models.DefectionModel (1.5.7: GameModels.DefectionModel, openbare getter,
+        /// type TaleWorlds.CampaignSystem.ComponentInterfaces.DefectionModel). Eén keer per snapshot
+        /// opgehaald, net als KnowModelOrNull. Zonder model geen leaderCanDefect.
+        /// </summary>
+        private static DefectionModel DefectionModelOrNull()
+        {
+            try
+            {
+                return Campaign.Current.Models.DefectionModel;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("defection model", e);
+                return null;
+            }
         }
 
         private static float SafeStrength(Clan c)

@@ -508,6 +508,22 @@ assert.deepEqual(st.data.snapshot.world.clans, [
   { id: 'c' },
   { id: 'd' },
 ], 'leaderSettlement/leaderIsPrisoner: afgekapt op 80, verkeerd type weg, false blijft false');
+// leaderCanDefect (bool): true en false komen door, verkeerd type weg
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
+  { id: 'a', leaderCanDefect: true }, { id: 'b', leaderCanDefect: false },
+  { id: 'c', leaderCanDefect: 'true' }, { id: 'd', leaderCanDefect: 0 }, { id: 'e', leaderCanDefect: null },
+] } } });
+assert.deepEqual(st.data.snapshot.world.clans, [
+  { id: 'a', leaderCanDefect: true }, { id: 'b', leaderCanDefect: false }, { id: 'c' }, { id: 'd' }, { id: 'e' },
+], 'leaderCanDefect: true en false door, tekst/getal/null weg');
+// relations.lords[].settlement (tekst, 80): door, afgekapt, verkeerd type weg
+st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { lords: [
+  { name: 'a', settlement: 'Pravend' }, { name: 'b', settlement: 'p'.repeat(200) },
+  { name: 'c', settlement: 42 }, { name: 'd', settlement: { x: 1 } }, { name: 'e', settlement: true },
+] } } });
+assert.deepEqual(st.data.snapshot.relations.lords, [
+  { name: 'a', settlement: 'Pravend' }, { name: 'b', settlement: 'p'.repeat(80) }, { name: 'c' }, { name: 'd' }, { name: 'e' },
+], 'lord.settlement: afgekapt op 80, verkeerd type weg');
 assert.deepEqual(sn.policyInfo[0], { id: 'policy_kings_pardon_for_pirates', name: 'Pardon', secondaryEffects: 's'.repeat(600), active: false,
   authoritarianWeight: 0.5, oligarchicWeight: -1 }, 'beleid: tekst hooguit 600, description weg, NaN weg');
 assert.deepEqual(sn.policyInfo[1], {}, 'beleid: hoofdletter-id, naam als getal en active als tekst weg');
