@@ -495,6 +495,19 @@ assert.deepEqual(sn.world.clans[0], { name: 'Clan A', id: 'clan_a', kingdomId: '
   leaderRelation: 12, leaderRelationWithRuler: 3, isMercenary: true, isMinorFaction: false }, 'wereldclan: isPlayer als tekst weg');
 assert.equal(sn.world.clans.length, 200, 'hooguit 200 clans');
 assert.deepEqual(sn.world.rules, { kingdomMinTier: 4, kingdomMinFiefs: 1 });
+// leaderSettlement (tekst, 80) en leaderIsPrisoner (bool): door, afgekapt of weggelaten bij verkeerd type
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
+  { id: 'a', leaderSettlement: 'Pravend', leaderIsPrisoner: false },
+  { id: 'b', leaderSettlement: 'p'.repeat(200), leaderIsPrisoner: true },
+  { id: 'c', leaderSettlement: 42, leaderIsPrisoner: 'true' },
+  { id: 'd', leaderSettlement: { x: 1 }, leaderIsPrisoner: 1 },
+] } } });
+assert.deepEqual(st.data.snapshot.world.clans, [
+  { id: 'a', leaderSettlement: 'Pravend', leaderIsPrisoner: false },
+  { id: 'b', leaderSettlement: 'p'.repeat(80), leaderIsPrisoner: true },
+  { id: 'c' },
+  { id: 'd' },
+], 'leaderSettlement/leaderIsPrisoner: afgekapt op 80, verkeerd type weg, false blijft false');
 assert.deepEqual(sn.policyInfo[0], { id: 'policy_kings_pardon_for_pirates', name: 'Pardon', secondaryEffects: 's'.repeat(600), active: false,
   authoritarianWeight: 0.5, oligarchicWeight: -1 }, 'beleid: tekst hooguit 600, description weg, NaN weg');
 assert.deepEqual(sn.policyInfo[1], {}, 'beleid: hoofdletter-id, naam als getal en active als tekst weg');

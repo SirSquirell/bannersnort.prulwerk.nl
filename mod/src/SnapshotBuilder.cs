@@ -2083,16 +2083,7 @@ namespace BannerSnort
                 TryC(o, "culture", () => h.Culture == null ? null : S(h.Culture.Name));
                 TryC(o, "level", () => h.Level);
                 TryC(o, "age", () => (int)h.Age);
-                // De plek die de encyclopedie toont: HeroHelper.GetLastSeenText(Hero) bouwt "last seen
-                // near ..." uit Hero.LastKnownClosestSettlement (1.5.7: openbare getter, Settlement).
-                // Dat is wat de speler in het spel ziet, ook als de wanderer intussen verder is
-                // getrokken. Is die nog leeg (nooit gezien), dan CurrentSettlement (openbare getter),
-                // zodat de site toch een plek heeft; zonder beide valt het veld weg.
-                TryC(o, "settlement", () =>
-                {
-                    var place = h.LastKnownClosestSettlement ?? h.CurrentSettlement;
-                    return place == null ? null : S(place.Name);
-                });
+                TryC(o, "settlement", () => LastSeenPlace(h));
                 TryC(o, "skills", () => TopSkills(h, 6));
                 // De wervingsprijs zoals het gesprek in de taverne hem noemt: 1.5.7
                 // CompanionHiringPriceCalculationModel.GetCompanionHiringPrice(Hero) → int. Het model
@@ -2103,6 +2094,24 @@ namespace BannerSnort
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// De plek die de encyclopedie toont: HeroHelper.GetLastSeenText(Hero) bouwt "last seen
+        /// near ..." uit Hero.LastKnownClosestSettlement (1.5.7: openbare getter, Settlement).
+        /// Dat is wat de speler in het spel ziet, ook als de held intussen verder is getrokken. Is die
+        /// nog leeg (nooit gezien), dan CurrentSettlement (openbare getter), zodat de site toch een
+        /// plek heeft; zonder beide null (het veld valt dan weg). Voor world.wanderers en world.clans.
+        /// Geeft een echte null terug (geen string-JValue zonder waarde), zodat TryC het veld weglaat.
+        /// Aanroepen binnen Try/TryC.
+        /// </summary>
+        private static JToken LastSeenPlace(Hero h)
+        {
+            if (h == null) return null;
+            var place = h.LastKnownClosestSettlement ?? h.CurrentSettlement;
+            if (place == null) return null;
+            var name = S(place.Name);
+            return name == null ? null : (JToken)name;
         }
 
         private static int SafeLevel(Hero h)
@@ -2191,6 +2200,15 @@ namespace BannerSnort
                 TryC(o, "isMercenary", () => c.IsUnderMercenaryService);
                 TryC(o, "isMinorFaction", () => c.IsMinorFaction);
                 TryC(o, "isPlayer", () => c == Clan.PlayerClan);
+                // Sinds 0.6.0: waar je de leider vindt om over werven te praten. Zelfde plek als bij
+                // world.wanderers (LastSeenPlace, de "last seen near" van de encyclopedie), en of hij
+                // gevangen zit (Hero.IsPrisoner, bool-getter, al gebruikt bij hero en relations.lords).
+                // Voor elke clan, ook de eigen (KISS). Grootte: ,"leaderSettlement":"Pravend" is rond
+                // 35 B, bij een naam van 80 tekens rond 100 B; ,"leaderIsPrisoner":true 24 B, alleen
+                // als het waar is (TryC laat false weg). Bij 200 clans rond 7 kB, hooguit ongeveer
+                // 25 kB. Zit in world, dus alleen in de nieuwste sessie.
+                TryC(o, "leaderSettlement", () => LastSeenPlace(c.Leader));
+                TryC(o, "leaderIsPrisoner", () => c.Leader != null && c.Leader.IsPrisoner);
                 arr.Add(o);
             }
             return arr;

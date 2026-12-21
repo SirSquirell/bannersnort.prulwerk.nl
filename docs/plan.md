@@ -90,6 +90,16 @@ Voor de clanadviseur (wie past waar, 5 december, nog steeds `schema: 1`, alles o
   zware blok `world`, dus alleen in de nieuwste sessie; de dienst moet `wanderers` nog doorlaten
   in `cleanWorld`.
 
+`world.clans[]` (rijkspolitiek en clans werven; nog steeds `schema: 1`, alles optioneel): clans met
+minstens één levend lid, zonder bandieten en zonder minor factions buiten een rijk, sterkste eerst,
+hooguit 200. Per clan `name`, `id`, `kingdomId`, `tier`, `strength`, `fiefs`, `leader`,
+`leaderRelation` (leider met jou), `leaderRelationWithRuler` (leider met de vorst van zijn rijk),
+`isMercenary`, `isMinorFaction`, `isPlayer`. Vanaf mod `0.6.0-alpha` (21 december, nog niet gebouwd of
+in het spel gestart) ook `leaderSettlement` (waar de leider het laatst gezien is, zelfde regel als
+`world.wanderers[].settlement`: `LastKnownClosestSettlement`, anders `CurrentSettlement`) en
+`leaderIsPrisoner` (alleen als `true`). Beide ontbreken zonder leider of zonder plek. Rond 35 B per
+clan, bij 200 clans rond 7 kB, hooguit ongeveer 25 kB; zit in `world`, dus alleen in de nieuwste sessie.
+
 Voor de look van de site heeft het `clan`-blok acht optionele velden (nog steeds `schema: 1`):
 `cultureId` en `kingdomId` (de ruwe `StringId` in kleine letters; `kingdomId` is `null` zonder
 koninkrijk), en `color`, `color2`, `kingdomColor`, `kingdomColor2`, `cultureColor`,

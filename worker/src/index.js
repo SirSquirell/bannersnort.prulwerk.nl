@@ -478,7 +478,10 @@ const F_LORD = { name: 80, clan: 80, clanId: ID, kingdom: 80, kingdomId: ID, rel
 const F_NOTABLE = { name: 80, settlement: 80, relation: NUM, power: NUM, occupation: 80, recruits: RECRUITS, canRecruit: INT10 };
 const F_KINGDOM = { name: 80, id: ID, rulerName: 80, rulingClan: 80, strength: NUM, fiefs: NUM, clans: NUM };
 const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM, fiefs: NUM, leader: 80,
-  leaderRelation: NUM, leaderRelationWithRuler: NUM, isMercenary: BOOL, isMinorFaction: BOOL, isPlayer: BOOL };
+  leaderRelation: NUM, leaderRelationWithRuler: NUM, isMercenary: BOOL, isMinorFaction: BOOL, isPlayer: BOOL,
+  // Laatst bekende plek van de clanleider. Grootte: hooguit 80 tekens + ~35 bytes sleutels/bool = ~130 B per clan,
+  // bij 200 clans ~26 kB per upload (binnen MAX_BODY van 400 kB, zelfde rij: geen extra geschreven rijen).
+  leaderSettlement: 80, leaderIsPrisoner: BOOL };
 const F_POLICY = { id: ID, name: 80, secondaryEffects: 600, active: BOOL,
   authoritarianWeight: NUM, oligarchicWeight: NUM, egalitarianWeight: NUM };
 
