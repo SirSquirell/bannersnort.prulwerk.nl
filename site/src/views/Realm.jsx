@@ -16,16 +16,18 @@ import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableSortLabel from '@mui/material/TableSortLabel';
+import LinearProgress from '@mui/material/LinearProgress';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY } from '../components/bits.jsx';
+import { SectionCard, KV, Lines, Empty, NUM, DENSE, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE } from '../components/bits.jsx';
+import { AdviceCard } from '../components/Advice.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, DoneIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words } from '../format.js';
+import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words, pct } from '../format.js';
 import { warInfo, warStatusView, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { RecruitCell } from '../components/Recruits.jsx';
 import CaptivesCard from '../components/Captives.jsx';
@@ -37,8 +39,8 @@ import { recruitTargets, whereText } from '../recruit.js';
 import RecruitTour from '../components/RecruitTour.jsx';
 import WarTargets from '../components/WarTargets.jsx';
 import { traitText, traitList, traitsByName } from '../traits.js';
-import { captivesView, marriageView, issuesView } from '../extras.js';
-import { warTargets } from '../wartargets.js';
+import { issuesView } from '../extras.js';
+import { REALM_PARTS } from '../parts.js';
 import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
 
@@ -49,105 +51,123 @@ const ROLE_LABEL = { ruler: T.realm.ruler, vassal: T.realm.vassal, mercenary: T.
 
 // Vijf onderdelen, steeds één in beeld (22 december: alles onder elkaar was bijna twintig schermen).
 // Een onderdeel waar deze speler niets te zien heeft (geen rijk, oude mod) staat niet in de schakelaar.
-export default function Realm() {
+export default function Realm({ mobile }) {
   const { snap } = useApp();
   const P = T.realm.parts;
-  const rel = obj(snap.relations);
-  const ws = warStatusView(snap);
-  const hasWar = Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).hasPairs || has(snap.prisonerHeroes)
-    || Boolean(captivesView(snap)) || Boolean(warTargets(snap));
-  const hasClans = arr(obj(snap.world).clans).some((c) => str(c.name));
-  const hasPeople = has(snap.relations) || Boolean(marriageView(snap)) || Boolean(issuesView(snap));
+  const part = (key, content) => (REALM_PARTS[key](snap) ? { key, label: P[key], content } : null);
   return (
     <Sections id="realm" label={P.label} sections={[
-      { key: 'overview', label: P.overview, content: <OverviewPart snap={snap} /> },
-      hasWar ? { key: 'war', label: P.war, content: <WarPart snap={snap} /> } : null,
-      hasClans ? { key: 'clans', label: P.clans, content: <ClansPart snap={snap} /> } : null,
-      hasPeople ? { key: 'people', label: P.people, content: <PeoplePart snap={snap} rel={rel} /> } : null,
-      hasPolicies(snap) ? { key: 'policies', label: P.policies, content: <PoliciesCard snap={snap} /> } : null,
+      part('overview', <OverviewPart snap={snap} mobile={mobile} />),
+      part('war', <WarPart snap={snap} />),
+      part('clans', <ClansPart snap={snap} />),
+      part('people', <PeoplePart snap={snap} rel={obj(snap.relations)} />),
+      part('policies', <PoliciesCard snap={snap} />),
     ]} />
+  );
+}
+
+// Overview: links wat je moet lezen en vergelijken, in de zijkolom (COLUMNS) naam en waarde. De volgorde in de
+// code is die op de telefoon; in de zijkolom staat het koninkrijk bovenaan (niets daarin is met het toetsenbord te kiezen).
+function OverviewPart({ snap, mobile }) {
+  const wi = warInfo(snap);
+  const k = wi.kingdom;
+  const kname = wi.kname; // tekst of null; een object als naam telt als geen koninkrijk
+  const decisions = strs(snap.decisions);
+  const role = playerRole(snap);
+  const tips = advice(snap);
+  return (
+    <Box sx={COLUMNS}>
+      <Stack spacing={2}>
+        {tips.length ? <AdviceCard tips={tips} mobile={mobile} /> : null}
+        <WarsCard snap={snap} />
+      </Stack>
+      <Box sx={SIDE}>
+        {decisions.length ? (
+          <SectionCard title={T.realm.decisions} titleId="card-decisions" sx={{ [WIDE_UP]: { order: 1 } }}>
+            <Lines items={decisions.map((d, i) => ({ key: i, main: d, icon: mark }))} />
+          </SectionCard>
+        ) : null}
+        <SectionCard title={kname || T.realm.noKingdom} titleId="card-kingdom"
+          subheader={kname ? [ROLE_LABEL[role], str(k.ruler) ? T.realm.ruledBy(k.ruler) : null].filter(Boolean).join(' · ') : null}>
+          {kname ? (
+            <KV rows={[
+              str(k.rulingClan) ? [T.realm.rulingClan, k.rulingClan] : null,
+              [T.realm.clans, n(k.clans)],
+              [T.realm.fiefs, n(k.fiefs)],
+              [T.realm.strength, n(k.strength)],
+              [T.realm.armies, n(k.armies)],
+            ]} />
+          ) : <Empty>{T.realm.noKingdomText}</Empty>}
+        </SectionCard>
+        <TributeCard snap={snap} />
+      </Box>
+    </Box>
+  );
+}
+
+// Je rijk naast zijn vijanden, met een balk om de sterkte te vergelijken.
+function WarsCard({ snap }) {
+  const { kingdom: k, kname, mine } = warInfo(snap);
+  const strong = (r) => isNum(r.strength) && isNum(k.strength) && r.strength > k.strength * 1.25;
+  const rows = (kname ? [{ name: T.realm.you(kname), ruler: k.ruler, fiefs: k.fiefs, strength: k.strength, armies: k.armies, own: true }] : []).concat(mine);
+  const top = Math.max(1, ...rows.map((r) => r.strength).filter(isNum));
+  if (!mine.length) return <SectionCard title={T.realm.wars} titleId="card-wars"><Empty>{kname ? T.realm.atPeace(kname) : T.realm.noWars}</Empty></SectionCard>;
+  return (
+    <SectionCard title={T.realm.wars} noPad titleId="card-wars">
+      <TableContainer>
+        <Table size="small" aria-labelledby="card-wars" sx={DENSE}>
+          <TableHead>
+            <TableRow>
+              <TableCell>{T.realm.faction}</TableCell>
+              <TableCell sx={{ width: { xs: '30%', md: '45%' } }}>{T.realm.strength}</TableCell>
+              <TableCell align="right">{T.realm.fiefs}</TableCell>
+              <TableCell align="right">{T.realm.armies}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((r, i) => (
+              <TableRow key={i} hover>
+                <TableCell component="th" scope="row">
+                  <Typography variant="body2" sx={{ fontWeight: r.own ? 600 : 400, overflowWrap: 'anywhere' }}>{txt(r.name)}</Typography>
+                  {str(r.ruler) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{r.ruler}</Typography> : null}
+                </TableCell>
+                <TableCell>
+                  <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 0.5 }}>
+                    <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(strong(r) ? 'warn' : null) }}>{n(r.strength)}</Typography>
+                    {strong(r) ? <WarnIcon sx={{ fontSize: 16, color: 'warning.main' }} titleAccess={T.realm.stronger} /> : null}
+                  </Stack>
+                  {isNum(r.strength) ? <LinearProgress variant="determinate" value={pct((r.strength / top) * 100)} color={strong(r) ? 'warning' : 'primary'} aria-hidden="true" /> : null}
+                </TableCell>
+                <TableCell align="right" sx={NUM}>{n(r.fiefs)}</TableCell>
+                <TableCell align="right" sx={NUM}>{n(r.armies)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </SectionCard>
+  );
+}
+
+// Lopende tribute per rijk, in oorlog of vrede: wat binnenkomt (plus) en wat je rijk betaalt (min).
+function TributeCard({ snap }) {
+  const v = warStatusView(snap);
+  const rows = v ? [...v.wars, ...v.peaces].map((w) => ({ w, net: (w.theyPay || 0) - (w.wePay || 0) })).filter((r) => r.net) : [];
+  if (!rows.length) return null;
+  const total = rows.reduce((t, r) => t + r.net, 0);
+  return (
+    <SectionCard title={T.realm.tribute} subheader={T.realm.tributeTotal(signed(total))} titleId="card-tribute" sx={{ [WIDE_UP]: { order: 2 } }}>
+      <Lines items={rows.map(({ w, net }, i) => ({
+        key: i, main: w.name, sub: w.daysLeft === null ? null : T.war.daysLeft(plural(w.daysLeft, 'day')),
+        right: signed(net), rightSub: T.realm.perDay, tone: net > 0 ? 'up' : 'down',
+      }))} />
+    </SectionCard>
   );
 }
 
 // useFlexGap in elk onderdeel: zonder zet Stack de marge van elk kind op 0, ook de negatieve marge van
 // Grid, en schuift het raster 16 pixels naar rechts. Twee kolommen pas vanaf lg (1200 breed): daaronder
 // staat links de navigatie en blijft er maar 650-940 pixels over.
-function OverviewPart({ snap }) {
-  const wi = warInfo(snap);
-  const k = wi.kingdom;
-  const kname = wi.kname; // tekst of null; een object als naam telt als geen koninkrijk
-  const decisions = strs(snap.decisions);
-  const role = playerRole(snap);
-  const strong = (r) => isNum(r.strength) && isNum(k.strength) && r.strength > k.strength * 1.25;
-  const rows = (kname ? [{ name: T.realm.you(kname), ruler: k.ruler, fiefs: k.fiefs, strength: k.strength, armies: k.armies, own: true }] : []).concat(wi.mine);
-  const tips = advice(snap);
-  return (
-    <Stack spacing={2} useFlexGap>
-      {tips.length ? <AdviceCard tips={tips} /> : null}
-      <Grid container spacing={2} alignItems="flex-start">
-        <Grid item xs={12} lg={5}>
-          <SectionCard title={kname || T.realm.noKingdom} titleId="card-kingdom"
-            subheader={kname ? [ROLE_LABEL[role], str(k.ruler) ? T.realm.ruledBy(k.ruler) : null].filter(Boolean).join(' · ') : null}>
-            {kname ? (
-              <KV rows={[
-                [T.realm.ruler, txt(k.ruler)],
-                str(k.rulingClan) ? [T.realm.rulingClan, k.rulingClan] : null,
-                [T.realm.clans, n(k.clans)],
-                [T.realm.fiefs, n(k.fiefs)],
-                [T.realm.strength, n(k.strength)],
-                [T.realm.armies, n(k.armies)],
-              ]} />
-            ) : <Empty>{T.realm.noKingdomText}</Empty>}
-          </SectionCard>
-        </Grid>
-        <Grid item xs={12} lg={7}>
-          <Stack spacing={2}>
-            {kname || decisions.length ? (
-              <SectionCard title={T.realm.decisions} titleId="card-decisions">
-                {has(snap.decisions) ? <Lines items={decisions.map((d, i) => ({ key: i, main: d, icon: mark }))} empty={T.realm.noDecisions} /> : <Empty />}
-              </SectionCard>
-            ) : null}
-            <SectionCard title={T.realm.wars} noPad={wi.mine.length > 0} titleId="card-wars">
-              {wi.mine.length ? (
-                <TableContainer>
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{T.realm.faction}</TableCell>
-                        <TableCell align="right">{T.realm.fiefs}</TableCell>
-                        <TableCell align="right">{T.realm.armies}</TableCell>
-                        <TableCell align="right">{T.realm.strength}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {rows.map((r, i) => (
-                        <TableRow key={i} sx={{ '&:last-child td': { borderBottom: 0 } }}>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: r.own ? 500 : 400, overflowWrap: 'break-word' }}>{txt(r.name)}</Typography>
-                            {str(r.ruler) ? <Typography variant="caption" color="text.secondary">{r.ruler}</Typography> : null}
-                          </TableCell>
-                          <TableCell align="right" sx={NUM}>{n(r.fiefs)}</TableCell>
-                          <TableCell align="right" sx={NUM}>{n(r.armies)}</TableCell>
-                          <TableCell align="right">
-                            <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end">
-                              {strong(r) ? <WarnIcon sx={{ fontSize: 16, color: 'warning.main' }} aria-label={T.realm.stronger} /> : null}
-                              <Typography variant="body2" sx={{ ...NUM, color: toneColor(strong(r) ? 'warn' : null) }}>{n(r.strength)}</Typography>
-                            </Stack>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              ) : <Empty>{kname ? T.realm.atPeace(kname) : T.realm.noWars}</Empty>}
-            </SectionCard>
-          </Stack>
-        </Grid>
-      </Grid>
-    </Stack>
-  );
-}
-
 function WarPart({ snap }) {
   const wi = warInfo(snap);
   const prisoners = arr(snap.prisonerHeroes);
@@ -281,26 +301,6 @@ function WarStatusCard({ snap }) {
   );
 }
 
-/* ---------------------------------------------------------------- advies */
-
-function AdviceCard({ tips }) {
-  return (
-    <SectionCard title={T.advice.heading} subheader={T.advice.sub} titleId="card-advice">
-      <Box component="ol" sx={{ m: 0, pl: 0, listStyle: 'none' }}>
-        {tips.map((t, i) => (
-          <Stack component="li" key={i} direction="row" spacing={1.5} sx={{ py: 1.25, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-            <Typography variant="body2" aria-hidden="true" sx={{ ...NUM, fontWeight: 500, color: 'primary.main', minWidth: 20 }}>{i + 1}.</Typography>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{t.text}</Typography>
-              <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{T.advice.basis(t.basis)}</Typography>
-            </Box>
-          </Stack>
-        ))}
-      </Box>
-    </SectionCard>
-  );
-}
-
 /* ---------------------------------------------------------------- beleid */
 
 const scoreColor = (s) => (s > 0 ? 'success' : s < 0 ? 'error' : 'default');
@@ -346,12 +346,6 @@ function PolicyRow({ p, first, right }) {
 }
 
 // Of er iets over beleid te tonen is: met oordeel (policyInfo), of van een oude mod alleen de namen.
-function hasPolicies(snap) {
-  const pv = policyView(snap);
-  if (pv) return pv.role !== 'none' || pv.active.length > 0;
-  return has(snap.policies) && (Boolean(warInfo(snap).kname) || strs(snap.policies).length > 0);
-}
-
 // Wat geldt en wat de site aanraadt (policyView), vanaf lg naast elkaar en elk met de eerste acht.
 function PoliciesCard({ snap }) {
   const pv = policyView(snap);

@@ -1,0 +1,44 @@
+// Welke onderdelen een tab voor deze speler heeft (zie Sections.jsx), en of een doel van een melding of
+// advies (`go`) te openen is. Een onderdeel zonder data (oude mod, geen rijk) staat niet in de schakelaar.
+import { isNum, has, obj, arr, strs, str } from './format.js';
+import { warInfo, warStatusView, policyView } from './model.js';
+import { captivesView, marriageView, issuesView } from './extras.js';
+import { warTargets } from './wartargets.js';
+
+const PARTY_KEYS = ['troops', 'healthy', 'wounded', 'prisoners', 'food', 'foodDays', 'morale', 'wage', 'speed'];
+
+export const NOW_PARTS = {
+  overview: () => true,
+  // Het goud in de buidel telt niet mee voor Money: dat staat al bij de kerncijfers.
+  money: (snap) => isNum(obj(snap.finance).dailyChange) || isNum(obj(snap.key).bank) || isNum(obj(snap.party).wage)
+    || arr(snap.workshops).length > 0 || arr(snap.caravans).length > 0,
+  people: (snap) => arr(snap.members).some((m) => m.isChild !== true),
+  party: (snap) => PARTY_KEYS.some((k) => isNum(obj(snap.party)[k])) || arr(obj(snap.party).roster).length > 0
+    || Boolean(snap.fleet && typeof snap.fleet === 'object' && !Array.isArray(snap.fleet)),
+};
+
+export const REALM_PARTS = {
+  overview: () => true,
+  war: (snap) => {
+    const ws = warStatusView(snap);
+    return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).hasPairs || has(snap.prisonerHeroes)
+      || Boolean(captivesView(snap)) || Boolean(warTargets(snap));
+  },
+  clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),
+  people: (snap) => has(snap.relations) || Boolean(marriageView(snap)) || Boolean(issuesView(snap)),
+  policies: (snap) => {
+    const pv = policyView(snap);
+    if (pv) return pv.role !== 'none' || pv.active.length > 0;
+    return has(snap.policies) && (Boolean(warInfo(snap).kname) || strs(snap.policies).length > 0);
+  },
+};
+
+const PARTS = { now: NOW_PARTS, realm: REALM_PARTS };
+
+// go: { page, part, focus } of { dialog, item }; focus is de id van een kop op die plek. De adviezen over
+// Trade bestaan alleen als het onderdeel er is, dus daar valt niets na te kijken.
+export function canOpen(snap, go) {
+  if (!go) return false;
+  const parts = PARTS[go.page];
+  return !parts || !go.part || parts[go.part](snap);
+}

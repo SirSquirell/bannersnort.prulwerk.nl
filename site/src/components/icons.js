@@ -24,6 +24,7 @@ export {
   Close as CloseIcon,
   ArrowBack as BackIcon,
   ArrowForward as ForwardIcon,
+  ChevronRight as GoIcon,
   ArrowUpward as UpIcon,
   ArrowDownward as DownIcon,
   Remove as FlatIcon,

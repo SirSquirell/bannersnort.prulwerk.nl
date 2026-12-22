@@ -32,6 +32,20 @@ export const DENSE = {
   '& th, & td': { px: 1.5, py: 1, height: 40 }, '& tbody tr:last-child > *': { borderBottom: 0 },
   '& tr > th:first-of-type, & td[colspan]': { pl: 2 }, '& tr > :last-child': { pr: 2 },
 };
+// Overzicht op een breed scherm: een hoofdkolom en een smalle zijkolom, vanaf 1400 pixels schermbreedte. Daaronder
+// één kolom, in de volgorde van de code; dat is ook de leesvolgorde op de telefoon en die van het toetsenbord.
+export const WIDE_UP = '@media (min-width: 1400px)';
+export const COLUMNS = {
+  display: 'grid', gap: 2, gridTemplateColumns: 'minmax(0, 1fr)',
+  '& > * > .MuiCard-root': { height: 'auto' }, // het thema zet 100%; hier is een kaart zo hoog als zijn inhoud
+  [WIDE_UP]: { gridTemplateColumns: 'minmax(0, 1fr) 320px' },
+  '@media (min-width: 1800px)': { gridTemplateColumns: 'minmax(0, 1fr) 360px' },
+};
+// Smalle kaarten met naam en waarde. Zonder zijkolom staan ze naast elkaar, zodat een rij nooit de hele breedte krijgt.
+export const SIDE = {
+  display: 'grid', gap: 2, alignItems: 'start', alignContent: 'start',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))',
+};
 // Weergaveletter van de look. Bij hoofdletterkits volgt de letterafstand de grootte (zie capsSpacing).
 export const displaySx = (extra = {}) => (t) => {
   const out = { ...t.typography.display, ...extra };
@@ -150,29 +164,6 @@ export function Delta({ value, digits = 0, label }) {
   );
 }
 
-// Kleine lijngrafiek zonder assen, alleen als versiering naast een getal.
-export function Sparkline({ data, height = 36 }) {
-  const theme = useTheme();
-  const pts0 = data.filter(plot);
-  if (pts0.length < 2) return <Box sx={{ height }} />;
-  const w = 120;
-  const min = Math.min(...pts0);
-  const max = Math.max(...pts0);
-  const span = max - min || 1;
-  const pts = pts0.map((v, i) => [(i / (pts0.length - 1)) * w, height - 4 - ((v - min) / span) * (height - 8)]);
-  const line = pts.map((p) => p.map((x) => x.toFixed(1)).join(',')).join(' ');
-  const area = `0,${height} ${line} ${w},${height}`;
-  const last = pts[pts.length - 1];
-  const ch = theme.palette.chart;
-  return (
-    <Box component="svg" viewBox={`0 0 ${w} ${height}`} preserveAspectRatio="none" aria-hidden="true" sx={{ display: 'block', width: '100%', height, overflow: 'visible' }}>
-      <polygon points={area} fill={ch.area} />
-      <polyline points={line} fill="none" stroke={ch.line} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={last[0]} cy={last[1]} r="3" fill={ch.line} vectorEffect="non-scaling-stroke" />
-    </Box>
-  );
-}
-
 // Waarde met balk, voor loyaliteit, veiligheid en welvaart.
 export function Metric({ value, max = 100, danger, warn, change, label }) {
   const color = danger ? 'error.main' : warn ? 'warning.main' : 'text.primary';
@@ -192,14 +183,14 @@ export function Metric({ value, max = 100, danger, warn, change, label }) {
 }
 
 // Voortgang naar het volgende clantier.
-export function TierProgress({ tier, width = 180, dense }) {
+export function TierProgress({ tier, width }) {
   if (!tier) return null;
   return (
     <Box sx={{ minWidth: width }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: 0.75, gap: 1 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ mb: tier.frac != null ? 0.75 : 0, gap: 1 }}>
         <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>{T.clanTier(n(tier.tier))}</Typography>
         <Typography variant="caption" color="text.secondary" sx={NUM} noWrap>
-          {tier.next ? (dense ? T.renownShort(n(tier.renown), n(tier.next)) : T.renownOf(n(tier.renown), n(tier.next))) : isNum(tier.renown) ? T.renownOnly(n(tier.renown)) : ''}
+          {tier.next ? T.renownOf(n(tier.renown), n(tier.next)) : isNum(tier.renown) ? T.renownOnly(n(tier.renown)) : ''}
         </Typography>
       </Stack>
       {tier.frac != null ? (

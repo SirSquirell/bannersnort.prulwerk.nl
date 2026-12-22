@@ -728,6 +728,55 @@ table" toont twee seconden "Copied" in de knop zelf; de eerste pagina na het lad
 faden in. Tabs, sorteren en filteren blijven direct. Bij minder beweging schuift er niets. De knoppen op Plans tonen
 geen "Copied": ze openen meteen een nieuw tabblad.
 
+## Desktop en telefoon als twee ontwerpen, ronde 1 (22 december)
+
+Wens van Mathijs: "'t is niet per se inkorten, 't is vooral hoe doe je goed desktop en mobile design". Desktop is
+het tweede scherm naast het spel: overzicht en vergelijken. De telefoon beantwoordt één vraag per keer: wat gaat mis,
+waar moet ik heen. Ronde 1 is Now, Realm Overview, de schil en de navigatie.
+
+**Keuzes**
+
+- **Vers houden** (`site/src/refresh.js`): elke 2 minuten `/v1/state` zolang het venster in beeld is, en bij terugkeer
+  als de laatste ophaal ouder is dan 60 s. Alleen bij een nieuwere `lastUploadAt` volgt `/v1/sessions` en wordt alles
+  in één keer verwerkt. Fouten zijn stil; na 429 of 503 blijft het 10 minuten stil. De kopbalk toont hoe oud de
+  upload is.
+- **Meldingen zijn ingangen:** governor en loyaliteit naar het leengoed op Companions, voedsel, veiligheid en beleg
+  naar de fiefdialoog, een gevangene naar zijn dialoog, party en geld naar het onderdeel op Now, sterkere vijanden naar
+  Wars op Realm. "Nothing being built" en een aflopende quest blijven tekst: de site heeft daar geen antwoord op.
+  Meldingen over één leengoed staan op Now in één regel; briefing en Plans houden de losse lijst.
+- **Next steps** onder de meldingen: de bovenste drie adviezen die niet over een al gemeld leengoed gaan. Zonder
+  nummers, want die zouden afwijken van de nummers op Realm.
+- **Desktop:** inhoud tot 1640 px, vanaf 1400 px een zijkolom van 320 px (vanaf 1800: 360). De volgorde in de code is
+  die van de telefoon en het toetsenbord. Onder 1400 px staan de kaarten van de zijkolom naast elkaar onder de rest.
+- **Telefoon:** kop van 56 px, navigatie Now, Realm, Trade, Plans, More, en per leengoed één rij.
+- **Sfeerband:** 96 px, telefoon 72 px. Cultuur en traits staan bij de held op Family.
+- **Goud** is overal buidel plus bank, met de buidel eronder; zonder bank alleen de buidel. Sessions en History
+  zeggen "in purse" waar het getal alleen de buidel is.
+
+**Verzoeken op het gratis plan** (berekend, niet op de live dienst gemeten)
+
+- Zonder nieuwe uploads: hooguit 30 `/v1/state` per uur per zichtbaar venster.
+- Tijdens het spelen, met steeds een nieuwe upload: ook hooguit 30 `/v1/sessions`, samen 60 per uur.
+- Daar komen preflights bij (de browser onthoudt ze, Chrome hooguit 2 uur) en een extra ophaal bij terugkeer naar het
+  venster na meer dan 60 s.
+- 100.000 verzoeken per dag is dan ruim 1.600 uur zichtbaar venster per dag, voor alle spelers samen en zonder de
+  uploads van de mod. In D1 gaat het om ongeveer 1.300 gelezen rijen per uur, van 5 miljoen per dag.
+- Is het daglimiet van Cloudflare op, dan kan het antwoord zonder CORS-headers komen. De site ziet dan een netwerkfout
+  en probeert het na 2 minuten weer, niet na 10.
+
+**Aannames per speler**
+
+- Geen leengoederen, rijk, oorlogen, besluiten of tribute: die kaart of regel valt weg, of zegt het in één zin.
+- Geen bank (oude mod): alleen de buidel, zonder subregel. Geen veld `governor`: een streepje, geen "No governor".
+- Ontbreekt een onderdeel (oude mod), dan is een melding daarheen gewone tekst (`site/src/parts.js`).
+- Veel dringende meldingen: die staan allemaal in beeld, dus dan schuift Fiefs op 1440x900 onder de rand.
+- Lange namen breken af in tabellen en worden in de sfeerband afgekapt.
+- Verdwijnt een lid of leengoed uit een nieuwe upload terwijl zijn dialoog open is, dan blijft de oude stand staan.
+
+**Ronde 2, nog niet gebouwd:** Companions, War status, filters bij Relations en een lijst met het detail ernaast.
+Ook de kleine knoppen op de telefoon horen daarbij: Plans, History, "Load older sessions" en de namen op Trade zijn
+lager dan 44 px.
+
 ## Briefing ingekort (22 december)
 
 De briefing van de echte upload ging van 170.450 naar 97.873 tekens, met alle 597 heren, 95 clans, 55 notabelen, 15 leden

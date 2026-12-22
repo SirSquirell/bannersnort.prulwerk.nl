@@ -27,7 +27,7 @@ import { GoldIcon, TroopsIcon, RenownIcon, InfluenceIcon, RealmIcon, TradeIcon, 
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, sum, n, signed, plural, about, realDate, dayLabel, pct } from '../format.js';
-import { battleStats, ratio, winShare, battleKind, isNaval } from '../model.js';
+import { goldSpan, battleStats, ratio, winShare, battleKind, isNaval } from '../model.js';
 import { AuthError, messageOf } from '../api.js';
 
 export default function Sessions({ mobile }) {
@@ -113,7 +113,8 @@ function SessionList({ selected, onSelect }) {
           const st = obj(s.start);
           const en = obj(s.end);
           const days = isNum(st.day) && isNum(en.day) ? plural(Math.round(en.day - st.day), 'day') : null;
-          const gold = isNum(en.gold) && isNum(st.gold) ? T.sessions.goldDelta(signed(en.gold - st.gold)) : null;
+          const g = goldSpan(st, en);
+          const gold = g.from !== null && g.to !== null ? (g.purse ? T.sessions.purseDelta : T.sessions.goldDelta)(signed(g.to - g.from)) : null;
           return (
             <ListItemButton key={s.id} selected={s.id === selected} onClick={() => onSelect(s.id)} aria-current={s.id === selected ? 'true' : undefined}
               sx={{ borderRadius: 1, mb: 0.5, alignItems: 'flex-start', py: 1.25, display: 'block' }}>
@@ -135,7 +136,7 @@ function SessionList({ selected, onSelect }) {
   );
 }
 
-function FromTo({ label, Icon, from, to, digits = 0 }) {
+function FromTo({ label, Icon, from, to, digits = 0, note }) {
   const d = isNum(from) && isNum(to) ? Math.round((to - from) * 10) / 10 : null;
   return (
     <Paper variant="outlined" sx={{ p: 2, height: '100%' }}>
@@ -149,6 +150,7 @@ function FromTo({ label, Icon, from, to, digits = 0 }) {
         <Typography variant="h6" component="p" sx={NUM}>{n(to, digits)}</Typography>
       </Stack>
       <Delta value={d} digits={digits} />
+      {note ? <Typography variant="caption" color="text.secondary" component="div">{note}</Typography> : null}
     </Paper>
   );
 }
@@ -171,8 +173,9 @@ function SessionDetail({ data, summary, onBack }) {
     isNum(days) ? plural(Math.round(days), 'campaignDay') : null,
     played ? T.sessions.played(played) : null,
   ].filter(Boolean).join(' · ');
+  const gold = goldSpan(st, en);
   const tiles = [
-    ['gold', T.sessions.gold, GoldIcon, 0],
+    ['gold', gold.purse ? T.sessions.goldPurse : T.sessions.gold, GoldIcon, 0],
     ['troops', T.sessions.troops, TroopsIcon, 0],
     ['renown', T.sessions.renown, RenownIcon, 1],
     ['influence', T.sessions.influence, InfluenceIcon, 1],
@@ -195,7 +198,7 @@ function SessionDetail({ data, summary, onBack }) {
       <Box>
         <Grid container spacing={2}>
           {tiles.map(([k, label, Icon, digits]) => (
-            <Grid item xs={6} sm={4} key={k}><FromTo label={label} Icon={Icon} from={st[k]} to={en[k]} digits={digits} /></Grid>
+            <Grid item xs={6} sm={4} key={k}><FromTo label={label} Icon={Icon} from={k === 'gold' ? gold.from : st[k]} to={k === 'gold' ? gold.to : en[k]} digits={digits} note={k === 'gold' && gold.bank ? T.sessions.goldWithBank : null} /></Grid>
           ))}
           {trades.length ? (
             <Grid item xs={6} sm={4}>

@@ -1,12 +1,11 @@
-// Tab Now: de sfeerband en daaronder vier onderdelen (zie Sections.jsx). Overview: waarschuwingen, kerncijfers,
-// leengoederen, notabelen waar je bent, quests en clan; Money: financiën, werkplaatsen en karavanen; People:
-// de clanleden; Party: party en vloot.
+// Tab Now: de sfeerband en daaronder vier onderdelen (zie Sections.jsx). Overview: meldingen met de volgende
+// stappen, kerncijfers, leengoederen, oorlogen, notabelen waar je bent, quests en clan; Money: financiën,
+// werkplaatsen en karavanen; People: de clanleden; Party: party en vloot.
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
@@ -26,22 +25,22 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Collapse from '@mui/material/Collapse';
 import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
+import { NextSteps } from '../components/Advice.jsx';
 import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
-import { SectionCard, KV, Row, Line, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, toneColor } from '../components/bits.jsx';
+import { SectionCard, KV, Row, Line, Lines, Delta, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, SR_ONLY, toneColor } from '../components/bits.jsx';
 import {
-  GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon,
+  GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon, GoIcon, UpIcon, DownIcon,
 } from '../components/icons.js';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
-import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo, bankInterest, kingdomLine } from '../model.js';
-import { traitText } from '../traits.js';
+import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot, short } from '../format.js';
+import { alerts, alertRows, nextSteps, tierInfo, where, memberRole, memberWhere, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
+import { NOW_PARTS, canOpen } from '../parts.js';
 import { mentorsView } from '../extras.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
@@ -56,38 +55,53 @@ function initials(name) {
   return pick.map((w) => Array.from(w)[0]).join('') || '?';
 }
 
-export function cultureLine(snap, look) {
-  const hero = obj(snap.hero);
-  const name = typeof hero.culture === 'string' && hero.culture ? hero.culture : look.kit.label && look.key !== 'generic' ? look.kit.label : null;
-  return name ? T.clan.culture(name) : null;
+// Een regel met een antwoord ergens in de site is een knop daarheen; een andere blijft tekst.
+function AlertRow({ a, onGo }) {
+  const Icon = a.level === 'bad' ? ErrorIcon : WarnIcon;
+  const props = {
+    severity: a.level === 'bad' ? 'error' : 'warning',
+    icon: <Icon fontSize="inherit" titleAccess={a.level === 'bad' ? T.alert.urgent : T.alert.warning} />,
+  };
+  const text = <Typography variant="body2" component="span" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.text}</Typography>;
+  if (!onGo) return <Alert role={null} {...props} sx={{ py: 0 }}>{text}</Alert>;
+  return (
+    <Alert component={ButtonBase} role={null} {...props} onClick={() => onGo(a.go)}
+      action={<GoIcon sx={{ fontSize: 20 }} aria-hidden="true" />}
+      sx={(t) => ({
+        py: 0, width: '100%', textAlign: 'left', '@media (pointer: coarse)': { minHeight: 44 },
+        '& .MuiAlert-message': { flex: 1 }, '& .MuiAlert-action': { p: 0, mr: 0, alignItems: 'center', color: 'text.secondary' },
+        '&:hover .MuiAlert-message': { textDecoration: 'underline' },
+        '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+      })}>
+      {text}
+    </Alert>
+  );
 }
 
-function AlertGrid({ items, sx }) {
+function AlertList({ items, snap, onGo, sx }) {
   return (
-    <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, ...sx }}>
-      {items.map((a, i) => (
-        <Alert key={i} role="note" severity={a.level === 'bad' ? 'error' : 'warning'} sx={{ py: 0.25, alignItems: 'center' }}
-          icon={a.level === 'bad' ? <ErrorIcon fontSize="inherit" aria-label={T.alert.urgent} /> : <WarnIcon fontSize="inherit" aria-label={T.alert.warning} />}>
-          <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.text}</Typography>
-        </Alert>
-      ))}
+    <Box component="ul" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.75, m: 0, p: 0, listStyle: 'none', ...sx }}>
+      {items.map((a, i) => <li key={i}><AlertRow a={a} onGo={canOpen(snap, a.go) ? onGo : null} /></li>)}
     </Box>
   );
 }
 
-// Dringend staat vooraan; de rest klapt uit, zodat de kerncijfers niet onder de meldingen verdwijnen.
-function Alerts({ list, mobile }) {
+// Dringend staat vooraan en altijd in beeld; de rest klapt uit, zodat de kerncijfers niet onder de meldingen verdwijnen.
+function Alerts({ list, snap, mobile, onGo }) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
-  const limit = Math.max(mobile ? 3 : 6, list.filter((a) => a.level === 'bad').length);
+  const limit = Math.max(mobile ? 3 : 5, list.filter((a) => a.level === 'bad').length);
+  // Eén verborgen melding is geen knop waard.
+  const more = list.length > limit + 1;
+  if (!list.length) return <Typography variant="body2" color="text.secondary">{T.alert.nothing}</Typography>;
   return (
     <Box component="section" aria-label={T.alert.heading} sx={TOUCH}>
-      <AlertGrid items={list.slice(0, limit)} />
-      {list.length > limit ? (
+      <AlertList items={more ? list.slice(0, limit) : list} snap={snap} onGo={onGo} />
+      {more ? (
         <>
           {/* De rest klapt uit in een eigen raster, zodat wat eronder staat niet verspringt. */}
           <Collapse in={all} id="more-alerts" timeout={theme.transitions.duration.standard} easing={theme.transitions.easing.easeOut}>
-            <AlertGrid items={list.slice(limit)} sx={{ pt: 1 }} />
+            <AlertList items={list.slice(limit)} snap={snap} onGo={onGo} sx={{ pt: 0.75 }} />
           </Collapse>
           <Box sx={{ mt: 1 }}>
             <SmallButton onClick={() => setAll((v) => !v)} aria-expanded={all} aria-controls="more-alerts">
@@ -100,61 +114,82 @@ function Alerts({ list, mobile }) {
   );
 }
 
-// Een onderdeel waar deze speler niets te zien heeft (oude mod, lege campagne) staat niet in de schakelaar.
-// Het goud in de buidel telt niet mee voor Money: dat staat al bij de kerncijfers.
-function hasMoney(snap) {
-  return isNum(obj(snap.finance).dailyChange) || isNum(obj(snap.key).bank) || isNum(obj(snap.party).wage)
-    || arr(snap.workshops).length > 0 || arr(snap.caravans).length > 0;
-}
-const PARTY_KEYS = ['troops', 'healthy', 'wounded', 'prisoners', 'food', 'foodDays', 'morale', 'wage', 'speed'];
-const hasParty = (snap) => PARTY_KEYS.some((k) => isNum(obj(snap.party)[k])) || arr(obj(snap.party).roster).length > 0 || isObj(snap.fleet);
+// Hetzelfde lid of leengoed in de nieuwste upload: na een verversing blijft een open dialoog staan, met de nieuwe stand.
+const latestOf = (list, x) => (list.includes(x) ? x : list.find((y) => y.name === x.name) || x);
 
 export default function Now({ mobile }) {
-  const { snap, data, look, portrait } = useApp();
+  const { snap, data, portrait, open } = useApp();
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
   const [detail, setDetail] = useState(null);
-  const members = arr(snap.members).filter((m) => !yes(m.isChild));
   const heroName = str(hero.name);
   const sub = [kingdomLine(snap), heroName ? `${heroName}${isNum(hero.level) ? ', ' + T.clan.level(n(hero.level)) : ''}` : null].filter(Boolean).join(' · ');
   const P = T.now.parts;
+  const onGo = (go) => (go.dialog ? setDetail({ kind: go.dialog, item: go.item }) : open(go));
+  const shown = (kind, list) => (detail?.kind === kind ? latestOf(arr(list), detail.item) : null);
+  const part = (key, content) => (NOW_PARTS[key](snap) ? { key, label: P[key], content } : null);
 
   return (
-    <Stack spacing={{ xs: 2, md: 3 }}>
-      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tierInfo(snap)} portrait={portrait} heroName={heroName} traits={traitText(hero.traits)} />
+    <Stack spacing={{ xs: 1, md: 1.5 }}>
+      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} sub={sub} tier={tierInfo(snap)} portrait={portrait} heroName={heroName} />
 
       <Sections id="now" label={P.label} sections={[
-        { key: 'overview', label: P.overview, content: <OverviewPart snap={snap} data={data} mobile={mobile} onFief={(f) => setDetail({ kind: 'fief', item: f })} /> },
-        hasMoney(snap) ? { key: 'money', label: P.money, content: <MoneyPart snap={snap} data={data} /> } : null,
-        members.length ? { key: 'people', label: P.people, content: <MembersCard members={members} onOpen={(m) => setDetail({ kind: 'member', item: m })} /> } : null,
-        hasParty(snap) ? { key: 'party', label: P.party, content: <PartyPart snap={snap} /> } : null,
+        part('overview', <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />),
+        part('money', <MoneyPart snap={snap} data={data} />),
+        part('people', <MembersCard members={arr(snap.members).filter((m) => !yes(m.isChild))} onOpen={(m) => setDetail({ kind: 'member', item: m })} />),
+        part('party', <PartyPart snap={snap} />),
       ]} />
 
-      <MemberDialog open={detail?.kind === 'member'} m={detail?.kind === 'member' ? detail.item : null} snap={snap} onClose={() => setDetail(null)} />
-      <FiefDialog open={detail?.kind === 'fief'} f={detail?.kind === 'fief' ? detail.item : null} onClose={() => setDetail(null)} />
+      <MemberDialog open={detail?.kind === 'member'} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
+      <FiefDialog open={detail?.kind === 'fief'} f={shown('fief', snap.fiefs)} onClose={() => setDetail(null)} />
     </Stack>
   );
 }
 
-// Twee kolommen pas vanaf lg, en kaarten zo hoog als hun inhoud (alignItems), zoals op Realm.
-function OverviewPart({ snap, data, mobile, onFief }) {
-  const list = alerts(snap);
-  const fiefs = arr(snap.fiefs);
+// De volgorde hier is die op de telefoon en van het toetsenbord. Vanaf 1400 pixels (COLUMNS) staan de kerncijfers over
+// de volle breedte bovenaan; daar zit niets in om naartoe te tabben, dus de volgorde van het toetsenbord blijft kloppen.
+function OverviewPart({ snap, data, mobile, onGo }) {
+  const rows = alertRows(alerts(snap));
   // Notabelen in de nederzetting waar de speler nu is, met hun rekruten (mod a0.4.0).
   const here = arr(obj(snap.relations).localNotables).filter((x) => str(x.name));
+  const wars = enemyInfo(snap);
+  // Op de telefoon staan de oorlogen als één regel in de clankaart.
+  const warCard = !mobile && wars.enemies.length > 0;
+  // Leengoederen met een melding eerst, dringend vooraan.
+  const rank = new Map(rows.filter((r) => r.fief).map((r) => [r.fief, r.level === 'bad' ? 0 : 1]));
+  const rankOf = (f) => rank.get(f) ?? 2;
+  const fiefs = arr(snap.fiefs).slice().sort((a, b) => rankOf(a) - rankOf(b));
   return (
-    <Stack spacing={2} useFlexGap>
-      {list.length ? <Alerts list={list} mobile={mobile} /> : null}
-      <Kpis snap={snap} data={data} />
-      {fiefs.length ? <FiefsCard fiefs={fiefs} mobile={mobile} onOpen={onFief} /> : null}
-      <Grid container spacing={2} alignItems="flex-start">
-        {here.length ? <Grid item xs={12} lg={6}><HereNowCard list={here} /></Grid> : null}
-        <Grid item xs={12} lg={6}>
-          {here.length ? <Stack spacing={2}><QuestsCard snap={snap} /><ClanCard snap={snap} /></Stack> : <QuestsCard snap={snap} />}
-        </Grid>
-        {here.length ? null : <Grid item xs={12} lg={6}><ClanCard snap={snap} /></Grid>}
-      </Grid>
-    </Stack>
+    // De rij van de leengoederen vangt het verschil in hoogte met de zijkolom op, zodat er geen gat boven valt.
+    <Box sx={{ ...COLUMNS, [WIDE_UP]: { ...COLUMNS[WIDE_UP], gridTemplateRows: 'auto auto 1fr' } }}>
+      <Stack spacing={1.5} sx={{ [WIDE_UP]: { gridColumn: 1, gridRow: 2 } }}>
+        <Alerts list={rows} snap={snap} mobile={mobile} onGo={onGo} />
+        <NextSteps tips={nextSteps(snap, rows)} />
+      </Stack>
+      <Box sx={{ [WIDE_UP]: { gridColumn: '1 / -1', gridRow: 1 } }}><Kpis snap={snap} data={data} mobile={mobile} /></Box>
+      {fiefs.length ? (
+        <Box sx={{ [WIDE_UP]: { gridColumn: 1, gridRow: 3 } }}><FiefsCard fiefs={fiefs} mobile={mobile} onOpen={(f) => onGo({ dialog: 'fief', item: f })} /></Box>
+      ) : null}
+      <Box sx={{ ...SIDE, [WIDE_UP]: { gridColumn: 2, gridRow: '2 / span 2' } }}>
+        {warCard ? <WarCard wars={wars} /> : null}
+        {here.length ? <HereNowCard list={here} /> : null}
+        <QuestsCard snap={snap} />
+        <ClanCard snap={snap} withWars={!warCard} />
+      </Box>
+    </Box>
+  );
+}
+
+function WarCard({ wars }) {
+  return (
+    <SectionCard title={T.clan.atWar} subheader={wars.own === null ? null : T.clan.ownStrength(n(wars.own))} titleId="card-at-war">
+      <Lines items={wars.enemies.map((e, i) => ({
+        key: i, main: e.name,
+        sub: [e.fiefs === null ? null : plural(e.fiefs, 'fief'), e.armies === null ? null : T.advice.armies(e.armies, n(e.armies))].filter(Boolean).join(' · ') || null,
+        right: e.strength === null ? null : n(e.strength), rightSub: T.clan.strength,
+        tone: e.strength !== null && wars.own !== null && e.strength > wars.own ? 'warn' : null,
+      }))} />
+    </SectionCard>
   );
 }
 
@@ -189,10 +224,9 @@ function PartyPart({ snap }) {
 
 /* ---------------------------------------------------------------- kerncijfers */
 
-function Kpis({ snap, data }) {
-  const theme = useTheme();
-  // Op de telefoon lager: de zes kaarten samen binnen een half scherm.
-  const sparkHeight = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true }) ? 24 : 36;
+// Eén kaart met zes vakken: op een rij vanaf 1400 pixels, daaronder drie bij twee. De grafieken staan op History.
+// Op de telefoon zijn de vakken smal: grote bedragen kort, een maximum onder het getal in plaats van ernaast.
+function Kpis({ snap, data, mobile }) {
   const p = obj(snap.party);
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
@@ -200,79 +234,58 @@ function Kpis({ snap, data }) {
   const ses = obj(obj(data).session);
   const start = obj(ses.start);
   const series = arr(ses.series);
-  const pick = (k, now) => {
-    const s = series.map((x) => x[k]).filter(isNum);
-    return isNum(now) ? [...s, now] : s;
-  };
   const since = (k, now) => {
     const from = isNum(start[k]) ? start[k] : series.length && isNum(series[0][k]) ? series[0][k] : null;
     return isNum(from) && isNum(now) ? Math.round((now - from) * 10) / 10 : null;
   };
 
-  const purse = isNum(hero.gold) ? hero.gold : key.gold;
-  // Met bank (mag negatief): goud in de buidel plus bank. Sparkline en verschil dan alleen uit punten
-  // die zelf een bank hebben, anders telt de hele bank als winst deze sessie.
-  const bank = isNum(key.bank) ? key.bank : null;
-  const gold = bank != null && isNum(purse) ? purse + bank : purse;
-  const totalOf = (x) => (bank == null ? x.gold : isNum(x.gold) && isNum(x.bank) ? x.gold + x.bank : null);
-  const goldSeries = [...series.map(totalOf).filter(isNum), ...(isNum(gold) ? [gold] : [])];
-  const goldFrom = isNum(totalOf(start)) ? totalOf(start) : series.map(totalOf).find(isNum);
-  const goldDelta = isNum(goldFrom) && isNum(gold) ? Math.round(gold - goldFrom) : null;
+  // Met bank telt het verschil alleen vanaf een punt dat zelf een bank heeft, anders telt de hele bank als winst.
+  const { purse, bank, total } = goldInfo(snap);
+  const totalOf = (x) => (bank === null ? x.gold : isNum(x.gold) && isNum(x.bank) ? x.gold + x.bank : null);
+  const goldFrom = [start, ...series].map(totalOf).find(isNum);
+  const goldDelta = isNum(goldFrom) && total !== null ? Math.round(total - goldFrom) : null;
+  const money = mobile ? short : n;
   const influence = isNum(c.influence) ? c.influence : key.influence;
   const troops = isNum(p.troops) ? p.troops : key.troops;
-  const hpPct = isNum(hero.hp) && isNum(hero.maxHp) && hero.maxHp > 0 ? pct(Math.round((hero.hp / hero.maxHp) * 100)) : null;
+  const hpShare = isNum(hero.hp) && isNum(hero.maxHp) && hero.maxHp > 0 ? (hero.hp / hero.maxHp) * 100 : null;
+  const withMax = (v, max) => n(v) + (isNum(max) && !mobile ? ' / ' + n(max) : '');
+  const ofMax = (max) => (isNum(max) ? T.kpi.ofMax(n(max)) : null);
 
   const items = [
-    { key: 'gold', label: T.kpi.gold, Icon: GoldIcon, value: n(gold), sub: bank != null ? T.kpi.goldBank(n(purse), n(bank)) : T.kpi.goldSub, series: goldSeries, delta: goldDelta },
-    { key: 'influence', label: T.kpi.influence, Icon: InfluenceIcon, value: n(influence, 1), sub: txt(c.kingdom, T.kpi.noKingdom), series: pick('influence', influence), delta: since('influence', influence), digits: 1 },
     {
-      key: 'troops', label: T.kpi.troops, Icon: TroopsIcon,
-      value: n(troops) + (isNum(p.sizeLimit) ? ' / ' + n(p.sizeLimit) : ''),
-      sub: isNum(p.healthy) || isNum(p.wounded) ? T.kpi.troopsSub(n(p.healthy), n(p.wounded)) : null,
-      series: pick('troops', troops), delta: since('troops', troops),
+      key: 'gold', label: T.kpi.gold, Icon: GoldIcon, value: money(total), delta: goldDelta,
+      sub: bank !== null ? T.kpi.goldPurse(money(purse)) : T.kpi.goldSub, title: bank !== null ? T.kpi.goldBank(n(purse), n(bank)) : null,
+    },
+    { key: 'influence', label: T.kpi.influence, Icon: InfluenceIcon, value: n(influence, 1), sub: txt(c.kingdom, T.kpi.noKingdom), delta: since('influence', influence), digits: 1 },
+    {
+      key: 'troops', label: T.kpi.troops, Icon: TroopsIcon, value: withMax(troops, p.sizeLimit), delta: since('troops', troops),
+      sub: mobile ? (p.wounded > 0 ? T.kpi.woundedN(n(p.wounded)) : ofMax(p.sizeLimit)) : isNum(p.healthy) || isNum(p.wounded) ? T.kpi.troopsSub(n(p.healthy), n(p.wounded)) : null,
     },
     {
-      key: 'food', label: T.kpi.food, Icon: FoodIcon,
-      value: isNum(p.foodDays) ? plural(p.foodDays, 'day') : T.dash,
-      valueTone: tone(p.foodDays, 4, 8),
-      sub: isNum(p.food) ? (isNum(p.foodChange) ? T.kpi.foodSub(n(p.food, 1), signed(p.foodChange, 1)) : T.kpi.foodOnly(n(p.food, 1))) : null,
-      series: pick('food', p.food),
+      key: 'food', label: T.kpi.food, Icon: FoodIcon, value: isNum(p.foodDays) ? plural(p.foodDays, 'day') : T.dash, valueTone: tone(p.foodDays, 4, 8),
+      sub: isNum(p.food) ? (isNum(p.foodChange) && !mobile ? T.kpi.foodSub(n(p.food, 1), signed(p.foodChange, 1)) : T.kpi.foodOnly(n(p.food))) : null,
     },
-    { key: 'morale', label: T.kpi.morale, Icon: MoraleIcon, value: n(p.morale, 1), valueTone: tone(p.morale, 30, 50), sub: isNum(p.morale) ? T.kpi.moraleSub : null, series: pick('morale', p.morale), delta: since('morale', p.morale), digits: 1 },
-    {
-      key: 'health', label: T.kpi.health, Icon: HealthIcon,
-      value: isNum(hero.hp) ? n(hero.hp) + (isNum(hero.maxHp) ? ' / ' + n(hero.maxHp) : '') : T.dash,
-      sub: str(hero.name), bar: hpPct,
-    },
+    { key: 'morale', label: T.kpi.morale, Icon: MoraleIcon, value: n(p.morale, 1), valueTone: tone(p.morale, 30, 50), sub: isNum(p.morale) ? T.kpi.moraleSub : null, delta: since('morale', p.morale), digits: 1 },
+    { key: 'health', label: T.kpi.health, Icon: HealthIcon, value: withMax(hero.hp, hero.maxHp), valueTone: tone(hpShare, 40, 40), sub: mobile ? ofMax(hero.maxHp) : str(hero.name) },
   ];
 
   return (
-    <Box component="section" aria-label={T.keyFigures}>
-      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
+    <Card component="section" aria-label={T.keyFigures}>
+      {/* De lijnen tussen de vakken zijn de kieren van één pixel. */}
+      <Box component="dl" sx={{ m: 0, display: 'grid', gap: '1px', bgcolor: 'divider', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', [WIDE_UP]: { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' } }}>
         {items.map((k) => (
-          <Grid item xs={6} sm={4} xl={2} key={k.key}>
-            <Card>
-              <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1, sm: 2 } } }}>
-                <Stack direction="row" alignItems="center" sx={{ color: 'text.secondary', mb: { xs: 0, sm: 1 }, gap: 1 }}>
-                  <k.Icon sx={{ fontSize: 18, display: { xs: 'none', sm: 'inline-block' } }} aria-hidden="true" />
-                  <Typography variant="body2" component="h3" sx={{ fontWeight: 500, flex: 1 }}>{k.label}</Typography>
-                  <Delta value={k.delta} digits={k.digits || 0} label={T.kpi.sinceStart} />
-                </Stack>
-                <Typography variant="h5" component="p" sx={{ ...NUM, fontSize: { xs: '1.25rem', md: '1.5rem' }, color: toneColor(k.valueTone), overflowWrap: 'anywhere' }}>{k.value}</Typography>
-                <Typography variant="caption" color="text.secondary" component="div" noWrap title={k.sub || undefined} sx={{ mb: { xs: 0.5, sm: 1.5 } }}>{k.sub || ' '}</Typography>
-                {k.bar != null ? (
-                  <Box sx={{ height: sparkHeight, display: 'flex', alignItems: 'flex-end', pb: 1 }}>
-                    <LinearProgress variant="determinate" value={k.bar} color={k.bar < 40 ? 'error' : 'primary'} sx={{ width: '100%' }} aria-label={T.member.healthAria(n(k.bar))} />
-                  </Box>
-                ) : (
-                  <Sparkline data={k.series || []} height={sparkHeight} />
-                )}
-              </CardContent>
-            </Card>
-          </Grid>
+          <Box key={k.key} sx={{ bgcolor: 'background.paper', px: { xs: 1.25, md: 2 }, py: { xs: 1, md: 1.25 }, minWidth: 0 }}>
+            <Stack component="dt" direction="row" alignItems="center" sx={{ color: 'text.secondary', gap: 0.75 }}>
+              <k.Icon sx={{ fontSize: 16, display: { xs: 'none', md: 'inline-block' } }} aria-hidden="true" />
+              <Typography variant={mobile ? 'caption' : 'body2'} component="span" noWrap sx={{ fontWeight: 500, flex: 1 }}>{k.label}</Typography>
+              {mobile ? null : <Delta value={k.delta} digits={k.digits || 0} label={T.kpi.sinceStart} />}
+            </Stack>
+            <Typography component="dd" title={k.title || undefined} sx={{ m: 0, ...NUM, fontWeight: 500, lineHeight: 1.35, fontSize: { xs: '1.0625rem', md: '1.25rem' }, color: toneColor(k.valueTone), overflowWrap: 'anywhere' }}>{k.value}</Typography>
+            <Typography component="dd" variant="caption" color="text.secondary" noWrap title={k.title || k.sub || undefined} sx={{ m: 0, display: 'block', ...NUM }}>{k.sub || '\u00a0'}</Typography>
+          </Box>
         ))}
-      </Grid>
-    </Box>
+      </Box>
+    </Card>
   );
 }
 
@@ -288,9 +301,9 @@ function Limit({ value, max }) {
   );
 }
 
-// Alleen wat nergens anders op Overview staat: leider, rijk en tier staan in de sfeerband, invloed bij de
-// kerncijfers en roem bij de tier in de kopbalk (ook op de telefoon). Zonder tier staat roem daar niet.
-function ClanCard({ snap }) {
+// Alleen wat nergens anders op Overview staat: leider en rijk staan in de sfeerband, invloed bij de kerncijfers en
+// tier met roem in de kopbalk (telefoon: in de band). Zonder tier staat roem daar niet.
+function ClanCard({ snap, withWars }) {
   const c = obj(snap.clan);
   const fiefs = arr(snap.fiefs);
   const towns = fiefs.filter((f) => f.type === 'town').length;
@@ -303,8 +316,8 @@ function ClanCard({ snap }) {
       {isNum(c.parties) ? <Row label={T.clan.parties}><Limit value={c.parties} max={c.partyLimit} /></Row> : null}
       {isNum(c.companions) ? <Row label={T.clan.companions}><Limit value={c.companions} max={c.companionLimit} /></Row> : null}
       <Row label={T.clan.fiefs} value={n(fiefs.length)}
-        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} />
-      <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last />
+        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} last={!withWars} />
+      {withWars ? <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last /> : null}
     </SectionCard>
   );
 }
@@ -325,12 +338,9 @@ function Overline({ children, note }) {
 
 function FinanceCard({ snap, data }) {
   const p = obj(snap.party);
-  const hero = obj(snap.hero);
-  const key = obj(snap.key);
   const fin = obj(snap.finance);
   const hasFin = isNum(fin.dailyChange);
-  const purse = isNum(hero.gold) ? hero.gold : key.gold;
-  const bank = isNum(key.bank) ? key.bank : null;
+  const { purse, bank, total } = goldInfo(snap);
   // Rente die een bankmod direct op het saldo bijschrijft; staat los van het totaal per dag van het spel.
   const interest = bankInterest(snap, obj(obj(data).session).series);
   const finLines = arr(fin.lines).filter((l) => str(l.name) && isNum(l.value)).map((l, i) => ({ key: i, main: l.name, right: signed(l.value), tone: signTone(l.value) }));
@@ -339,7 +349,7 @@ function FinanceCard({ snap, data }) {
       <KV rows={[
         [T.finance.gold, n(purse)],
         bank != null ? [T.finance.bank, n(bank), bank < 0 ? 'down' : null] : null,
-        bank != null && isNum(purse) ? [T.finance.total, n(purse + bank)] : null,
+        bank != null ? [T.finance.total, n(total)] : null,
       ]} />
       {interest ? (
         <Line main={T.finance.interest} sub={T.finance.interestNote} right={T.finance.perDayApprox(signed(interest.perDay))} tone="up" />
@@ -477,12 +487,15 @@ function MemberDialog({ open, m, snap, onClose }) {
 
 /* ---------------------------------------------------------------- leengoederen */
 
+// Zonder het veld (oude mod) weet de site het niet; dat is iets anders dan geen governor.
 function Governor({ f }) {
   if (str(f.governor)) return <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{f.governor}</Typography>;
+  if (!('governor' in f)) return <Typography variant="body2" color="text.secondary">{T.dash}</Typography>;
   return <Chip size="small" variant="outlined" label={T.fief.noGovernor} icon={<NoGovernorIcon sx={{ fontSize: 16 }} />} sx={{ color: 'text.secondary' }} />;
 }
 
 function FiefName({ f, onOpen }) {
+  const sub = [fiefType(f), isNum(f.garrison) ? T.fief.garrisonN(n(f.garrison)) : null].filter(Boolean).join(' · ');
   return (
     <ButtonBase onClick={() => onOpen(f)} aria-label={T.fief.open(txt(f.name))}
       sx={(t) => ({
@@ -491,7 +504,40 @@ function FiefName({ f, onOpen }) {
         '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
       })}>
       <Typography className="fief-name" variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
-      {isNum(f.garrison) ? <Typography variant="caption" color="text.secondary" sx={NUM} component="div">{T.fief.garrisonN(n(f.garrison))}</Typography> : null}
+      {sub ? <Typography variant="caption" color="text.secondary" sx={NUM} component="div">{sub}</Typography> : null}
+    </ButtonBase>
+  );
+}
+
+// Loyaliteit in kleur, met een pijl voor de richting. Geen pijl als de tabel op een breed scherm 0 per dag toont.
+function LoyaltyNow({ f }) {
+  const c = plot(f.loyaltyChange) && Math.abs(f.loyaltyChange) >= 0.05 ? f.loyaltyChange : 0;
+  const Icon = c > 0 ? UpIcon : DownIcon;
+  return (
+    <Stack direction="row" component="span" alignItems="center" sx={{ color: toneColor(tone(f.loyalty, 25, 50)) }}>
+      <Box component="span" sx={SR_ONLY}>{T.fief.loyalty}</Box>
+      <Typography component="span" variant="body1" sx={{ ...NUM, fontWeight: 500 }}>{n(f.loyalty)}</Typography>
+      {/* Het vak blijft staan, zodat de getallen onder elkaar staan. */}
+      <Box component="span" sx={{ width: 16, ml: 0.25, display: 'inline-flex' }}>{c ? <Icon sx={{ fontSize: 16 }} titleAccess={c > 0 ? T.fief.rising : T.fief.falling} /> : null}</Box>
+    </Stack>
+  );
+}
+
+// Telefoon: één rij per leengoed, als knop naar de details. De rest (veiligheid, welvaart, voedsel) staat daar.
+function FiefLine({ f, onOpen }) {
+  const none = 'governor' in f && !str(f.governor);
+  return (
+    <ButtonBase onClick={() => onOpen(f)} sx={(t) => ({
+      width: '100%', display: 'flex', textAlign: 'left', gap: 1, px: 2, py: 1, minHeight: 52, borderTop: 1, borderColor: 'divider',
+      '&:hover': { bgcolor: 'action.hover' },
+      '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 },
+    })}>
+      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+        <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
+        <Typography component="span" variant="caption" sx={{ display: 'block', color: none ? 'warning.main' : 'text.secondary', overflowWrap: 'anywhere' }}>{none ? T.fief.noGovernor : txt(f.governor)}</Typography>
+      </Box>
+      <LoyaltyNow f={f} />
+      <GoIcon sx={{ fontSize: 20, color: 'text.secondary' }} aria-hidden="true" />
     </ButtonBase>
   );
 }
@@ -500,22 +546,11 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
   if (mobile) {
     return (
       <SectionCard title={T.fief.heading} subheader={plural(fiefs.length, 'holding')} noPad titleId="card-fiefs">
-        <ShowAll items={fiefs} label={T.fief.heading}>{(f, i) => (
-          <Box key={i} sx={{ px: 2, py: 2, borderTop: 1, borderColor: 'divider' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
-              <Box sx={{ minWidth: 0 }}>
-                <FiefName f={f} onOpen={onOpen} />
-                {fiefType(f) ? <Typography variant="caption" color="text.secondary">{fiefType(f)}</Typography> : null}
-              </Box>
-              <Governor f={f} />
-            </Stack>
-            <Grid container spacing={2}>
-              <Grid item xs={4}><Typography variant="caption" color="text.secondary">{T.fief.loyalty}</Typography><Metric value={f.loyalty} label={n(f.loyalty)} danger={below(f.loyalty, 25)} warn={below(f.loyalty, 50)} /></Grid>
-              <Grid item xs={4}><Typography variant="caption" color="text.secondary">{T.fief.security}</Typography><Metric value={f.security} label={n(f.security)} danger={below(f.security, 30)} warn={below(f.security, 45)} /></Grid>
-              <Grid item xs={4}><Typography variant="caption" color="text.secondary">{T.fief.prosperity}</Typography><Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>{n(f.prosperity)}</Typography></Grid>
-            </Grid>
-          </Box>
-        )}</ShowAll>
+        <Stack direction="row" justifyContent="space-between" aria-hidden="true" sx={{ pl: 2, pr: 5.5, pb: 0.5 }}>
+          <Typography variant="caption" color="text.secondary">{T.fief.governor}</Typography>
+          <Typography variant="caption" color="text.secondary">{T.fief.loyalty}</Typography>
+        </Stack>
+        <ShowAll items={fiefs} label={T.fief.heading}>{(f, i) => <FiefLine key={i} f={f} onOpen={onOpen} />}</ShowAll>
       </SectionCard>
     );
   }
@@ -526,18 +561,16 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
           <TableHead>
             <TableRow>
               <TableCell>{T.fief.name}</TableCell>
-              <TableCell>{T.fief.type}</TableCell>
-              <TableCell sx={{ width: 160 }}>{T.fief.loyalty}</TableCell>
-              <TableCell sx={{ width: 160 }}>{T.fief.security}</TableCell>
-              <TableCell sx={{ width: 140 }}>{T.fief.prosperity}</TableCell>
-              <TableCell>{T.fief.governor}</TableCell>
+              <TableCell sx={{ width: '20%' }}>{T.fief.loyalty}</TableCell>
+              <TableCell sx={{ width: '20%' }}>{T.fief.security}</TableCell>
+              <TableCell sx={{ width: '18%' }}>{T.fief.prosperity}</TableCell>
+              <TableCell sx={{ width: '20%' }}>{T.fief.governor}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            <ShowAll items={fiefs} label={T.fief.heading} colSpan={6}>{(f, i) => (
+            <ShowAll items={fiefs} label={T.fief.heading} colSpan={5}>{(f, i) => (
               <TableRow key={i} hover>
                 <TableCell component="th" scope="row"><FiefName f={f} onOpen={onOpen} /></TableCell>
-                <TableCell><Typography variant="body2" color="text.secondary">{fiefType(f) || T.dash}</Typography></TableCell>
                 <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={below(f.loyalty, 25)} warn={below(f.loyalty, 50)} /></TableCell>
                 <TableCell><Metric value={f.security} label={n(f.security)} change={f.securityChange} danger={below(f.security, 30)} warn={below(f.security, 45)} /></TableCell>
                 <TableCell><Metric label={n(f.prosperity)} change={f.prosperityChange} /></TableCell>

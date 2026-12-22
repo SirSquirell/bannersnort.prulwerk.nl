@@ -1,19 +1,19 @@
 // Schakelaar tussen de onderdelen van een tab: er staat er steeds één in beeld. Het gekozen onderdeel
-// blijft bewaard zolang de pagina open is, ook als je naar een andere tab gaat en terugkomt.
+// blijft bewaard zolang de pagina open is, ook als je naar een andere tab gaat en terugkomt (navigate.js).
 import { useDeferredValue, useId, useLayoutEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { keyframes } from '@mui/material/styles';
+import { usePart, choosePart, takeArrival, arriveAt } from '../navigate.js';
 
-const chosen = new Map(); // tab → onderdeel; bewust niet in localStorage
 const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
 
 // id: sleutel van de tab (voor het onthouden); label: naam van de schakelaar voor schermlezers;
 // sections: [{ key, label, content }], null-waarden vallen weg.
 export default function Sections({ id, label, sections }) {
   const list = sections.filter(Boolean);
-  const [picked, setPicked] = useState(() => chosen.get(id));
+  const picked = usePart(id);
   // De schakelaar reageert meteen; een zwaar onderdeel (honderden rijen) volgt zodra het klaar is.
   const shown = useDeferredValue(picked);
   const [switched, setSwitched] = useState(false);
@@ -39,15 +39,22 @@ export default function Sections({ id, label, sections }) {
     if (gap < 0) window.scrollBy(0, gap);
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Van buiten geopend (een melding of advies): scroll en focus zodra het onderdeel er staat.
+  useLayoutEffect(() => {
+    const now = list.length ? find(shown).key : null;
+    const a = takeArrival(id, now);
+    if (a) arriveAt(a.focus, document.getElementById(`${uid}-${now}`));
+  });
+
   if (!list.length) return null;
   const active = find(picked);
   const current = find(shown);
   if (list.length === 1) return current.content;
-  const pick = (e, key) => { chosen.set(id, key); setSwitched(true); setPicked(key); };
+  const pick = (e, key) => { setSwitched(true); choosePart(id, key); };
 
   return (
     <Box>
-      <Box ref={tabsRef} sx={{
+      <Box ref={tabsRef} data-sticky sx={{
         position: 'sticky', top, zIndex: 5, bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider',
         // Een liggende telefoon heeft de hoogte niet over.
         '@media (max-height: 480px)': { position: 'static' },

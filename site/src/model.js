@@ -127,6 +127,25 @@ export function bankInterest(snap, series) {
   return perDay > 0 ? { rate, perDay } : null;
 }
 
+// Goud als kerncijfer, overal hetzelfde: buidel plus bank (mag negatief) als de bank bekend is, anders de buidel.
+export function goldInfo(snap) {
+  const key = obj(snap.key);
+  const g = obj(snap.hero).gold;
+  const purse = isNum(g) ? g : isNum(key.gold) ? key.gold : null;
+  const bank = isNum(key.bank) && purse !== null ? key.bank : null;
+  return { purse, bank, total: bank === null ? purse : purse + bank };
+}
+
+// Goud aan het begin en eind van een sessie. Kennen beide de bank, dan het totaal; kent maar één kant hem, dan
+// telt alleen de buidel (`purse`), anders lijkt de hele bank winst of verlies.
+export function goldSpan(start, end) {
+  const a = obj(start);
+  const b = obj(end);
+  const both = isNum(a.bank) && isNum(b.bank);
+  const of = (x) => (!isNum(x.gold) ? null : both ? x.gold + x.bank : x.gold);
+  return { from: of(a), to: of(b), bank: both, purse: !both && (isNum(a.bank) || isNum(b.bank)) };
+}
+
 // Oorlogsstand uit snapshot.warStatus: per oorlog duur, verliezen, belegeringen en tribute (per dag).
 // `wars`: lopende oorlogen; `peaces`: vrede met nog lopende tribute. null zonder het veld (oude mod).
 // Vrede zonder tribute valt weg. Een veld dat ontbreekt is null.
@@ -163,51 +182,92 @@ export const LOYALTY_LOW = 50;
 export const LOYALTY_DAYS = 30;
 export const WEEK = 7;
 
+// Naast level en text (voor Plans en de briefing) heeft een melding soms:
+//   - go: waar het antwoord staat (zie canOpen in parts.js). Een melding zonder `go` blijft tekst: van een quest
+//     of een leeg bouwplan weet de site niet meer dan wat de melding al zegt;
+//   - fief en part: het leengoed zelf en de korte vorm, voor de samengevoegde regel op Now (alertRows).
 export function alerts(snap) {
   const out = [];
   const p = obj(snap.party);
-  const add = (level, text) => out.push({ level, text });
-  if (isNum(p.foodDays) && p.foodDays <= 3) add('bad', T.alert.food(plural(p.foodDays, 'day')));
-  else if (isNum(p.foodDays) && p.foodDays <= 7) add('warn', T.alert.food(plural(p.foodDays, 'day')));
-  if (isNum(p.morale) && p.morale < 30) add('bad', T.alert.morale(n(p.morale)));
-  if (isNum(p.wounded) && isNum(p.troops) && p.troops > 0 && p.wounded / p.troops > 0.3) add('warn', T.alert.wounded(n(p.wounded), n(p.troops)));
+  const add = (level, text, more) => out.push({ level, text, ...more });
+  const party = { go: { page: 'now', part: 'party' } };
+  const money = { go: { page: 'now', part: 'money' } };
+  if (isNum(p.foodDays) && p.foodDays <= 3) add('bad', T.alert.food(plural(p.foodDays, 'day')), party);
+  else if (isNum(p.foodDays) && p.foodDays <= 7) add('warn', T.alert.food(plural(p.foodDays, 'day')), party);
+  if (isNum(p.morale) && p.morale < 30) add('bad', T.alert.morale(n(p.morale)), party);
+  if (isNum(p.wounded) && isNum(p.troops) && p.troops > 0 && p.wounded / p.troops > 0.3) add('warn', T.alert.wounded(n(p.wounded), n(p.troops)), party);
 
   // Geld: een negatief saldo dat het goud binnen een week opmaakt, of (zonder saldo) minder dan een week kosten.
   const m = moneyInfo(snap);
   if (m.gold !== null && m.daily !== null && m.daily < 0 && m.gold / -m.daily < WEEK) {
-    add('bad', T.alert.goldOut(plural(Math.max(1, Math.ceil(m.gold / -m.daily)), 'day'), signed(m.daily)));
+    add('bad', T.alert.goldOut(plural(Math.max(1, Math.ceil(m.gold / -m.daily)), 'day'), signed(m.daily)), money);
   } else if (m.gold !== null && m.cost !== null && (m.daily === null || m.daily < 0) && m.gold < WEEK * m.cost) {
-    add('warn', T.alert.goldLow(n(m.gold), n(m.cost)));
+    add('warn', T.alert.goldLow(n(m.gold), n(m.cost)), money);
   }
 
-  arr(snap.fiefs).forEach((f) => {
+  arr(snap.fiefs).forEach((f, i) => {
     const name = txt(f.name);
-    if (yes(f.underSiege)) add('bad', T.alert.siege(name));
-    if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)));
+    const S = T.alert.part;
+    const detail = (part) => ({ fief: f, part, go: { dialog: 'fief', item: f } });
+    const governor = (part) => ({ fief: f, part, go: governorPlace(i) });
+    if (yes(f.underSiege)) add('bad', T.alert.siege(name), detail(S.siege));
+    if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
     else if (isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && isNum(f.loyaltyChange) && f.loyaltyChange < 0
-      && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)));
-    if (isNum(f.food) && f.food <= 0 && isNum(f.foodChange) && f.foodChange < 0) add('bad', T.alert.fiefStarving(name));
+      && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
+    if (isNum(f.food) && f.food <= 0 && isNum(f.foodChange) && f.foodChange < 0) add('bad', T.alert.fiefStarving(name), detail(S.starving));
     else if (isNum(f.food) && isNum(f.foodChange) && f.foodChange < 0) {
       const days = f.food / -f.foodChange;
-      if (days < 10) add(days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, plural(Math.round(days), 'day')));
+      const left = plural(Math.round(days), 'day');
+      if (days < 10) add(days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, left), detail(S.food(left)));
     }
-    if (isNum(f.security) && f.security < 30) add('warn', T.alert.security(name, n(f.security)));
-    if ('governor' in f && !f.governor) add('warn', T.alert.governor(name));
-    if ('building' in f && !f.building) add('warn', T.alert.building(name));
+    if (isNum(f.security) && f.security < 30) add('warn', T.alert.security(name, n(f.security)), detail(S.security(n(f.security))));
+    if ('governor' in f && !f.governor) add('warn', T.alert.governor(name), governor(S.governor));
+    if ('building' in f && !f.building) add('warn', T.alert.building(name), { fief: f, part: S.building });
   });
-  arr(snap.members).forEach((x) => { if (yes(x.prisoner)) add('bad', T.alert.prisoner(txt(x.name))); });
+  arr(snap.members).forEach((x) => { if (yes(x.prisoner)) add('bad', T.alert.prisoner(txt(x.name)), { go: { dialog: 'member', item: x } }); });
   arr(snap.quests).forEach((q) => {
     if (isNum(q.daysLeft) && q.daysLeft < 5) add('warn', T.alert.quest(txt(q.title), n(q.daysLeft, 1)));
   });
   const ei = enemyInfo(snap);
-  if (ei.outnumbered) add('warn', T.alert.outnumbered(plural(ei.known.length, 'kingdom'), n(ei.total), n(ei.own)));
+  const wars = { go: { page: 'realm', part: 'overview', focus: 'card-wars' } };
+  if (ei.outnumbered) add('warn', T.alert.outnumbered(plural(ei.known.length, 'kingdom'), n(ei.total), n(ei.own)), wars);
   else if (ei.own !== null) {
     ei.enemies.forEach((w) => {
-      if (w.strength !== null && w.strength > ei.own * 1.25) add('warn', T.alert.stronger(txt(w.name), n(w.strength), n(ei.own)));
+      if (w.strength !== null && w.strength > ei.own * 1.25) add('warn', T.alert.stronger(txt(w.name), n(w.strength), n(ei.own)), wars);
     });
   }
   out.sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1));
   return out;
+}
+
+// Het leengoed op de tab Companions (governorView houdt dezelfde volgorde aan). Een nummer, nooit een naam uit de data.
+export const fiefAnchor = (i) => `governor-fief-${i}`;
+const governorPlace = (i) => ({ page: 'companions', focus: fiefAnchor(i) });
+
+// De meldingen voor Now: alles over één leengoed in één regel, op de plek en met het doel van de ernstigste.
+export function alertRows(list) {
+  const rows = [];
+  const byFief = new Map();
+  list.forEach((a) => {
+    const row = a.fief ? byFief.get(a.fief) : null;
+    if (row) { row.list.push(a); return; }
+    const fresh = { list: [a] };
+    rows.push(fresh);
+    if (a.fief) byFief.set(a.fief, fresh);
+  });
+  return rows.map(({ list: l }) => ({
+    level: l[0].level,
+    fief: l[0].fief || null,
+    text: l.length > 1 ? T.alert.fiefLine(txt(l[0].fief.name), l.map((a) => a.part)) : l[0].text,
+    go: (l.find((a) => a.go) || {}).go || null,
+  }));
+}
+
+// De bovenste adviezen voor Now, zonder die over een leengoed dat al in de meldingen staat.
+export const NEXT_STEPS = 3;
+export function nextSteps(snap, rows) {
+  const seen = new Set(rows.map((r) => r.fief).filter(Boolean));
+  return advice(snap).filter((t) => !t.fief || !seen.has(t.fief)).slice(0, NEXT_STEPS);
 }
 
 /* ---------------------------------------------------------------- gevechten */
@@ -522,6 +582,8 @@ export function loyaltyAdvice(snap) {
       return {
         text: T.advice.loyaltyDrop(f.name, n(f.loyalty), perDay(f.loyaltyChange), post.name, signed(post.value, 1), loyaltyTip(post, f, snap), elsewhere),
         basis: T.advice.basisLoyalty,
+        fief: f,
+        go: governorPlace(arr(snap.fiefs).indexOf(f)),
       };
     }
   }
@@ -544,7 +606,7 @@ function warAdvice(snap, voter) {
   if (strong && weak && weak !== strong) text = A.warBoth(strong.name, n(strong.strength), weak.name, bits(weak), count, n(ei.total), n(ei.own));
   else if (strong) text = A.warPeace(strong.name, n(strong.strength), count, n(ei.total), n(ei.own));
   else if (weak) text = A.warTarget(weak.name, bits(weak), n(ei.own));
-  return text ? { text, basis: A.basisWar } : null;
+  return text ? { text, basis: A.basisWar, go: { page: 'realm', part: 'war' } } : null;
 }
 
 // Meer parties: vrije plaatsen, een positief saldo en goud plus bank voor minstens PARTY_RESERVE_DAYS dagen
@@ -580,7 +642,7 @@ function routeAdvice(snap) {
   const A = T.advice;
   const days = r.days === null ? null : plural(Math.max(1, Math.round(r.days)), 'day');
   const text = first.sellTown ? A.route(first.buyTown, first.sellTown, n(r.gain), days) : A.routeSell(first.buyTown, n(r.gain));
-  return { text, basis: A.basisRoute };
+  return { text, basis: A.basisRoute, go: { page: 'trade', part: 'route' } };
 }
 
 // Toernooi: in de stad waar je bent, of binnen TOURNAMENT_DAYS dagen rijden (hemelsbreed, zoals de route).
@@ -606,13 +668,14 @@ function tournamentAdvice(snap) {
   const A = T.advice;
   const prize = near.t.prize ? A.prize(near.t.prize, near.t.prizeValue ? n(near.t.prizeValue) : null) : null;
   const text = near.d === 0 ? A.tournamentHere(near.t.town, prize) : A.tournamentNear(near.t.town, plural(Math.max(1, Math.round(near.d)), 'day'), prize);
-  return { text, basis: A.basisTournament };
+  return { text, basis: A.basisTournament, go: { page: 'trade', part: 'towns' } };
 }
 
 const joinNames = (list) => list.join(', ');
 
 // Hooguit MAX_ADVICE stappen om je positie te verbeteren, op volgorde van belang. Rekenregels op de
-// data; een regel zonder de data die hij nodig heeft valt stil weg.
+// data; een regel zonder de data die hij nodig heeft valt stil weg. `go` staat er alleen als de site ergens meer
+// laat zien dan de zin zelf (zie canOpen in parts.js).
 export const MAX_ADVICE = 6;
 export function advice(snap) {
   const out = [];
@@ -633,7 +696,7 @@ export function advice(snap) {
   if (cv && cv.own.length) {
     const list = cv.own.slice(0, 2).map((r) => T.advice.captiveItem(r.name, heldText(r), isNum(r.ransom) ? n(r.ransom) : null));
     if (cv.own.length > 2) list.push(T.advice.captiveMore(n(cv.own.length - 2)));
-    out.push({ text: T.advice.captive(joinNames(list)), basis: T.advice.basisCaptive });
+    out.push({ text: T.advice.captive(joinNames(list)), basis: T.advice.basisCaptive, go: { page: 'realm', part: 'war', focus: 'card-captives' } });
   }
 
   // 2. Openstaande besluiten.
@@ -657,7 +720,7 @@ export function advice(snap) {
       let text;
       if (isNum(inf.cost) && isNum(inf.have)) text = inf.have >= inf.cost ? T.advice.abolish(bad.name, n(inf.cost), n(inf.have)) : T.advice.abolishShort(bad.name, n(inf.cost), n(inf.have));
       else text = T.advice.abolishNoCost(bad.name);
-      out.push({ text, basis: T.advice.basisPolicy(bad.rating.why) });
+      out.push({ text, basis: T.advice.basisPolicy(bad.rating.why), go: { page: 'realm', part: 'policies' } });
     }
   }
 
@@ -668,7 +731,7 @@ export function advice(snap) {
       .sort((a, b) => a.leaderRelationWithRuler - b.leaderRelationWithRuler)
       .slice(0, 3)
       .map((x) => `${txt(x.name)} (${signed(x.leaderRelationWithRuler)})`);
-    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy });
+    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy, go: { page: 'realm', part: 'clans' } });
   }
 
   // 8. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.
@@ -678,7 +741,7 @@ export function advice(snap) {
       .sort((a, b) => a.relation - b.relation)
       .slice(0, 3)
       .map((x) => `${txt(x.name)} (${signed(x.relation)})`);
-    if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold)), basis: T.advice.basisBefriend });
+    if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold)), basis: T.advice.basisBefriend, go: { page: 'realm', part: 'clans' } });
   }
 
   // 9. Een winstgevende handelsroute en 10. een toernooi dichtbij (mod a0.3 en a0.5).
@@ -689,12 +752,12 @@ export function advice(snap) {
   const mate = marriagePick(snap);
   if (mate) {
     const who = T.advice.marriageWho(str(mate.clan), str(mate.kingdom), n(mate.tier), mate.relation === null ? null : signed(mate.relation));
-    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage });
+    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage, go: { page: 'realm', part: 'people', focus: 'card-marriage' } });
   }
 
   // 12. Een vrij werkplaatsslot en een werkplaats die te koop staat.
   const shop = workshopPick(snap);
-  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop });
+  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop, go: { page: 'trade', part: 'towns', focus: 'card-towns' } });
 
   // 13. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
   //     Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).
@@ -728,7 +791,7 @@ export function advice(snap) {
   // 15. Een goed beleid voorstellen als je de invloed hebt.
   if (voter && pv && isNum(inf.cost) && isNum(inf.have) && inf.have >= inf.cost) {
     const good = pv.worth[0];
-    if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why) });
+    if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why), go: { page: 'realm', part: 'policies' } });
   }
 
   // Zes (15 december, regisseur): meer leest niemand. Wat daarna komt valt weg; de volgorde is die van belang.

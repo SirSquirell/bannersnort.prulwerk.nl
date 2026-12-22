@@ -63,7 +63,7 @@ export function ago(unix) {
   if (s < 90) return T.ago.justNow;
   if (s < 3600) return T.ago.minutes(n(Math.round(s / 60)));
   if (s < 172800) return T.ago.hours(n(Math.round(s / 3600)));
-  return T.ago.days(n(Math.round(s / 86400)));
+  return T.ago.days(plural(Math.round(s / 86400), 'day'));
 }
 
 export function realDate(unix) {

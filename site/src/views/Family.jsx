@@ -9,18 +9,28 @@ import { EventList } from '../components/EventLog.jsx';
 import LoadMore from '../components/LoadMore.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { isNum, obj, arr, txt, yes, n } from '../format.js';
+import { isNum, obj, arr, txt, str, yes, n } from '../format.js';
 import { eventText } from '../model.js';
+import { traitText } from '../traits.js';
 
 export default function Family() {
   const { snap, sessions, sessionData } = useApp();
   const all = arr(snap.members).filter((m) => !yes(m.isCompanion));
   const adults = all.filter((m) => !yes(m.isChild));
   const kids = all.filter((m) => yes(m.isChild));
+  // Cultuur en karaktertrekken staan alleen bij de held zelf in de upload.
+  const hero = obj(snap.hero);
+  const traits = traitText(hero.traits);
+  const about = [str(hero.culture) ? T.clan.culture(hero.culture) : null, traits ? T.traits.hero(traits) : null].filter(Boolean);
   const line = (m, i) => ({
     key: i,
     main: txt(m.name),
-    sub: [isNum(m.age) ? T.family.years(n(m.age)) : null, yes(m.isMain) ? T.family.you : null, !yes(m.isChild) && isNum(m.level) ? T.clan.level(n(m.level)) : null].filter(Boolean).join(' · '),
+    sub: (
+      <>
+        {[isNum(m.age) ? T.family.years(n(m.age)) : null, yes(m.isMain) ? T.family.you : null, !yes(m.isChild) && isNum(m.level) ? T.clan.level(n(m.level)) : null].filter(Boolean).join(' · ')}
+        {yes(m.isMain) ? about.map((x) => <Box key={x}>{x}</Box>) : null}
+      </>
+    ),
     right: yes(m.prisoner) ? T.member.prisonerLower : txt(m.settlement, txt(m.party, '')),
     tone: yes(m.prisoner) ? 'down' : null,
   });

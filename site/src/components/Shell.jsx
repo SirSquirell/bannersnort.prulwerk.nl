@@ -1,5 +1,5 @@
 // De schil: menu links (breed), topbalk, onderbalk (telefoon), campagnekeuze en licht/donker.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Drawer from '@mui/material/Drawer';
@@ -31,8 +31,8 @@ import {
 } from './icons.js';
 import { DEMO_OLD, DEMO_BAD, DEMO_RULER } from '../api.js';
 import { T } from '../text.js';
-import { isNum, obj, txt, str, n, plural, realDate } from '../format.js';
-import { tone } from '../model.js';
+import { isNum, obj, txt, str, n, plural, realDate, ago } from '../format.js';
+import { tone, goldInfo } from '../model.js';
 
 export const NAV = [
   { key: 'now', Icon: NowIcon },
@@ -44,9 +44,10 @@ export const NAV = [
   { key: 'plans', Icon: PlansIcon },
   { key: 'history', Icon: HistoryIcon },
 ];
-// Telefoon: vier tabs in de onderbalk, de rest onder More (meer knoppen passen niet op 390 breed).
-const PRIMARY_TABS = ['now', 'sessions', 'realm', 'family'];
-const MORE_TABS = ['companions', 'trade', 'plans', 'history'];
+// Telefoon: vier tabs in de onderbalk, de rest onder More (meer knoppen passen niet op 390 breed). Vooraan staat wat
+// een speler tijdens het spelen vraagt; terugkijken staat onder More.
+const PRIMARY_TABS = ['now', 'realm', 'trade', 'plans'];
+const MORE_TABS = ['companions', 'sessions', 'family', 'history'];
 const DRAWER = 256;
 
 export function ModeToggle({ mode, setMode }) {
@@ -58,6 +59,33 @@ export function ModeToggle({ mode, setMode }) {
         {mode === 'dark' ? <LightIcon /> : <DarkIcon />}
       </IconButton>
     </Tooltip>
+  );
+}
+
+// Hoe vers de stand is, elke minuut bijgewerkt; de exacte tijd staat in de tooltip. Geen aria-live: dat zou een
+// schermlezer elke minuut onderbreken.
+function Freshness({ at, brief }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((x) => x + 1), 60000);
+    return () => clearInterval(t);
+  }, []);
+  if (!isNum(at) || at <= 0) return null;
+  return (
+    <Tooltip title={`${T.lastUpload}: ${realDate(at)}`} describeChild>
+      <Typography variant="caption" color="text.secondary" noWrap sx={{ ...NUM, flexShrink: 0 }}>{brief ? ago(at) : T.uploaded(ago(at))}</Typography>
+    </Tooltip>
+  );
+}
+
+// Dag en datum in het spel.
+function GameDay({ snap }) {
+  const key = obj(snap.key);
+  if (!isNum(key.day)) return null;
+  return (
+    <Typography variant="caption" color="text.secondary" component="span" sx={{ ...NUM, display: 'block' }}>
+      {T.dayUpper(n(Math.floor(key.day)))}{str(key.date) ? ' · ' + key.date : ''}
+    </Typography>
   );
 }
 
@@ -88,7 +116,7 @@ export function CampaignMenu({ campaigns, current, onPick, labelOf }) {
     <>
       <Tooltip title={T.campaign.choose}>
         <Button color="inherit" onClick={(e) => setAnchor(e.currentTarget)} aria-haspopup="menu" aria-label={`${T.campaign.label}: ${label.primary}`}
-          sx={{ px: 1.5, minWidth: 0, gap: 1, border: 1, borderColor: 'border.main', color: 'text.primary', maxWidth: 260 }}>
+          sx={{ px: 1.5, minWidth: 0, gap: 1, border: 1, borderColor: 'border.main', color: 'text.primary', maxWidth: { md: 180, lg: 260 } }}>
           <CampaignIcon sx={{ fontSize: 18, color: 'text.secondary' }} aria-hidden="true" />
           <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label.primary}</Box>
           <ExpandIcon sx={{ fontSize: 18 }} aria-hidden="true" />
@@ -111,8 +139,9 @@ function KeyFigures({ snap }) {
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
   const key = obj(snap.key);
+  const gold = goldInfo(snap);
   const items = [
-    [T.kpi.gold, GoldIcon, n(isNum(hero.gold) ? hero.gold : key.gold)],
+    [T.kpi.gold, GoldIcon, n(gold.total), null, gold.bank === null ? null : T.kpi.goldPurse(n(gold.purse))],
     [T.kpi.influence, InfluenceIcon, n(isNum(c.influence) ? c.influence : key.influence)],
     [T.kpi.troops, TroopsIcon, n(isNum(p.troops) ? p.troops : key.troops) + (isNum(p.sizeLimit) ? ' / ' + n(p.sizeLimit) : '')],
     [T.kpi.food, FoodIcon, isNum(p.foodDays) ? plural(p.foodDays, 'day') : T.dash, tone(p.foodDays, 4, 8)],
@@ -123,11 +152,14 @@ function KeyFigures({ snap }) {
     <Box component="section" aria-labelledby="keyfig-title" sx={{ px: 2.5, pb: 1.5 }}>
       <Typography variant="overline" color="text.secondary" component="h2" id="keyfig-title" sx={{ display: 'block' }}>{T.keyFigures}</Typography>
       <Box component="dl" sx={{ m: 0, display: 'grid', gap: 0.5 }}>
-        {items.map(([label, Icon, value, tn]) => (
-          <Stack key={label} direction="row" alignItems="center" spacing={1}>
-            <Icon sx={{ fontSize: 16, color: 'text.secondary' }} aria-hidden="true" />
+        {items.map(([label, Icon, value, tn, note]) => (
+          <Stack key={label} direction="row" alignItems="flex-start" spacing={1}>
+            <Icon sx={{ fontSize: 16, color: 'text.secondary', mt: 0.25 }} aria-hidden="true" />
             <Typography component="dt" variant="body2" color="text.secondary" sx={{ flex: 1 }}>{label}</Typography>
-            <Typography component="dd" variant="body2" sx={{ m: 0, ...NUM, fontWeight: 500, color: toneColor(tn) }}>{value}</Typography>
+            <Typography component="dd" variant="body2" sx={{ m: 0, ...NUM, fontWeight: 500, color: toneColor(tn), textAlign: 'right' }}>
+              {value}
+              {note ? <Typography variant="caption" color="text.secondary" component="span" sx={{ display: 'block' }}>{note}</Typography> : null}
+            </Typography>
           </Stack>
         ))}
       </Box>
@@ -138,9 +170,9 @@ function KeyFigures({ snap }) {
 export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete }) {
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
-  const key = obj(snap.key);
   return (
-    <Drawer variant="permanent" component="nav" aria-label={T.nav.sections}
+    // De nav is het paneel zelf: Drawer geeft `component` in deze variant niet door.
+    <Drawer variant="permanent" PaperProps={{ component: 'nav', 'aria-label': T.nav.sections }}
       sx={{ width: DRAWER, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER, boxSizing: 'border-box', borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 0 } }}>
       <Box sx={{ position: 'relative' }}>
         <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><Ornament tile opacity={0.07} size="64px 64px" /></Box>
@@ -165,11 +197,7 @@ export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete })
       <Box sx={{ mt: 'auto', px: 2.5, py: 2, borderTop: 1, borderColor: 'divider' }}>
         <Typography variant="caption" color="text.secondary" component="div">{T.lastUpload}</Typography>
         <Typography variant="body2" sx={NUM}>{realDate(lastUploadAt)}</Typography>
-        {isNum(key.day) ? (
-          <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>
-            {T.dayUpper(n(Math.floor(key.day)))}{typeof key.date === 'string' && key.date ? ' · ' + key.date : ''}
-          </Typography>
-        ) : null}
+        <GameDay snap={snap} />
         {onSignOut || onDelete ? (
           <Stack alignItems="flex-start" spacing={0.25} sx={{ mt: 1.5, ml: -1 }}>
             {onSignOut ? (
@@ -187,21 +215,17 @@ export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete })
 
 /* ---------------------------------------------------------------- topbalk */
 
-export function TopBar({ mobile, page, mode, setMode, snap, tier, sub, mobileSub, campaignMenu }) {
+export function TopBar({ mobile, page, mode, setMode, lastUploadAt, tier, sub, campaignMenu }) {
   const title = T.nav[page];
   if (mobile) {
-    // Op de telefoon staat de clannaam in de band op Now; de balk draagt de titel van de tab.
+    // Eén regel: clan en tier staan op de telefoon in de band op Now.
     return (
       <AppBar position="sticky" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', borderRadius: 0 }}>
-        <Toolbar sx={{ gap: 1.5, minHeight: 64 }}>
-          <Logo size={36} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography component="h1" noWrap sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.2 })}>{title}</Typography>
-            <Typography variant="caption" color="text.secondary" noWrap component="div">{mobileSub}</Typography>
-          </Box>
-          <ModeToggle mode={mode} setMode={setMode} />
+        <Toolbar sx={{ gap: 1, '&&': { minHeight: 56, height: 56, pl: 2, pr: 0.75 } }}>
+          <Typography component="h1" noWrap sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.2, flex: 1, minWidth: 0 })}>{title}</Typography>
+          <Freshness at={lastUploadAt} brief />
+          <Box sx={{ '& .MuiIconButton-root': { width: 44, height: 44 } }}><ModeToggle mode={mode} setMode={setMode} /></Box>
         </Toolbar>
-        {tier ? <Box sx={{ px: 2, pb: 1.5 }}><TierProgress tier={tier} dense /></Box> : null}
       </AppBar>
     );
   }
@@ -213,7 +237,8 @@ export function TopBar({ mobile, page, mode, setMode, snap, tier, sub, mobileSub
           <Typography component="h1" noWrap sx={displaySx({ fontSize: '1.375rem', lineHeight: 1.2 })}>{title}</Typography>
           <Typography variant="caption" color="text.secondary" noWrap component="div" title={sub}>{sub}</Typography>
         </Box>
-        {tier ? <TierProgress tier={tier} width={220} /> : null}
+        <Freshness at={lastUploadAt} />
+        {tier ? <TierProgress tier={tier} width={tier.next ? { md: 160, lg: 220 } : 0} /> : null}
         <Divider orientation="vertical" flexItem sx={{ my: 2 }} />
         <Stack direction="row" alignItems="center" spacing={1}>
           {campaignMenu}
@@ -226,7 +251,7 @@ export function TopBar({ mobile, page, mode, setMode, snap, tier, sub, mobileSub
 
 /* ---------------------------------------------------------------- onderbalk */
 
-export function PhoneNav({ page, go, lastUploadAt, onSignOut, onDelete, campaigns, current, onPick, labelOf }) {
+export function PhoneNav({ page, go, snap, lastUploadAt, onSignOut, onDelete, campaigns, current, onPick, labelOf }) {
   const [anchor, setAnchor] = useState(null);
   const inMore = MORE_TABS.includes(page);
   const label = { minWidth: 0, px: 0, '& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected': { fontSize: '0.75rem', mt: 0.5 } };
@@ -237,7 +262,7 @@ export function PhoneNav({ page, go, lastUploadAt, onSignOut, onDelete, campaign
         onChange={(ev, v) => { if (v === 'more') setAnchor(ev.currentTarget); else go(v); }}>
         {PRIMARY_TABS.map((k) => {
           const { Icon } = NAV.find((x) => x.key === k);
-          return <BottomNavigationAction key={k} value={k} label={T.nav[k]} sx={label} icon={<Icon sx={{ fontSize: 22 }} />} />;
+          return <BottomNavigationAction key={k} value={k} label={T.nav[k]} sx={label} aria-current={page === k ? 'page' : undefined} icon={<Icon sx={{ fontSize: 22 }} />} />;
         })}
         <BottomNavigationAction value="more" label={T.nav.more} sx={label} aria-haspopup="menu" icon={<MoreIcon sx={{ fontSize: 22 }} />} />
       </BottomNavigation>
@@ -249,6 +274,7 @@ export function PhoneNav({ page, go, lastUploadAt, onSignOut, onDelete, campaign
           <ListSubheader sx={{ bgcolor: 'background.paper', position: 'static', lineHeight: 1.4, pt: 1, pb: 1.25 }}>
             <Typography variant="caption" color="text.secondary" component="span" sx={{ display: 'block' }}>{T.lastUpload}</Typography>
             <Typography variant="body2" color="text.primary" component="span" sx={{ ...NUM, display: 'block' }}>{realDate(lastUploadAt)}</Typography>
+            <GameDay snap={snap} />
           </ListSubheader>
         ) : null}
         {isNum(lastUploadAt) && lastUploadAt > 0 ? <Divider /> : null}

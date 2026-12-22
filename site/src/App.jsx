@@ -1,5 +1,5 @@
 // De app: inloggen, laden, campagnes, look en de acht tabs.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
@@ -18,14 +18,16 @@ import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/inde
 import { loadDisplayFont } from './theme/fonts.js';
 import { T } from './text.js';
 import { obj, arr, txt, n, shortDate } from './format.js';
-import { groupCampaigns, campaignKey, EARLIER, tierInfo, kingdomLine } from './model.js';
+import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
+import { useRefresh } from './refresh.js';
+import { openPart, arriveAt } from './navigate.js';
 import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer } from './components/Shell.jsx';
 import DeletePageDialog from './components/DeletePageDialog.jsx';
 import { displaySx } from './components/bits.jsx';
 import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
 import { RetryIcon } from './components/icons.js';
 import Login from './views/Login.jsx';
-import Now, { cultureLine } from './views/Now.jsx';
+import Now from './views/Now.jsx';
 import Sessions from './views/Sessions.jsx';
 import Realm from './views/Realm.jsx';
 import Family from './views/Family.jsx';
@@ -65,6 +67,9 @@ function campaignLabel(c) {
   if (c.key === EARLIER) return { primary: T.campaign.earlier, secondary: [who, when].filter(Boolean).join(' · ') };
   return { primary: who || T.campaign.label, secondary: when };
 }
+
+// Alleen sessies met een echte id: die id is een sleutel voor het laden en voor React.
+const sessionList = (r) => arr(r.sessions).filter((s) => typeof s.id === 'string' && s.id);
 
 const TABS = { now: Now, sessions: Sessions, realm: Realm, family: Family, companions: Companions, trade: Trade, plans: Plans, history: History };
 
@@ -113,12 +118,17 @@ export default function App() {
   const latestRef = useRef(null); // antwoord van /v1/state zonder campagne
   const dataRef = useRef({});
   dataRef.current = sessionData;
+  const campKeyRef = useRef(null);
+  campKeyRef.current = campKey;
+  // Telt elke start en elk uitloggen: een verversing die dan nog loopt, hoort bij de vorige stand en vervalt.
+  const runRef = useRef(0);
 
   const campaigns = useMemo(() => groupCampaigns(sessions), [sessions]);
   const current = campaigns.find((c) => c.key === campKey) || null;
   const campSessions = current ? current.sessions : [];
 
-  const applyLook = useCallback((l) => setLook(OVERRIDE || l), []);
+  // Dezelfde look houdt hetzelfde object, anders bouwt elke upload het thema opnieuw.
+  const applyLook = useCallback((l) => setLook((prev) => (OVERRIDE || (JSON.stringify(prev) === JSON.stringify(l) ? prev : l))), []);
   const remember = (id, data) => setSessionData((prev) => (prev[id] ? prev : { ...prev, [id]: data }));
 
   // Volledige upload van een campagne: uit de allerlaatste upload als die erbij hoort, anders apart.
@@ -165,6 +175,7 @@ export default function App() {
   };
 
   const start = useCallback(async () => {
+    runRef.current += 1;
     setPhase('loading');
     setAttempt((a) => a + 1);
     setSessionData({});
@@ -174,8 +185,7 @@ export default function App() {
     const pNotes = getNotes();
     [pState, pSessions, pNotes].forEach((p) => p.catch(() => {}));
     try {
-      // Alleen sessies met een echte id: die id is een sleutel voor het laden en voor React.
-      const list = arr((await pSessions).sessions).filter((s) => typeof s.id === 'string' && s.id);
+      const list = sessionList(await pSessions);
       const groups = groupCampaigns(list);
       const saved = store.get(campaignStoreKey());
       const chosen = groups.find((g) => g.key === saved) || groups[0] || null;
@@ -195,6 +205,7 @@ export default function App() {
 
   useEffect(() => {
     setOnExpired(() => {
+      runRef.current += 1;
       setLoginMessage(T.home.expired);
       setLoginNotice('');
       setDeleteOpen(false);
@@ -203,6 +214,37 @@ export default function App() {
     });
     if (phase === 'loading') start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Verversen (refresh.js): eerst alleen /v1/state. Pas bij een nieuwere upload ook de sessielijst, en dan alles in
+  // één keer verwerken. Tab, onderdeel, scrollpositie, dialogen, filters en getypte notities staan in de tabs zelf en
+  // blijven dus staan. Lukt een van de verzoeken niet, dan verandert er niets en komt de volgende ronde erop terug.
+  const refresh = async () => {
+    if (switchingRef.current) return;
+    const run = runRef.current;
+    const stale = () => run !== runRef.current || switchingRef.current;
+    const latest = obj(await getState());
+    const before = obj(latestRef.current);
+    if (stale() || !obj(latest.data).snapshot || (!before.empty && !(latest.lastUploadAt > before.lastUploadAt))) return;
+    if (phase === 'empty') { start(); return; } // de eerste upload is er: gewoon laden
+    const list = sessionList(await getSessions());
+    const data = obj(latest.data);
+    const ses = obj(data.session);
+    const loaded = typeof ses.id === 'string' ? { [ses.id]: data } : {};
+    // Begon er net een nieuwe sessie, dan mist de vorige haar laatste upload nog.
+    const old = obj(obj(before.data).session).id;
+    const cached = obj(dataRef.current[old]);
+    const ended = list.find((s) => s.id === old);
+    if (old !== ses.id && ended && ended.updatedAt > cached.receivedAt) loaded[old] = obj((await getSession(old)).data);
+    if (stale()) return;
+    latestRef.current = latest;
+    setSessions(list);
+    setSessionData((prev) => ({ ...prev, ...loaded }));
+    // Bekijkt de speler een andere campagne, dan blijft die staan.
+    if (campaignKey(ses.campaignId) !== campKeyRef.current) return;
+    applyLook(pickLook(obj(data.snapshot.clan), obj(data.snapshot.hero)));
+    setCamp({ data, lastUploadAt: latest.lastUploadAt, portrait: portraitUrl(latest.portrait) });
+  };
+  useRefresh(!DEMO && (phase === 'ready' || phase === 'empty'), refresh);
 
   const pickCampaign = async (key) => {
     const c = campaigns.find((x) => x.key === key);
@@ -252,6 +294,7 @@ export default function App() {
   const saveNotes = async (text) => { await putNotes(text); setNotes(text); };
 
   const signOut = (notice = '') => {
+    runRef.current += 1;
     store.del('bs.token');
     setLoginMessage('');
     setLoginNotice(notice);
@@ -270,6 +313,14 @@ export default function App() {
   };
 
   const go = (p) => { setPage(p); window.scrollTo(0, 0); };
+  // Naar de plek van een melding of advies: { page, part, focus }. Met een onderdeel regelt Sections de focus.
+  const [arrival, setArrival] = useState(null);
+  const open = (to) => {
+    setPage(to.page);
+    if (to.part) openPart(to.page, to.part, to.focus);
+    else setArrival({ focus: to.focus });
+  };
+  useLayoutEffect(() => { if (arrival) arriveAt(arrival.focus); }, [arrival]);
   const crashOut = DEMO ? null : () => signOut();
   const crashDelete = DEMO ? null : () => setDeleteOpen(true);
 
@@ -326,11 +377,10 @@ export default function App() {
     const tier = tierInfo(snap);
     const dayBit = Number.isFinite(key.day) ? T.dayUpper(n(Math.floor(key.day))) + (typeof key.date === 'string' && key.date ? ', ' + key.date : '') : null;
     const sub = [clanName || null, txt(c.kingdom, '') || null, dayBit].filter(Boolean).join(' · ');
-    const mobileSub = [page === 'now' ? cultureLine(snap, look) || kingdomLine(snap) : clanName, typeof key.date === 'string' ? key.date : null].filter(Boolean).join(' · ');
     const Tab = TABS[page];
     const ctx = {
       snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
-      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait,
+      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
     };
     const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
     content = (
@@ -338,12 +388,12 @@ export default function App() {
         <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
           {mobile ? null : <NavDrawer page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} />}
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <TopBar mobile={mobile} page={page} mode={mode} setMode={setMode} snap={snap} tier={tier} sub={sub} mobileSub={mobileSub} campaignMenu={menu} />
+            <TopBar mobile={mobile} page={page} mode={mode} setMode={setMode} lastUploadAt={camp.lastUploadAt} tier={tier} sub={sub} campaignMenu={menu} />
             <Box
               component="main"
               aria-busy={switching || undefined}
               sx={{
-                p: { xs: 2, md: 3 }, pb: { xs: 11, md: 4 }, maxWidth: 1440, width: '100%', mx: 'auto',
+                p: { xs: 2, md: 3 }, pb: { xs: 11, md: 4 }, maxWidth: 1640, width: '100%', mx: 'auto', outline: 0,
                 opacity: switching ? 0.4 : 1,
                 pointerEvents: switching ? 'none' : undefined,
                 transition: (t) => t.transitions.create('opacity', { duration: t.transitions.duration.leavingScreen, easing: t.transitions.easing.easeOut }),
@@ -363,7 +413,7 @@ export default function App() {
             </Box>
           </Box>
         </Box>
-        {mobile ? <PhoneNav page={page} go={go} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
+        {mobile ? <PhoneNav page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
       </AppCtx.Provider>
     );
   }

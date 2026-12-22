@@ -11,6 +11,7 @@ import { NoGovernorIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed } from '../format.js';
+import { fiefAnchor } from '../model.js';
 import { governorView, roleView, hasWanderers, skillLabel } from '../companions.js';
 
 const C = () => T.companions;
@@ -75,7 +76,8 @@ function WhyList({ rows }) {
   );
 }
 
-function FiefBlock({ f, steward, withWhy, wanderers, first }) {
+// id: het doel van een melding over dit leengoed; de kop krijgt dan de focus (navigate.js).
+function FiefBlock({ f, id, steward, withWhy, wanderers, first }) {
   const tagsOf = (c) => [c.current ? { label: C().current } : null, c.sameCulture ? { label: C().sameCulture, strong: true } : null];
   const danger = f.loyalty != null && f.loyalty < 25;
   const warn = f.loyalty != null && f.loyalty < 50 && f.loyaltyChange != null && f.loyaltyChange < 0;
@@ -85,7 +87,7 @@ function FiefBlock({ f, steward, withWhy, wanderers, first }) {
       gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: withWhy ? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)' : 'minmax(0, 1fr) minmax(0, 1.3fr)' },
     }}>
       <Box>
-        <Typography variant="body1" component="h3" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.name}</Typography>
+        <Typography variant="body1" component="h3" id={id} sx={(t) => ({ fontWeight: 600, overflowWrap: 'anywhere', borderRadius: '2px', '&:focus': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 4 } })}>{f.name}</Typography>
         {f.type || f.culture ? <Typography variant="caption" color="text.secondary" component="div">{[f.type, f.culture].filter(Boolean).join(' · ')}</Typography> : null}
         <Box sx={{ mt: 1.5 }}>
           <Typography variant="caption" color="text.secondary" component="div">{C().loyalty}</Typography>
@@ -130,7 +132,7 @@ function GovernorsCard({ snap, wanderers }) {
   const anyCulture = fiefs.some((f) => f.cultureId);
   return (
     <SectionCard title={C().governors} subheader={C().governorsSub} noPad titleId="card-governors">
-      {fiefs.length ? fiefs.map((f, i) => <FiefBlock key={i} f={f} steward={steward} withWhy={withWhy} wanderers={wanderers} first={i === 0} />) : (
+      {fiefs.length ? fiefs.map((f, i) => <FiefBlock key={i} f={f} id={fiefAnchor(i)} steward={steward} withWhy={withWhy} wanderers={wanderers} first={i === 0} />) : (
         <Box sx={{ px: 2, pb: 2 }}><Empty>{C().noFiefs}</Empty></Box>
       )}
       {fiefs.length && anyCulture ? (

@@ -11,9 +11,9 @@ import { n } from '../format.js';
 const MIN = 5;
 
 // items: alle rijen; children: (item, index) => rij; first: hoeveel er dicht te zien zijn;
-// step: open niet alles in één keer maar zoveel per klik (honderden rijen zijn traag op een telefoon);
+// min: tot en met zoveel rijen staat alles er; step: open niet alles in één keer maar zoveel per klik (honderden rijen zijn traag op een telefoon);
 // label: waar de knop bij hoort, voor schermlezers; colSpan: in een tabel; px: ruimte naast de knop in een lijst.
-export default function ShowAll({ items, children, first = 8, step = Infinity, label, colSpan, px = 2 }) {
+export default function ShowAll({ items, children, first = 8, min = MIN, step = Infinity, label, colSpan, px = 2 }) {
   const [extra, setExtra] = useState(0);
   const from = useRef(null);
   // Bij inklappen blijft een knop die in beeld is op zijn plek; anders sta je ineens ver onder de lijst.
@@ -25,7 +25,7 @@ export default function ShowAll({ items, children, first = 8, step = Infinity, l
   }, [extra]);
 
   // Eén verborgen rij is geen knop waard: die neemt evenveel plaats in.
-  const more = items.length > Math.max(first + 1, MIN);
+  const more = items.length > Math.max(first + 1, min);
   const left = items.length - first - extra;
   const open = extra > 0;
   const text = left <= 0 ? T.showLess : left > step ? T.showMore(n(step), n(left)) : T.showAll(n(items.length));
