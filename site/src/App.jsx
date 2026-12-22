@@ -107,9 +107,8 @@ export default function App() {
   const [loadingAll, setLoadingAll] = useState(false);
   const [loadError, setLoadError] = useState('');
   // Campagne wisselen: de shell blijft staan, alleen de inhoud wacht (switching) en komt daarna
-  // zacht in beeld (switched). Bij de eerste lading en bij tabwissels beweegt er niets.
+  // zacht in beeld (de Fade om de tab).
   const [switching, setSwitching] = useState(false);
-  const [switched, setSwitched] = useState(false);
   const switchingRef = useRef(false);
   const latestRef = useRef(null); // antwoord van /v1/state zonder campagne
   const dataRef = useRef({});
@@ -170,7 +169,6 @@ export default function App() {
     setAttempt((a) => a + 1);
     setSessionData({});
     setLoadError('');
-    setSwitched(false);
     const pState = getState();
     const pSessions = getSessions();
     const pNotes = getNotes();
@@ -213,7 +211,6 @@ export default function App() {
     switchingRef.current = true;
     store.set(campaignStoreKey(), key);
     setLoadError('');
-    setSwitched(true); // vóór de nieuwe inhoud er is, anders mist de Fade zijn begin
     setSwitching(true);
     try {
       await showCampaign(c);
@@ -353,8 +350,8 @@ export default function App() {
               }}
             >
               {DEMO ? <DemoNote /> : null}
-              {/* Alleen na een campagnewissel komt de nieuwe inhoud zacht in beeld; tabs wisselen direct. */}
-              <Fade key={campKey} in appear={switched} timeout={theme.transitions.duration.enteringScreen} easing={theme.transitions.easing.easeOut}>
+              {/* Na het laden en na een campagnewissel komt de inhoud zacht in beeld; tabs wisselen direct. */}
+              <Fade key={campKey} in timeout={theme.transitions.duration.enteringScreen} easing={theme.transitions.easing.easeOut}>
                 <div>
                   {/* Vangnet per tab: valt een tab om, dan blijven navigatie, Log out en Delete my page werken. */}
                   <ErrorBoundary key={`${page}|${attempt}`} fallback={<CrashPanel onRetry={() => start()} onSignOut={crashOut} onDelete={crashDelete} />}>

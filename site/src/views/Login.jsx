@@ -1,5 +1,5 @@
 // Startpagina: inloggen plus uitleg voor nieuwe spelers. Altijd in de algemene look.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Paper from '@mui/material/Paper';
@@ -35,6 +35,13 @@ export default function Login({ message, notice, onLoggedIn }) {
   const [error, setError] = useState(message || '');
   const [busy, setBusy] = useState(false);
   const home = imgUrl('home.jpg');
+  // Het beeld komt zacht in beeld. Uit de cache is het soms al klaar voordat onLoad kan vuren.
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
   const bgc = theme.palette.background.default;
   const p = theme.palette.primary.main;
   const fallback = `radial-gradient(120% 90% at 85% 30%, ${rgba(p, 0.28)} 0%, ${rgba(p, 0)} 60%), linear-gradient(160deg, ${theme.palette.badge.disc} 0%, ${bgc} 70%)`;
@@ -63,7 +70,14 @@ export default function Login({ message, notice, onLoggedIn }) {
 
   return (
     <Box sx={{ position: 'relative', minHeight: '100vh', overflow: 'hidden', bgcolor: 'background.default', background: home ? undefined : fallback }}>
-      {home ? <Box component="img" src={home} alt="" sx={{ position: 'fixed', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center right' }} /> : null}
+      {home ? (
+        <Box component="img" ref={imgRef} src={home} alt="" onLoad={() => setLoaded(true)}
+          sx={{
+            position: 'fixed', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center right',
+            opacity: loaded ? 1 : 0,
+            transition: theme.transitions.create('opacity', { duration: theme.transitions.duration.standard, easing: theme.transitions.easing.easeOut }),
+          }} />
+      ) : null}
       <Box sx={{
         position: 'fixed', inset: 0,
         background: {

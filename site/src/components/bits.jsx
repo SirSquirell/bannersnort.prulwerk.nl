@@ -16,6 +16,8 @@ import { capsSpacing } from '../theme/index.js';
 import { isNum, signed, n, plot, pct } from '../format.js';
 
 export const NUM = { fontVariantNumeric: 'tabular-nums' };
+// Alleen voor schermlezers.
+export const SR_ONLY = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 // Bediening op een aanraakscherm minstens 44 pixels hoog; op de kaart om de filters heen.
 export const TOUCH = {
   '@media (pointer: coarse)': {

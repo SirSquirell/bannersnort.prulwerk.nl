@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import { SectionCard, Lines } from '../components/bits.jsx';
+import { SectionCard, Lines, SR_ONLY } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ErrorIcon, OpenInNewIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
@@ -17,9 +17,6 @@ import { strs, obj } from '../format.js';
 import { alerts } from '../model.js';
 import { questItems, QuestMentors } from './Now.jsx';
 import { briefing } from '../briefing.js';
-
-// Alleen voor schermlezers: het nieuwe tabblad aankondigen.
-const SR_ONLY = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 // Vaste adressen van een nieuw gesprek. Geen ?q=: de briefing is te lang voor een URL.
 const CHATS = [

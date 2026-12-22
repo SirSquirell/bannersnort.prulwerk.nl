@@ -698,6 +698,13 @@ Aannames per speler: zonder handelsdata (oude mod) staat er alleen de lege route
 verschijnt alleen met toernooien of steden in de upload. Bij één etappe valt er niets in te klappen, bij vijf steden
 of goederen of minder zijn er geen zoekveld, filters of sortering. Zonder kaartposities vallen de reistijden weg.
 
+## Kleine overgangen (22 december)
+
+Details van een lid of fief schuiven op de telefoon van onderen in beeld en houden hun inhoud tot ze weg zijn; "Copy
+table" toont twee seconden "Copied" in de knop zelf; de eerste pagina na het laden en het beeld op de inlogpagina
+faden in. Tabs, sorteren en filteren blijven direct. Bij minder beweging schuift er niets. De knoppen op Plans tonen
+geen "Copied": ze openen meteen een nieuw tabblad.
+
 ## Mentoren hoofdquest (21 december)
 
 Mod 0.6.1 stuurt optioneel `snapshot.storyHeroes`: `[{ role, name, settlement?, isPrisoner?, isDead? }]`, de pro- en de anti-keizerlijke mentor uit de hoofdquest. De site toont ze onder de questlijst (Now en Plans, "Main quest mentors") en als korte sectie in de briefing (`mentorsView` in `site/src/extras.js`). Aannames:

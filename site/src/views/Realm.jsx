@@ -1,5 +1,5 @@
 // Tab Realm in vijf onderdelen: Overview, War, Clans, People en Policies (zie Sections.jsx).
-import { memo, useDeferredValue, useId, useMemo, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -20,9 +20,9 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH, HeadTip } from '../components/bits.jsx';
+import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
-import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
+import { WarnIcon, ExpandIcon, CopyIcon, DoneIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words } from '../format.js';
@@ -639,6 +639,24 @@ const LordCard = memo(function LordCard({ x, limits, first }) {
   );
 });
 
+// Kopieerknop die na het kopiëren even "Copied" toont. Beide standen liggen over elkaar in één vak, dus
+// de knop houdt zijn breedte. De naam voor schermlezers blijft gelijk; de status ernaast meldt het.
+function CopyButton({ done, label, ...props }) {
+  const layer = (on) => ({
+    gridArea: '1 / 1', opacity: on ? 1 : 0,
+    transition: (t) => t.transitions.create('opacity', { duration: t.transitions.duration.leavingScreen, easing: t.transitions.easing.easeOut }),
+  });
+  const icon = (on) => ({ ...layer(on), '&&': { fontSize: 18 } });
+  return (
+    <SmallButton {...props} startIcon={<Box component="span" sx={{ display: 'grid' }}><CopyIcon sx={icon(!done)} /><DoneIcon sx={icon(done)} /></Box>}>
+      <Box component="span" sx={{ display: 'grid' }}>
+        <Box component="span" sx={layer(!done)}>{label}</Box>
+        <Box component="span" aria-hidden="true" sx={layer(done)}>{T.rel.copiedButton}</Box>
+      </Box>
+    </SmallButton>
+  );
+}
+
 function RelationsTable({ snap }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
@@ -660,6 +678,14 @@ function RelationsTable({ snap }) {
   const [war, setWar] = useState(false);
   const [sort, setSort] = useState({ col: 'relation', dir: 'desc' });
   const [copied, setCopied] = useState('');
+  // Welke kopieerknop net gelukt is: { which }, twee seconden lang. Elke keer een nieuw object, zodat
+  // de tijd bij opnieuw klikken opnieuw begint.
+  const [done, setDone] = useState(null);
+  useEffect(() => {
+    if (!done) return undefined;
+    const t = setTimeout(() => setDone(null), 2000);
+    return () => clearTimeout(t);
+  }, [done]);
   const [fallback, setFallback] = useState('');
 
   const kingdoms = useMemo(() => {
@@ -690,12 +716,13 @@ function RelationsTable({ snap }) {
   const clickSort = (col) => setSort((s) => ({ col, dir: s.col === col ? (s.dir === 'asc' ? 'desc' : 'asc') : defaultDir(col) }));
 
   // Kopieert de tabel als Markdown, in de huidige sortering: alle heren, of alleen de gefilterde.
-  const copy = (rows) => {
+  const copy = (rows, which) => {
     const md = `${T.rel.mdTitle(rows.length, lords.length)}\n\n${lordsMarkdown(rows)}\n`;
     setCopied('');
+    setDone(null);
     const p = copyText(md);
     if (!p) { setFallback(md); return; }
-    p.then(() => setCopied(T.rel.copied(n(rows.length))), () => setFallback(md));
+    p.then(() => { setCopied(T.rel.copied(n(rows.length))); setDone({ which }); }, () => setFallback(md));
   };
 
   const wideCols = anySeen ? [...WIDE.slice(0, 3), 'seen', ...WIDE.slice(3)] : WIDE;
@@ -749,9 +776,9 @@ function RelationsTable({ snap }) {
       )}
       <Stack direction="row" spacing={1} useFlexGap sx={{ px: 2, pb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography variant="caption" color="text.secondary" role="status" sx={{ ...NUM, mr: 'auto' }}>{T.rel.sub(n(shown.length), n(lords.length))}</Typography>
-        <Typography variant="caption" color="text.secondary" role="status">{copied}</Typography>
-        {filtering && shown.length ? <SmallButton onClick={() => copy(shown)} startIcon={<CopyIcon sx={{ fontSize: 18 }} />}>{T.rel.copyFiltered}</SmallButton> : null}
-        <SmallButton onClick={() => copy(sortRows(lords, sort.col, sort.dir))} disabled={!lords.length} startIcon={<CopyIcon sx={{ fontSize: 18 }} />}>{T.rel.copyAll}</SmallButton>
+        <Box role="status" sx={SR_ONLY}>{copied}</Box>
+        {filtering && shown.length ? <CopyButton onClick={() => copy(shown, 'filtered')} done={done?.which === 'filtered'} label={T.rel.copyFiltered} /> : null}
+        <CopyButton onClick={() => copy(sortRows(lords, sort.col, sort.dir), 'all')} done={done?.which === 'all'} label={T.rel.copyAll} disabled={!lords.length} />
       </Stack>
 
       {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noMatch}</Empty></Box> : phone ? (

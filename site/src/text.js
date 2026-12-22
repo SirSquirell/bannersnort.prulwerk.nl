@@ -610,6 +610,7 @@ const en = {
     // Kopiëren als Markdown (zie tables.js).
     copyAll: 'Copy table',
     copyFiltered: 'Copy filtered',
+    copiedButton: 'Copied',
     copied: (count) => `Table copied: ${count} lords.`,
     mdTitle: (shown, total) => (shown === total ? `Lords and their relation with me (${total})` : `Lords and their relation with me (filtered: ${shown} of ${total})`),
     dialogTitle: 'Relations table',
