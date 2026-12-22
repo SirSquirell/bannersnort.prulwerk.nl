@@ -28,7 +28,7 @@ import { T } from '../text.js';
 import { n, signed, isNum } from '../format.js';
 import { TournamentsCard, TownsCard } from '../components/Towns.jsx';
 import { tradeView } from '../trade.js';
-import { tradeRoute, routeNotes } from '../route.js';
+import { tradeRoute, routeNotes, travelText } from '../route.js';
 
 const R = () => T.trade;
 const RT = () => T.route;
@@ -189,12 +189,6 @@ function TradeCard({ tv }) {
 }
 
 /* ---------------------------------------------------------------- route */
-
-// Reistijd of afstand als tekst; null zonder kaart. Dagen op één decimaal.
-function travelText(d, km) {
-  if (d !== null) { const r = Math.round(d * 10) / 10; return RT().aboutDays(r, n(r, 1)); }
-  return km !== null ? RT().distance(n(km)) : null;
-}
 
 function Fact({ label, value, note }) {
   return (

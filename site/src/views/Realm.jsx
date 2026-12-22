@@ -34,7 +34,9 @@ import MarriageCard from '../components/Marriage.jsx';
 import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
-import { recruitTargets } from '../recruit.js';
+import { recruitTargets, whereText } from '../recruit.js';
+import RecruitTour from '../components/RecruitTour.jsx';
+import WarTargets from '../components/WarTargets.jsx';
 import { traitText, traitList, traitsByName } from '../traits.js';
 
 const mark = (
@@ -141,9 +143,13 @@ export default function Realm() {
 
       <WarStatusCard snap={snap} />
 
+      <WarTargets snap={snap} />
+
       <PoliticsCard snap={snap} />
 
       <RecruitCard snap={snap} />
+
+      <RecruitTour snap={snap} />
 
       {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
 
@@ -890,9 +896,8 @@ function PoliticsCard({ snap }) {
 
 /* ---------------------------------------------------------------- clans werven */
 
-// Waar de leider het laatst gezien is: "Prisoner" (met de plek als die er is), "Last seen near X" of een
-// streepje. Een oude mod stuurt het veld niet; dan ook een streepje en een regel boven de lijst.
-const whereText = (c) => (c.prisoner ? (c.place ? T.recruit.prisonerNear(c.place) : T.recruit.prisoner) : c.place ? T.recruit.lastSeen(c.place) : T.dash);
+// Waar de leider is: whereText in recruit.js, of een streepje. Een oude mod stuurt de plek niet; dan
+// ook een streepje en een regel boven de lijst.
 const recruitSub = (c) => [c.kingdom, isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.fiefs) ? plural(c.fiefs, 'fief') : null, isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null].filter(Boolean).join(' · ');
 
 function RecruitGroupHead({ g }) {
@@ -925,7 +930,7 @@ function RecruitCard({ snap }) {
   const R = T.recruit;
   const limits = r.limits;
   const cols = ['clan', 'talk', 'you', 'ruler', 'where'];
-  const tip = (id) => (id === 'you' ? R.tip.you(limits) : id === 'clan' || id === 'talk' ? R.tip[id](r.hasDefect) : R.tip[id]);
+  const tip = (id) => (id === 'you' ? R.tip.you(limits) : id === 'clan' || id === 'talk' ? R.tip[id](r.hasDefect) : id === 'where' ? R.tip.where(r.hasSeats) : R.tip[id]);
   const traits = (c) => leaderTraits(c, byName);
 
   return (
@@ -950,7 +955,7 @@ function RecruitCard({ snap }) {
                     <Typography variant="body2" component="div" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{R.cols.talk}: {txt(c.leader)}</Typography>
                     {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
                     <DefectLine v={c.canDefect} />
-                    <Typography variant="caption" color={c.prisoner ? 'warning.main' : 'text.secondary'} component="div" sx={{ overflowWrap: 'anywhere' }}>{whereText(c)}</Typography>
+                    <Typography variant="caption" color={c.prisoner ? 'warning.main' : 'text.secondary'} component="div" sx={{ overflowWrap: 'anywhere' }}>{whereText(c) || T.dash}</Typography>
                   </Box>
                   <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
                     <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
@@ -1004,7 +1009,7 @@ function RecruitCard({ snap }) {
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ minWidth: 140 }}>
-                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={c.prisoner ? 'warning.main' : c.place ? 'text.primary' : 'text.secondary'}>{whereText(c)}</Typography>
+                      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={c.prisoner ? 'warning.main' : c.place ? 'text.primary' : 'text.secondary'}>{whereText(c) || T.dash}</Typography>
                     </TableCell>
                   </TableRow>
                 ))}

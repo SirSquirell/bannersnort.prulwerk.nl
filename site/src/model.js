@@ -135,6 +135,7 @@ export function warStatusView(snap) {
   const num = (v) => (plot(v) ? v : null);
   const money = (v) => (plot(v) && v > 0 ? v : null);
   const list = arr(snap.warStatus).filter((w) => str(w.name)).slice(0, 60).map((w) => ({
+    id: str(w.id),
     name: w.name,
     atWar: yes(w.atWar),
     days: num(w.days),

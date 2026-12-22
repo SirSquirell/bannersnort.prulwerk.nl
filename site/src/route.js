@@ -32,7 +32,7 @@
 //     positie van de party) telt de reis daarheen als 0: een ondergrens.
 // Alles kan ontbreken of van het verkeerde type zijn; ids zijn alleen sleutels in een Map en komen nooit
 // in het DOM, een pad of een class.
-import { obj, arr, str, plot, yes } from './format.js';
+import { obj, arr, str, plot, yes, n } from './format.js';
 import { T } from './text.js';
 
 export const STAGES = 3;
@@ -40,8 +40,16 @@ export const PER_GOOD = 20;
 export const RESERVE_DAYS = 7;
 
 const price = (v) => (plot(v) && v > 0 ? v : null);
-const where = (o) => (plot(o.x) && plot(o.y) ? { x: o.x, y: o.y } : null);
-const dist = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null);
+// Positie, afstand en reistijd: ook voor de recruiting tour (tour.js), zodat er één regel is.
+export const where = (o) => (plot(o.x) && plot(o.y) ? { x: o.x, y: o.y } : null);
+export const dist = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null);
+export const speedOf = (party) => (plot(party.speed) && party.speed > 0 ? party.speed : null);
+export const travelDays = (d, speed) => (d !== null && speed !== null ? d / (speed * 24) : null);
+// Reistijd of afstand als tekst; null zonder kaart. Dagen op één decimaal.
+export function travelText(d, km) {
+  if (d !== null) { const r = Math.round(d * 10) / 10; return T.route.aboutDays(r, n(r, 1)); }
+  return km !== null ? T.route.distance(n(km)) : null;
+}
 const weightOk = (v) => plot(v) && v > 0;
 
 export function tradeRoute(snap) {
@@ -96,7 +104,7 @@ export function tradeRoute(snap) {
   const capacity = plot(party.capacity) && party.capacity > 0 ? party.capacity : null;
   const load = plot(party.weight) && party.weight >= 0 ? party.weight : null;
   const free0 = capacity !== null && load !== null ? Math.max(0, capacity - load) : null;
-  const speed = plot(party.speed) && party.speed > 0 ? party.speed : null;
+  const speed = speedOf(party);
   const here = where(party);
 
   // Cargo per goed samengevoegd; zonder id of zonder aantal valt een regel weg.
@@ -114,7 +122,7 @@ export function tradeRoute(snap) {
 
   const mapped = towns.filter((t) => t.at).length >= 2;
   const unplaced = mapped ? towns.filter((t) => !t.at).length : 0;
-  const days = (d) => (d !== null && speed !== null ? d / (speed * 24) : null);
+  const days = (d) => travelDays(d, speed);
 
   // Prijs in een stad bij aankomst op dag t (null = onbekend); verlopen telt niet.
   const priceAt = (town, id, t, side) => {

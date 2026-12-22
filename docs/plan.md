@@ -106,6 +106,19 @@ referentiebestanden hebben geen methodebodies); het is een voorwaarde van het sp
 leider ja zegt. Alleen als de clan van de speler een rijk heeft (ook als huurling: de site beslist of
 hij vorst is), de clan een leider heeft en niet al in dat rijk zit; anders, of als de aanroep faalt,
 ontbreekt het. Hooguit 24 B per clan, bij 200 clans ongeveer 5 kB.
+Vanaf `0.7.0-alpha` (22 december, nog niet in het spel gestart), voor elke clan behalve de eigen:
+- `leaderMet` (`true` of `false`): of de speler de leider kent volgens het spel, met hetzelfde
+  `InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero)` als bij de trekken. Ontbreekt zonder
+  leider of zonder model;
+- `seat`: de naam van de plek waar je de clan het eerst zoekt: de eerste stad uit `Clan.Fiefs`, anders
+  het eerste kasteel, anders `Clan.HomeSettlement`. Ontbreekt als er niets is;
+- `x`, `y`: de positie van de nederzetting uit `leaderSettlement`, en zonder die plek de positie van
+  `seat`; zelfde eenheid en aanpak als `world.trade.towns[]` (`GatePosition`, anders `Position`; voor
+  het eerste uur speeltijd alleen als de positie al eerder gelezen is). Nooit de positie van de
+  leider of zijn party zelf.
+
+Samen rond 55 B per clan, bij 200 clans 11 kB, hooguit ongeveer 26 kB; zit in `world`, dus alleen in
+de nieuwste sessie.
 
 `relations.lords[].settlement` (vanaf `0.6.0-alpha`): waar de heer het laatst gezien is, zelfde regel
 als `world.wanderers[].settlement` en `world.clans[].leaderSettlement`; ontbreekt zonder plek. Rond 21
@@ -594,6 +607,41 @@ Drempels en aannames, per speler uit de data, niets uit het spel van Adwa:
   parties, beleid, clans, route, toernooi, huwelijk, werkplaats, eigen rijk, beleid voorstellen).
 - Dalende relaties kunnen niet: relaties staan alleen in de nieuwste sessie en er zijn geen
   relatie-events.
+
+## Tour en War targets (22 december)
+
+Drie dingen op Realm en in de briefing, alleen voor een vorst (`playerRole` `ruler`). Demo: `?demo=ruler`.
+Mod 0.7.0 stuurt daarvoor per clan in `world.clans`, alles optioneel: `leaderMet`, `seat`, `x`, `y`
+(positie van de laatst bekende plek van de leider, anders van de zetel).
+
+- **Plek bij onbekende leiders** (`whereText` in `site/src/recruit.js`): gevangen gaat voor, dan "Last
+  seen near X", dan "Try X (clan seat)". Bij `leaderMet` `false` komt "not met yet" erachter.
+- **Recruiting tour** (`site/src/tour.js`, `RecruitTour.jsx`): de 5 hoogste relaties uit Clans to
+  invite met een positie en een plek met naam, relatie boven 0, niet gevangen, rijk niet in oorlog met
+  jou, en bij vazallen `leaderCanDefect` niet `false`. Daarna telkens de dichtstbijzijnde volgende stop
+  vanaf `party.x`/`party.y`. Afstand en reistijd komen uit `route.js` (hemelsbreed, speed × 24). Geen blok bij
+  minder dan 2 stops of zonder eigen positie.
+- **War targets** (`site/src/wartargets.js`, `WarTargets.jsx`): elk ander rijk uit `world.kingdoms` met
+  sterkte (ook als percentage van je eigen rijk), fiefs, oorlog met jou, de huidige vijanden met hun
+  gezamenlijke sterkte (jij telt niet mee) en de lopende tribute uit `warStatusView`. Volgorde: rijken met
+  fiefs eerst, dan de laagste sterkte. Geen score: sterkte is geen voorspelling en bondgenootschappen
+  staan niet in de data; de kaart zegt dat.
+
+Aannames per speler:
+- mod-rijken werken gewoon: alles gaat op id, de naam is alleen tekst. Een vijand zonder rij in
+  `world.kingdoms` telt als "1 unknown kingdom", zonder id in beeld, en de sterkte wordt "at least";
+- een clan in een rijk zonder rij in `world.kingdoms`: de site kent die oorlog alleen als hij in `wars`
+  van je eigen rijk staat; anders kan de clan toch in de tour komen;
+- een oorlog telt als hij in `wars` van een van beide rijken staat, of in `warStatus`;
+- oude mod: zonder `x`/`y` geen tour, zonder `seat` en `leaderMet` de plek zoals voorheen, zonder
+  `world.kingdoms` geen War targets, zonder `warStatus` geen tribute;
+- onbekende relatie: niet in de tour. Onbekende snelheid: afstand in plaats van dagen. Onbekende sterkte:
+  een streepje, onderaan zijn groep. Onbekend aantal fiefs telt als geen fiefs voor de volgorde;
+- `peaceDays` staat er alleen bij een rijk met lopende tribute: `warStatusView` laat de andere vredes weg.
+  Hoe tribute precies stopt bij een oorlogsverklaring is niet nagekeken in het spel; de kaart noemt het
+  daarom "at risk";
+- de tour is een momentopname van de upload: heren reizen rond. De dichtstbijzijnde stop eerst is niet altijd
+  de kortste route in totaal.
 
 ## Mentoren hoofdquest (21 december)
 

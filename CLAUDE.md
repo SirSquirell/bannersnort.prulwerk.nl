@@ -68,7 +68,7 @@ en per speler `config.json` op hun eigen pc.
 - **Werkwijze:** Mathijs (5 december): "jij doet alles". De regisseur zet zelf naar `main` en rolt
   zelf uit; alleen het spel starten en de mod op herman zetten blijft bij Mathijs.
 
-## Sinds 21 december (live op `main`, dienst uitgerold, release `a0.6.2`)
+## Sinds 21 december (live op `main`, dienst uitgerold, release `a0.7.0`)
 
 - **Clans werven** (wens Mathijs: "als king zien welke clans ik kan inviten, wie ik moet spreken en
   waar die is"): kaart "Clans to invite" op Realm en sectie in de briefing, alleen voor de vorst
@@ -80,6 +80,14 @@ en per speler `config.json` op hun eigen pc.
 - **Mod `a0.6.1`/`a0.6.2`** (releases 21 en 22 december, nog niet in het spel gedraaid; 0.6.2 zet de sneltoets alleen bij een laadfout uit): `storyHeroes` (Istiana en
   Arzagos op StringId, zonder verwijzing naar StoryMode.dll) en sneltoets Ctrl+Shift+U om meteen te
   uploaden (de rem uit `config.json`, 60 s, geldt).
+- **Mod `a0.7.0`** (release 22 december, nog niet in het spel gedraaid): per clan `leaderMet`, `seat`
+  (eerste stad, anders kasteel, anders `HomeSettlement`) en `x`/`y` van de laatst bekende plek, anders
+  de zetel. Site, alleen voor de vorst: "Try X (clan seat), not met yet", kaart "Recruiting tour"
+  (`site/src/tour.js`) en kaart "War targets" (`site/src/wartargets.js`, werkt ook op oude uploads).
+  Na de eerste sessie in `bannersnort.log` kijken naar `field seat`, `field leaderMet`,
+  `field world clan place` en `field world clan position`.
+- **Bekend punt:** de briefing van de echte upload is ±167.000 tekens, boven `MAX` (120.000) in
+  `site/src/briefing.js`; het inkorten (`TRIMS`) haalt de grens niet.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

@@ -26,8 +26,10 @@
 // leaderCanDefect is het antwoord van DefectionModel.CanHeroDefectToFaction(leider, jouw rijk). Wat dat
 // model precies controleert weten we niet; het is de eigen controle van het spel, geen garantie dat de
 // leider in het gesprek ja zegt (prijs en overtuigen komen daar pas).
+import { where } from './route.js';
 import { isNum, obj, arr, str, yes } from './format.js';
 import { playerRole, relLimits } from './model.js';
+import { T } from './text.js';
 
 export const RECRUIT_GROUPS = ['none', 'mercs', 'vassals'];
 
@@ -35,6 +37,29 @@ const rel = (v) => (isNum(v) ? v : -Infinity);
 const strength = (c) => (isNum(c.strength) ? c.strength : 0);
 const first = (c) => (c.canDefect === true ? 1 : 0);
 const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+
+// Het eigen rijk als { id, name }: clan.kingdomId, anders de eigen rij in world.clans, anders de naam van
+// het rijk in world.kingdoms. id is null als dat niet te vinden is.
+export function ownKingdom(snap) {
+  const s = obj(snap);
+  const world = obj(s.world);
+  const mine = arr(world.clans).find((c) => yes(c.isPlayer)) || {};
+  const kingdoms = arr(world.kingdoms);
+  const name = str(obj(s.kingdom).name) || str(obj(s.clan).kingdom);
+  const id = str(obj(s.clan).kingdomId) || str(mine.kingdomId) || (name ? str((kingdoms.find((k) => k.name === name) || {}).id) : null);
+  return { id, name: str((kingdoms.find((k) => id && k.id === id) || {}).name) || name };
+}
+
+// Waar je de leider kunt vinden, voor de kaart en de briefing; null als niets bekend is. Gevangen gaat
+// voor; dan de laatst bekende plek, anders de zetel van de clan (mod 0.7.0) met "not met yet" als
+// het spel zegt dat je de leider nog niet kent (leaderMet false; ontbreekt het, dan niets).
+export function whereText(c) {
+  const R = T.recruit;
+  if (c.prisoner) return c.place ? R.prisonerNear(c.place) : R.prisoner;
+  const at = c.place ? R.lastSeen(c.place) : c.seat ? R.trySeat(c.seat) : null;
+  if (c.met !== false) return at;
+  return at ? `${at}, ${R.notMet}` : R.notMetOnly;
+}
 
 // null als de kaart er niet hoort: geen vorst, geen world-blok (oude mod) of geen eigen rijk te vinden.
 export function recruitTargets(snap) {
@@ -45,11 +70,8 @@ export function recruitTargets(snap) {
 
   const all = arr(world.clans).filter((c) => str(c.name));
   const kingdoms = arr(world.kingdoms);
-  const mine = all.find((c) => yes(c.isPlayer)) || null;
-  // Het eigen rijk: clan.kingdomId, anders de eigen rij in world.clans, anders de naam van het rijk.
-  const kname = str(obj(s.kingdom).name) || str(obj(s.clan).kingdom);
-  const kid = str(obj(s.clan).kingdomId) || (mine ? str(mine.kingdomId) : null)
-    || (kname ? str((kingdoms.find((k) => k.name === kname) || {}).id) : null);
+  const own = ownKingdom(s);
+  const kid = own.id;
   if (!kid) return null;
 
   const byId = new Map(kingdoms.filter((k) => str(k.id)).map((k) => [k.id, k]));
@@ -61,7 +83,9 @@ export function recruitTargets(snap) {
   };
 
   // Of de data waar de leider is al meestuurt (mod 0.6.0); een oude mod heeft het veld bij geen clan.
-  const hasPlaces = all.some((c) => Object.hasOwn(c, 'leaderSettlement') || Object.hasOwn(c, 'leaderIsPrisoner'));
+  const hasPlaces = all.some((c) => ['leaderSettlement', 'leaderIsPrisoner', 'seat'].some((f) => Object.hasOwn(c, f)));
+  // Zetel (mod 0.7.0): alleen dan de extra uitleg bij de kolom Where.
+  const hasSeats = all.some((c) => str(c.seat));
   // Idem voor de controle van het spel (leaderCanDefect, mod 0.6.0): alleen dan de uitleg bij de kaart.
   let hasDefect = false;
 
@@ -86,6 +110,11 @@ export function recruitTargets(snap) {
       atWar: Boolean(ck) && (myWars.has(ck) || ids(obj(k).wars).includes(kid)),
       place: str(c.leaderSettlement),
       prisoner: yes(c.leaderIsPrisoner),
+      seat: str(c.seat),
+      // false alleen als het spel zegt dat je de leider nog niet kent; ontbreekt het, dan null.
+      met: typeof c.leaderMet === 'boolean' ? c.leaderMet : null,
+      // Kaartpositie van de laatst bekende plek, anders van de zetel; null bij een oude mod.
+      at: where(c),
       // true, false of null (oude mod, of het spel gaf geen antwoord).
       canDefect: typeof c.leaderCanDefect === 'boolean' ? c.leaderCanDefect : null,
     };
@@ -106,9 +135,10 @@ export function recruitTargets(snap) {
   })).filter((g) => g.clans.length);
 
   return {
-    kingdom: str(obj(byId.get(kid)).name) || kname,
+    kingdom: own.name,
     limits: relLimits(s),
     hasPlaces,
+    hasSeats,
     hasDefect,
     count: groups.reduce((t, g) => t + g.clans.length, 0),
     groups,

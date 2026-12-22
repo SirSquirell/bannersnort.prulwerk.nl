@@ -9,7 +9,9 @@ import { obj, arr, str, isNum, plot, yes, plural } from './format.js';
 import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
-import { recruitTargets } from './recruit.js';
+import { recruitTargets, whereText } from './recruit.js';
+import { recruitTour } from './tour.js';
+import { warTargets } from './wartargets.js';
 import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
 import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView, mentorsView } from './extras.js';
 import { tradeView } from './trade.js';
@@ -217,15 +219,36 @@ function recruitSection(snap) {
   const R = T.recruit;
   const val = (v) => (plot(v) ? num(v) : '');
   const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
-  const where = (c) => (c.prisoner ? (c.place ? R.prisonerNear(c.place) : R.prisoner) : c.place ? R.lastSeen(c.place) : '');
   const parts = [`## ${B().recruit}`, r.hasDefect ? `${B().recruitNote} ${B().recruitDefectNote}` : B().recruitNote];
   r.groups.forEach((g) => {
     const rows = g.clans.slice(0, RECRUITS);
     const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), plot(c.fiefs) ? plural(c.fiefs, 'fief') : '', val(c.strength), c.leader, sgn(c.leaderRelation),
-      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, where(c), c.canDefect)));
+      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, whereText(c), c.canDefect)));
     parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${g.key === 'mercs' ? `${R.mercNote}\n` : ''}${lines.join('\n')}`);
   });
   return parts.join('\n\n');
+}
+
+// Recruiting tour (tour.js), dezelfde stops als het blok op Realm. null als er geen tour is.
+function tourSection(snap) {
+  const t = recruitTour(snap);
+  if (!t) return null;
+  const lines = t.stops.map((c, i) => `${i + 1}. ${flat(B().tourStop(c.leader, c.name, c.kingdom, `+${num(c.leaderRelation)}`, whereText(c), c.days === null ? null : num(Math.round(c.days * 10) / 10)))}`);
+  return `## ${B().tour}\n${B().tourNote}\n\n${lines.join('\n')}`;
+}
+
+// War targets (wartargets.js), dezelfde volgorde als de kaart op Realm. Tribute staat al in warSection.
+function targetsSection(snap) {
+  const v = warTargets(snap);
+  if (!v) return null;
+  const W = T.targets;
+  const val = (x) => (x === null ? '' : num(x));
+  const lines = v.rows.map((k) => {
+    const names = [...k.enemies.map((e) => e.name), k.unknown ? W.unknownN(k.unknown, String(k.unknown)) : null].filter(Boolean).join(' and ');
+    const force = k.enemyStrength === null ? '' : ` (${k.partial ? W.togetherSome(num(k.enemyStrength)) : W.together(num(k.enemyStrength))})`;
+    return item(B().targetLine(k.name, k.atWar, val(k.strength), val(k.share), k.fiefs === null ? '' : plural(k.fiefs, 'fief'), names ? names + force : ''));
+  });
+  return `## ${B().targets}\n${B().targetsNote(val(v.strength))}\n\n${lines.join('\n')}`;
 }
 
 // De beste marges uit trade.js als Markdown-tabel. null zonder trade-blok (oude mod).
@@ -365,6 +388,8 @@ export function briefing(snap, notes, extra = {}) {
     interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
     politicsSection(s),
     recruitSection(s),
+    tourSection(s),
+    targetsSection(s),
     warSection(s),
     fiefSection(s),
     marriage,

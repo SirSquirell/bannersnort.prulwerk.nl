@@ -876,6 +876,10 @@ const en = {
     groups: { none: 'No kingdom', mercs: 'Mercenaries', vassals: 'Vassals of other kingdoms' },
     atWar: 'at war with you',
     lastSeen: (place) => `Last seen near ${place}`,
+    // Zetel van de clan en of je de leider al kent (mod 0.7.0).
+    trySeat: (place) => `Try ${place} (clan seat)`,
+    notMet: 'not met yet',
+    notMetOnly: 'Not met yet',
     prisoner: 'Prisoner',
     prisonerNear: (place) => `Prisoner, last seen near ${place}`,
     cols: { clan: 'Clan', talk: 'Talk to', you: 'With you', ruler: 'With their ruler', where: 'Where' },
@@ -884,8 +888,38 @@ const en = {
       talk: (defect) => `The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).${defect ? ' Game check: whether the game itself lets this leader switch to your kingdom now. Not a promise that they say yes.' : ''}`,
       you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
       ruler: 'For vassals: the leader’s relation with the ruler of their own kingdom. Lower means less tied to that ruler.',
-      where: 'Where the leader was last seen, as the encyclopedia in the game shows it at the time of the upload.',
+      where: (seats) => `Where the leader was last seen, as the encyclopedia in the game shows it at the time of the upload.${seats ? ' If that is unknown: the seat of the clan, a place to start looking.' : ''}`,
     },
+  },
+
+  // ---------------------------------------------------------------- rondreis langs clanleiders (zie tour.js)
+  tour: {
+    heading: 'Recruiting tour',
+    sub: (stops, days) => [`${stops} stops`, days].filter(Boolean).join(' · '),
+    rule: 'Up to five leaders who like you best, from the list above: not a prisoner, not at war with you, and for vassals not ruled out by the game check. Nearest next stop first.',
+    note: 'Distances are straight lines on the map. Lords travel, so check the encyclopedia in the game before you ride.',
+    noSpeed: 'Your party speed is unknown, so there are no travel times.',
+    of: (leader, clan) => `${leader} of ${clan}`,
+    withYou: (rel) => `${rel} with you`,
+    here: 'where you are',
+    samePlace: 'same place',
+  },
+
+  // ---------------------------------------------------------------- oorlogsdoelen (zie wartargets.js)
+  targets: {
+    heading: 'War targets',
+    sub: (k, strength) => `Other kingdoms next to ${k || 'your kingdom'}${strength ? `, strength ${strength}` : ''}`,
+    rule: 'Order: kingdoms that hold fiefs first, then lowest strength first.',
+    note: 'Strength is not a forecast of who wins, and the site does not know about alliances. Tribute they pay you is what a war puts at risk.',
+    cols: { kingdom: 'Kingdom', strength: 'Strength', fiefs: 'Fiefs', enemies: 'Already fighting', tribute: 'Tribute' },
+    ofYours: (p) => `${p}% of yours`,
+    atWar: 'at war with you',
+    peaceFor: (d) => `at peace for ${d}`,
+    unknownN: (c, s) => `${s} unknown ${c === 1 ? 'kingdom' : 'kingdoms'}`,
+    together: (s) => `strength ${s}`,
+    togetherSome: (s) => `strength at least ${s}`,
+    nobody: (atWar) => (atWar ? 'nobody else' : 'nobody'),
+    fighting: (who) => `Already fighting: ${who}`,
   },
 
   // ---------------------------------------------------------------- familie
@@ -1090,6 +1124,12 @@ const en = {
         `talk to ${leader || '?'}`, `with me ${you || '?'}`, ruler ? `with their ruler ${ruler}` : null, where || null,
         defect === true ? 'game check: can switch to me' : defect === false ? 'game check: cannot switch now' : null,
       ].filter(Boolean).join(', '),
+      tour: 'Recruiting tour',
+      tourNote: 'Worked out by the site: up to five leaders outside my kingdom who like me best, not prisoners, not at war with me, and for vassals not ruled out by the game check. Nearest next stop first from where I am. Travel is in a straight line, and lords move around.',
+      tourStop: (leader, clan, kingdom, rel, where, days) => [`${leader || '?'} of ${clan}${kingdom ? ` (${kingdom})` : ''}`, `with me ${rel}`, where, days === null ? null : `about ${days} days from the previous stop`].filter(Boolean).join(', '),
+      targets: 'War targets',
+      targetsNote: (strength) => `I rule my kingdom${strength ? ` (strength ${strength})` : ''}. The other kingdoms: those that hold fiefs first, then lowest strength first. Not a forecast, and alliances are not in the data. Tribute running between us is under War status when there is any.`,
+      targetLine: (name, atWar, strength, share, fiefs, enemies) => [name, atWar ? 'at war with me now' : null, `strength ${strength || '?'}${share ? ` (${share}% of mine)` : ''}`, fiefs || null, enemies ? `already fighting ${enemies}` : atWar ? 'fighting nobody else' : 'fighting nobody'].filter(Boolean).join(', '),
       wanderersTrimmed: (shown, total) => `world.wanderers: only the ${shown} of ${total} wanderers with the highest Steward, Medicine, Engineering, Scouting, Leadership or Tactics are included.`,
       // Namen van de getallen in een sessiesamenvatting; een onbekende sleutel verschijnt zoals hij is.
       metrics: {
