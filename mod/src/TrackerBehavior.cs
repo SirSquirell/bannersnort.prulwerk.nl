@@ -731,7 +731,7 @@ namespace BannerSnort
         /// <summary>
         /// Elke frame vanuit SubModule.OnApplicationTick (game-thread). 1.5.7: TaleWorlds.InputSystem
         /// Input.IsKeyDown(InputKey) → bool; InputKey.U, LeftControl, RightControl, LeftShift, RightShift.
-        /// Een fout bij het lezen van de toetsen komt bij de aanroeper (die zet de sneltoets dan uit);
+        /// Een fout bij het lezen van de toetsen komt bij de aanroeper (alleen een laadfout zet de sneltoets uit);
         /// een fout bij het uploaden blijft in de Guard hieronder.
         /// </summary>
         internal static void HotkeyTick()

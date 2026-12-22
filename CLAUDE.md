@@ -68,6 +68,21 @@ en per speler `config.json` op hun eigen pc.
 - **Werkwijze:** Mathijs (5 december): "jij doet alles". De regisseur zet zelf naar `main` en rolt
   zelf uit; alleen het spel starten en de mod op herman zetten blijft bij Mathijs.
 
+## Sinds 21 december (live op `main`, dienst uitgerold, release `a0.6.2`)
+
+- **Clans werven** (wens Mathijs: "als king zien welke clans ik kan inviten, wie ik moet spreken en
+  waar die is"): kaart "Clans to invite" op Realm en sectie in de briefing, alleen voor de vorst
+  (`site/src/recruit.js`). Mod `a0.6.0` stuurt per clan `leaderSettlement`, `leaderIsPrisoner` en
+  `leaderCanDefect` (`DefectionModel.CanHeroDefectToFaction`), per heer `settlement`. Getest op de
+  uploads van 21 december: `leaderCanDefect` is false bij vorsten, huurlingen en gevangenen, verder
+  true; huurlingen tonen het daarom niet. Een plek ontbreekt vrijwel alleen bij heren die de speler
+  nooit ontmoet heeft (geen traits): het spel kent dan zelf geen "last seen".
+- **Mod `a0.6.1`/`a0.6.2`** (releases 21 en 22 december, nog niet in het spel gedraaid; 0.6.2 zet de sneltoets alleen bij een laadfout uit): `storyHeroes` (Istiana en
+  Arzagos op StringId, zonder verwijzing naar StoryMode.dll) en sneltoets Ctrl+Shift+U om meteen te
+  uploaden (de rem uit `config.json`, 60 s, geldt).
+- **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
+  na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
+
 ## Stand van zaken (3 december 2026)
 
 Getest:

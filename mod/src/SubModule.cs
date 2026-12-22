@@ -14,7 +14,7 @@ namespace BannerSnort
         // De enige versie in de code: gaat mee in elke upload (`mod`) en in de User-Agent.
         // Bij ophogen ook <Version> in SubModule.xml (voorvoegsel a, b of v, zie docs/plan.md "Versies")
         // en in BannerSnort.csproj (zonder voorvoegsel en zonder -alpha) aanpassen.
-        internal const string ModVersion = "0.6.1-alpha";
+        internal const string ModVersion = "0.6.2-alpha";
 
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {
@@ -36,9 +36,10 @@ namespace BannerSnort
         // blijft dat hier en staat het portret de rest van deze spelstart uit.
         private static bool _portraitBroken;
 
-        // Gaat het lezen van de toetsen na een game-update mis (TypeLoadException, MissingMethodException),
-        // dan staat de sneltoets de rest van deze spelstart uit. Fouten bij het uploaden zelf vangt
-        // TrackerBehavior al af; die zetten de sneltoets niet uit.
+        // Alleen een laad- of bindfout na een game-update (type, methode, veld of DLL weg) zet de
+        // sneltoets de rest van deze spelstart uit. Andere fouten (bijvoorbeeld invoer die tijdens
+        // een laadscherm nog niet klaar is) worden één keer gelogd; de sneltoets blijft aan.
+        // Fouten bij het uploaden zelf vangt TrackerBehavior al af.
         private static bool _hotkeyBroken;
 
         protected override void OnApplicationTick(float dt)
@@ -52,8 +53,15 @@ namespace BannerSnort
                 }
                 catch (Exception e)
                 {
-                    _hotkeyBroken = true;
-                    Log.Error("hotkey (off until the game restarts)", e);
+                    if (IsLoadError(e))
+                    {
+                        _hotkeyBroken = true;
+                        Log.Error("hotkey (off until the game restarts)", e);
+                    }
+                    else
+                    {
+                        Log.ErrorOnce("hotkey", e);
+                    }
                 }
             }
             if (_portraitBroken) return;
@@ -66,6 +74,15 @@ namespace BannerSnort
                 _portraitBroken = true;
                 Log.Error("portrait (off until the game restarts)", e);
             }
+        }
+
+        // MissingMemberException dekt ook MissingMethodException en MissingFieldException.
+        private static bool IsLoadError(Exception e)
+        {
+            return e is TypeLoadException
+                || e is MissingMemberException
+                || e is System.IO.FileNotFoundException
+                || e is System.IO.FileLoadException;
         }
 
         public override void OnGameEnd(Game game)

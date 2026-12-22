@@ -130,6 +130,10 @@ payload als de uur-tick. Alleen met toestemming ("yes" in het spel); anders de m
 off". De rem van de mod en van de dienst geldt gewoon: te vroeg geeft "wait N s" (of "N min" na een
 fout). Ingedrukt houden herhaalt niet. Leest de toetsen in `OnApplicationTick`; gaat dat mis, dan
 staat de sneltoets uit tot het spel opnieuw start.
+Sinds `0.6.2-alpha` geldt dat alleen bij een laad- of bindfout na een game-update
+(`TypeLoadException`, `MissingMemberException`, `FileNotFoundException`, `FileLoadException`); een
+andere fout, zoals invoer die tijdens een laadscherm nog niet klaar is, wordt één keer gelogd en de
+sneltoets blijft aan.
 
 Voor de look van de site heeft het `clan`-blok acht optionele velden (nog steeds `schema: 1`):
 `cultureId` en `kingdomId` (de ruwe `StringId` in kleine letters; `kingdomId` is `null` zonder

@@ -104,15 +104,18 @@ pagina's met volle sessies (40 × 512 kB, ongeveer 20 MB). Dat blijft de grens t
 de dienst begrenst de bekende blokken, maar onbekende velden in de snapshot komen ongewijzigd door
 tot de 512 kB.
 
-In de praktijk (schatting december 2026, nog niet gemeten in het spel): de mod houdt een upload onder
-350 kB en schrapt daarvoor eerst de oudste events en dagpunten. De zware blokken zijn samen 100 tot
-170 kB (600 heren van ±150 B, 200 notabelen, 200 clans, 100 beleidsregels). Bij de eerste upload van
+In de praktijk (gemeten in D1 op 21 december, mod `a0.6.0`, sessie van ±1,5 uur): de nieuwste sessie
+is 355 kB opgeslagen, waarvan `relations` 143 kB en `world` 108 kB; oudere sessies zijn na het
+afslanken ±85 kB. De zware blokken zijn dus ±250 kB, niet de 100 tot 170 kB uit de eerste schatting
+(597 heren met plek en traits, 96 clans, 100 beleidsregels, handel). De mod kapt af op 480 kB en
+schrapt daarvoor eerst de oudste events en dagpunten: er is nog ±125 kB ruimte voordat dat in een
+lange sessie gebeurt. Reken dat na bij elk nieuw veld per heer of per clan. Bij de eerste upload van
 een nieuwe sessie haalt de dienst ze uit de vorige sessie van dezelfde campagne, en uit sessies
 zonder campagne (één UPDATE met `json_remove`, 1 geschreven rij); elke campagne houdt zo haar
 nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en de rest van de
-snapshot. Per speler met één campagne: de nieuwste sessie tot 350 kB, plus 39 oudere van 80 kB
-(korte sessie) tot 220 kB (volle reeks en events), dus 3 tot 9 MB. Elke extra campagne kost hooguit
-170 kB extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 150 spelers; zonder
+snapshot. Per speler met één campagne: de nieuwste sessie tot ±400 kB, plus 39 oudere van 85 kB
+(korte sessie) tot 220 kB (volle reeks en events), dus 3,7 tot 9 MB. Elke extra campagne kost ±250 kB
+extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 135 spelers; zonder
 het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 512 kB) blijft
 de 20 MB per pagina hierboven.
 Het portret voegt hooguit 80 kB per pagina toe. Komt een van
