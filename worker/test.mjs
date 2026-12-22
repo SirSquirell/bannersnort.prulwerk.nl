@@ -463,7 +463,7 @@ st = await ingestAt({ snapshot: { key: { day: 2 },
     kingdoms: [{ name: 'Vlandia', id: 'vlandia', rulerName: 'Derthert', rulingClan: 'dey Meroc', strength: 9000.5, fiefs: 20, clans: 8,
       wars: ['sturgia', 'Bad Id', 5, null, 'empire_w'], x: 1 }, { id: 'BAD', wars: 'geen lijst' }, 'raar'],
     clans: [{ name: 'Clan A', id: 'clan_a', kingdomId: 'vlandia', tier: 4, strength: 500, fiefs: 2, leader: 'Lord A', leaderRelation: 12,
-      leaderRelationWithRuler: 3, isMercenary: true, isMinorFaction: false, isPlayer: 'true', y: 2 }, ...many(250, (i) => ({ id: `c${i}` }))],
+      leaderRelationWithRuler: 3, isMercenary: true, isMinorFaction: false, isPlayer: 'true', extra: 2 }, ...many(250, (i) => ({ id: `c${i}` }))],
     rules: { kingdomMinTier: 4, kingdomMinFiefs: 1, kingdomMinTroops: '100' },
     extra: 'weg',
   },
@@ -516,6 +516,28 @@ st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
 assert.deepEqual(st.data.snapshot.world.clans, [
   { id: 'a', leaderCanDefect: true }, { id: 'b', leaderCanDefect: false }, { id: 'c' }, { id: 'd' }, { id: 'e' },
 ], 'leaderCanDefect: true en false door, tekst/getal/null weg');
+// leaderMet (bool), seat (tekst, 80) en x/y (eindig getal, 1 decimaal)
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
+  { id: 'a', leaderMet: true, seat: 'Pravend', x: 123.46, y: -7 },
+  { id: 'b', leaderMet: false, seat: 's'.repeat(200), x: 0, y: 0 },
+  { id: 'c', leaderMet: 'false', seat: 42, x: '12', y: null },
+  { id: 'd', leaderMet: 0, seat: { x: 1 }, x: { v: 1 }, y: true },
+] } } });
+assert.deepEqual(st.data.snapshot.world.clans, [
+  { id: 'a', leaderMet: true, seat: 'Pravend', x: 123.5, y: -7 },
+  { id: 'b', leaderMet: false, seat: 's'.repeat(80), x: 0, y: 0 },
+  { id: 'c' },
+  { id: 'd' },
+], 'leaderMet/seat/x/y: false en 0 blijven, afgekapt op 80, verkeerd type weg');
+// Niet-eindig: JSON.stringify maakt van Infinity null, dus 1e999 als tekst in de body zetten.
+forgetThrottle();
+const infBody = JSON.stringify(upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'),
+  snapshot: { key: { day: 2 }, world: { clans: [{ id: 'e', x: 'PLUS', y: 'MIN' }] } } }))
+  .replace('"PLUS"', '1e999').replace('"MIN"', '-1e999');
+r = await call('POST', '/v1/ingest', { auth: KEY, body: infBody });
+assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(PAGE, '20261203-190500-abc123').data).snapshot.world.clans,
+  [{ id: 'e' }], 'x/y oneindig weg');
 // relations.lords[].settlement (tekst, 80): door, afgekapt, verkeerd type weg
 st = await ingestAt({ snapshot: { key: { day: 2 }, relations: { lords: [
   { name: 'a', settlement: 'Pravend' }, { name: 'b', settlement: 'p'.repeat(200) },

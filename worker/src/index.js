@@ -486,7 +486,10 @@ const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM
   // Laatst bekende plek van de clanleider. Grootte: hooguit 80 tekens + ~35 bytes sleutels/bool = ~130 B per clan,
   // bij 200 clans ~26 kB per upload (binnen MAX_RAW van 512 kB, zelfde rij: geen extra geschreven rijen).
   // Mag de clanleider van koninkrijk wisselen: +~25 B per clan (200 clans: 5 kB).
-  leaderSettlement: 80, leaderIsPrisoner: BOOL, leaderCanDefect: BOOL };
+  leaderSettlement: 80, leaderIsPrisoner: BOOL, leaderCanDefect: BOOL,
+  // Leider al ontmoet, zetel en kaartpositie (mod 0.7.0): tot ~140 B per clan, met een zetel van 80 ASCII-tekens,
+  // bij 200 clans ~28 kB (binnen MAX_RAW, zelfde rij: geen extra geschreven rijen).
+  leaderMet: BOOL, seat: 80, x: NUM, y: NUM };
 const F_POLICY = { id: ID, name: 80, secondaryEffects: 600, active: BOOL,
   authoritarianWeight: NUM, oligarchicWeight: NUM, egalitarianWeight: NUM };
 
@@ -559,6 +562,14 @@ function cleanTrade(t) {
   return defined({ items, towns });
 }
 
+// Kaartpositie op 1 decimaal, zoals bij world.trade.towns.
+function cleanWorldClans(list) {
+  return pickList(list, MAX_WORLD_CLANS, F_WORLD_CLAN)?.map((c) => {
+    for (const f of ['x', 'y']) if (c[f] !== undefined) c[f] = roundTo(c[f], 1);
+    return c;
+  });
+}
+
 function cleanWorld(w) {
   if (!isObj(w)) return undefined;
   const kingdoms = Array.isArray(w.kingdoms)
@@ -566,7 +577,7 @@ function cleanWorld(w) {
     : undefined;
   return defined({
     kingdoms,
-    clans: pickList(w.clans, MAX_WORLD_CLANS, F_WORLD_CLAN),
+    clans: cleanWorldClans(w.clans),
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
     wanderers: cleanWanderers(w.wanderers),
     trade: cleanTrade(w.trade),

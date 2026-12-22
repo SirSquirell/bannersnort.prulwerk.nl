@@ -33,14 +33,14 @@ namespace BannerSnort
         /// bij OnSessionLaunched en in FlushOnExit, en op true bij het eerste HourlyTick.
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
-        /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade; via
-        /// TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
+        /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
+        /// clans; via TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
-        // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief of
-        // een stad in trade met de StringId van de nederzetting erachter), plus de toernooiprijs die
-        // de speler in een arena zag ("prize:" + townId, zie Tournaments). Alleen in het geheugen,
+        // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief, een
+        // stad in trade of de plek van een clan met de StringId van de nederzetting erachter), plus de
+        // toernooiprijs die de speler in een arena zag ("prize:" + townId, zie Tournaments). Alleen in het geheugen,
         // alleen op de game-thread.
         private static readonly Dictionary<string, JToken> Remembered = new Dictionary<string, JToken>();
 
@@ -2157,11 +2157,51 @@ namespace BannerSnort
         /// </summary>
         private static JToken LastSeenPlace(Hero h)
         {
-            if (h == null) return null;
-            var place = h.LastKnownClosestSettlement ?? h.CurrentSettlement;
-            if (place == null) return null;
-            var name = S(place.Name);
+            return PlaceName(LastSeenSettlement(h));
+        }
+
+        /// <summary>De nederzetting achter LastSeenPlace, zodat naam en positie altijd dezelfde plek zijn.</summary>
+        private static Settlement LastSeenSettlement(Hero h)
+        {
+            return h == null ? null : h.LastKnownClosestSettlement ?? h.CurrentSettlement;
+        }
+
+        private static JToken PlaceName(Settlement place)
+        {
+            var name = place == null ? null : S(place.Name);
             return name == null ? null : (JToken)name;
+        }
+
+        /// <summary>
+        /// Waar je een clan het eerst zoekt: de eerste stad uit Clan.Fiefs (1.5.7: MBReadOnlyList van
+        /// Town), anders het eerste kasteel, anders Clan.HomeSettlement (openbare getter, Settlement).
+        /// Null als er niets is. Aanroepen binnen Try/TryC.
+        /// </summary>
+        private static Settlement SeatOf(Clan c)
+        {
+            var fiefs = c.Fiefs.Where(t => t != null && t.Settlement != null).ToList();
+            var fief = fiefs.FirstOrDefault(t => t.IsTown) ?? fiefs.FirstOrDefault(t => t.IsCastle);
+            return fief != null ? fief.Settlement : c.HomeSettlement;
+        }
+
+        /// <summary>
+        /// x en y van een clan in world.clans: de laatst bekende plek van de leider (dezelfde als
+        /// leaderSettlement), anders de zetel. Altijd de positie van een nederzetting, nooit die van
+        /// de leider of zijn party: dat is meer dan de speler weet. Sleutel per nederzetting, gelijk
+        /// aan world.trade, zodat MapValue nooit de vorige plek van een leider teruggeeft.
+        /// </summary>
+        private static void TryClanPos(JObject o, Clan c)
+        {
+            try
+            {
+                var place = LastSeenSettlement(c.Leader) ?? SeatOf(c);
+                if (place == null || place.StringId == null) return;
+                TryPos(o, "position:" + Id(place.StringId), "world clan position", () => Pos(place.GatePosition) ?? Pos(place.Position));
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field world clan place", e);
+            }
         }
 
         private static int SafeLevel(Hero h)
@@ -2238,6 +2278,7 @@ namespace BannerSnort
                 Log.ErrorOnce("world clans own kingdom", e);
             }
             var defectModel = myKingdom == null ? null : DefectionModelOrNull();
+            var knowModel = KnowModelOrNull();
             var arr = new JArray();
             foreach (var c0 in clans.OrderByDescending(x => SafeStrength(x)).Take(MaxClans))
             {
@@ -2285,6 +2326,20 @@ namespace BannerSnort
                         if (c.Leader == null || c.Kingdom == myKingdom) return null;
                         return defectModel.CanHeroDefectToFaction(c.Leader, myKingdom);
                     });
+                // Sinds 0.7.0, voor elke clan behalve de eigen: of de speler de leider kent
+                // (InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero), zie KnowModelOrNull; via
+                // Try, zodat false ook meegaat), de zetel (SeatOf; de encyclopedie toont de fiefs van
+                // een clan) en x en y (TryClanPos). Grootte: ,"leaderMet":false 18 B,
+                // ,"seat":"Pravend" 17 B (bij 80 tekens 90 B), ,"x":512.3,"y":431.7 20 B (hooguit 22 B).
+                // Rond 55 B per clan, bij 200 clans 11 kB, hooguit 130 B en 26 kB; ruim binnen de
+                // ongeveer 125 kB tot de afkapgrens. Zit in world, dus alleen in de nieuwste sessie.
+                if (c != Clan.PlayerClan)
+                {
+                    if (knowModel != null)
+                        Try(o, "leaderMet", () => c.Leader == null ? null : (JToken)knowModel.DoesPlayerKnowDetailsOf(c.Leader));
+                    TryC(o, "seat", () => PlaceName(SeatOf(c)));
+                    TryClanPos(o, c);
+                }
                 arr.Add(o);
             }
             return arr;
