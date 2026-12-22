@@ -12,6 +12,7 @@ import TableContainer from '@mui/material/TableContainer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { SectionCard, Empty, KV, NUM, toneColor } from './bits.jsx';
+import ShowAll from './ShowAll.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed, txt } from '../format.js';
@@ -106,7 +107,7 @@ export default function MarriageCard() {
   let body;
   if (!list.length) body = <Box sx={{ px: 2, pb: 2 }}><Empty>{v.listed ? T.marriage.none : T.marriage.noList}</Empty></Box>;
   else if (phone) {
-    body = <Box sx={{ borderTop: 1, borderColor: 'divider' }}>{list.map((c, i) => <CandidateCard key={i} c={c} limits={limits} first={i === 0} />)}</Box>;
+    body = <Box sx={{ borderTop: 1, borderColor: 'divider' }}><ShowAll items={list} label={T.marriage.heading}>{(c, i) => <CandidateCard key={i} c={c} limits={limits} first={i === 0} />}</ShowAll></Box>;
   } else {
     // Eigen scrollgebied, focusbaar zodat het ook met het toetsenbord scrolt (zoals de relatietabel).
     body = (

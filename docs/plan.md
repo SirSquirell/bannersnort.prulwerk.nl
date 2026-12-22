@@ -643,6 +643,35 @@ Aannames per speler:
 - de tour is een momentopname van de upload: heren reizen rond. De dichtstbijzijnde stop eerst is niet altijd
   de kortste route in totaal.
 
+## Realm in onderdelen (22 december)
+
+Klacht van Mathijs: Realm scrollde te lang (met zijn upload 15.068 px op 1366 en 31.501 px op 390). Nu staat er
+steeds één onderdeel in beeld:
+
+| Onderdeel | Inhoud | 1366×768 | 390×844 |
+|---|---|---|---|
+| Overview | advies, rijk, besluiten, oorlogen | 1.218 px (1,6 scherm) | 1.935 px (2,3) |
+| War | oorlogsstand, War targets, oorlogen elders, gevangenen | 1.991 px (2,6) | 2.900 px (3,4) |
+| Clans | Clans to invite, tour, Kingdom politics, clans per rijk | 2.331 px (3,0) | 4.058 px (4,8) |
+| People | relaties, huwelijk, notabelen, quests | 1.949 px (2,5) | 3.494 px (4,1) |
+| Policies | wat geldt en wat de site aanraadt | 1.382 px (1,8) | 2.957 px (3,5) |
+
+Zijn upload heeft nog geen posities (mod 0.7.0). Met nagemaakte posities komt de tour erbij: Clans wordt dan
+2.697 px (3,5) en 4.773 px (5,7).
+
+- **`components/Sections.jsx`**: de schakelaar, ook voor andere tabs. Hij plakt onder de kopbalk (niet op een scherm
+  lager dan 480 px) en onthoudt de keuze per tab zolang de pagina open is. Filters en opengeklapte lijsten in
+  een onderdeel beginnen opnieuw als je wisselt.
+- **`components/ShowAll.jsx`**: de eerste rijen en "Show all N" / "Show less"; nooit een knop bij vijf rijen of
+  minder. Standaard 8 rijen; Clans to invite 5 en Kingdom politics 4 per groep, anders werd Clans te hoog. De
+  relatiekaarten op de telefoon gaan per 50 verder: 600 tegelijk is daar traag.
+- Op de telefoon hebben notabelen en clans per rijk geen eigen scrollvak meer.
+- Policies toont dezelfde twee groepen als voorheen (`policyView`). Beleid dat niet geldt en niet wordt
+  aangeraden stond nooit op de kaart en staat er nog steeds niet op.
+
+Aannames per speler: een onderdeel verschijnt alleen als de data ervoor er is. Zonder rijk vallen de kaarten over je
+rijk weg, een oude mod houdt soms alleen Overview over; bij één onderdeel is er geen schakelaar.
+
 ## Mentoren hoofdquest (21 december)
 
 Mod 0.6.1 stuurt optioneel `snapshot.storyHeroes`: `[{ role, name, settlement?, isPrisoner?, isDead? }]`, de pro- en de anti-keizerlijke mentor uit de hoofdquest. De site toont ze onder de questlijst (Now en Plans, "Main quest mentors") en als korte sectie in de briefing (`mentorsView` in `site/src/extras.js`). Aannames:

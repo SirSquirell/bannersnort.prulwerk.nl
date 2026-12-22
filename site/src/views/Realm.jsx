@@ -1,5 +1,4 @@
-// Tab Realm: advies voor je positie, koninkrijk, beleid met oordeel, besluiten, gevangenen,
-// oorlogen, rijkspolitiek, betrekkingen (tabel met filters), notabelen en clans per rijk.
+// Tab Realm in vijf onderdelen: Overview, War, Clans, People en Policies (zie Sections.jsx).
 import { memo, useDeferredValue, useId, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -21,7 +20,7 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton } from '../components/bits.jsx';
+import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
@@ -38,54 +37,71 @@ import { recruitTargets, whereText } from '../recruit.js';
 import RecruitTour from '../components/RecruitTour.jsx';
 import WarTargets from '../components/WarTargets.jsx';
 import { traitText, traitList, traitsByName } from '../traits.js';
+import { captivesView, marriageView, issuesView } from '../extras.js';
+import { warTargets } from '../wartargets.js';
+import Sections from '../components/Sections.jsx';
+import ShowAll from '../components/ShowAll.jsx';
 
 const mark = (
   <WarnIcon sx={{ fontSize: 18, color: 'warning.main', flexShrink: 0 }} aria-label={T.realm.open} />
 );
 const ROLE_LABEL = { ruler: T.realm.ruler, vassal: T.realm.vassal, mercenary: T.realm.mercenary, none: null };
 
+// Vijf onderdelen, steeds één in beeld (22 december: alles onder elkaar was bijna twintig schermen).
+// Een onderdeel waar deze speler niets te zien heeft (geen rijk, oude mod) staat niet in de schakelaar.
 export default function Realm() {
   const { snap } = useApp();
+  const P = T.realm.parts;
+  const rel = obj(snap.relations);
+  const ws = warStatusView(snap);
+  const hasWar = Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).hasPairs || has(snap.prisonerHeroes)
+    || Boolean(captivesView(snap)) || Boolean(warTargets(snap));
+  const hasClans = arr(obj(snap.world).clans).some((c) => str(c.name));
+  const hasPeople = has(snap.relations) || Boolean(marriageView(snap)) || Boolean(issuesView(snap));
+  return (
+    <Sections id="realm" label={P.label} sections={[
+      { key: 'overview', label: P.overview, content: <OverviewPart snap={snap} /> },
+      hasWar ? { key: 'war', label: P.war, content: <WarPart snap={snap} /> } : null,
+      hasClans ? { key: 'clans', label: P.clans, content: <ClansPart snap={snap} /> } : null,
+      hasPeople ? { key: 'people', label: P.people, content: <PeoplePart snap={snap} rel={rel} /> } : null,
+      hasPolicies(snap) ? { key: 'policies', label: P.policies, content: <PoliciesCard snap={snap} /> } : null,
+    ]} />
+  );
+}
+
+// useFlexGap in elk onderdeel: zonder zet Stack de marge van elk kind op 0, ook de negatieve marge van
+// Grid, en schuift het raster 16 pixels naar rechts. Twee kolommen pas vanaf lg (1200 breed): daaronder
+// staat links de navigatie en blijft er maar 650-940 pixels over.
+function OverviewPart({ snap }) {
   const wi = warInfo(snap);
   const k = wi.kingdom;
   const kname = wi.kname; // tekst of null; een object als naam telt als geen koninkrijk
   const decisions = strs(snap.decisions);
-  const prisoners = arr(snap.prisonerHeroes);
   const role = playerRole(snap);
   const strong = (r) => isNum(r.strength) && isNum(k.strength) && r.strength > k.strength * 1.25;
   const rows = (kname ? [{ name: T.realm.you(kname), ruler: k.ruler, fiefs: k.fiefs, strength: k.strength, armies: k.armies, own: true }] : []).concat(wi.mine);
   const tips = advice(snap);
-  const rel = obj(snap.relations);
-  const world = obj(snap.world);
-
   return (
-    // useFlexGap: zonder zet Stack de marge van elk kind op 0, ook de negatieve marge van Grid, en
-    // schuift het raster 16 pixels naar rechts buiten de kaart ernaast (zichtbaar tot 5 december).
     <Stack spacing={2} useFlexGap>
       {tips.length ? <AdviceCard tips={tips} /> : null}
-
-      {/* Opbouw (5 december). Twee kolommen pas vanaf lg (1200 breed): daaronder staat links de
-          navigatie en blijft er maar 650-940 pixels over, te smal voor beleid naast het rijk.
-          De volgorde werkt in twee kolommen en in één: links het rijk, de besluiten en de oorlogen
-          (kort, en de wereld in één oogopslag), rechts het lange beleid en de gevangenen. Op de
-          telefoon komen ze in die volgorde onder elkaar. Daarna de relatietabel over de volle
-          breedte: die heeft de ruimte nodig en is het meest gebruikte deel van de tab. */}
       <Grid container spacing={2} alignItems="flex-start">
         <Grid item xs={12} lg={5}>
+          <SectionCard title={kname || T.realm.noKingdom} titleId="card-kingdom"
+            subheader={kname ? [ROLE_LABEL[role], str(k.ruler) ? T.realm.ruledBy(k.ruler) : null].filter(Boolean).join(' · ') : null}>
+            {kname ? (
+              <KV rows={[
+                [T.realm.ruler, txt(k.ruler)],
+                str(k.rulingClan) ? [T.realm.rulingClan, k.rulingClan] : null,
+                [T.realm.clans, n(k.clans)],
+                [T.realm.fiefs, n(k.fiefs)],
+                [T.realm.strength, n(k.strength)],
+                [T.realm.armies, n(k.armies)],
+              ]} />
+            ) : <Empty>{T.realm.noKingdomText}</Empty>}
+          </SectionCard>
+        </Grid>
+        <Grid item xs={12} lg={7}>
           <Stack spacing={2}>
-            <SectionCard title={kname || T.realm.noKingdom} titleId="card-kingdom"
-              subheader={kname ? [ROLE_LABEL[role], str(k.ruler) ? T.realm.ruledBy(k.ruler) : null].filter(Boolean).join(' · ') : null}>
-              {kname ? (
-                <KV rows={[
-                  [T.realm.ruler, txt(k.ruler)],
-                  str(k.rulingClan) ? [T.realm.rulingClan, k.rulingClan] : null,
-                  [T.realm.clans, n(k.clans)],
-                  [T.realm.fiefs, n(k.fiefs)],
-                  [T.realm.strength, n(k.strength)],
-                  [T.realm.armies, n(k.armies)],
-                ]} />
-              ) : <Empty>{T.realm.noKingdomText}</Empty>}
-            </SectionCard>
             {kname || decisions.length ? (
               <SectionCard title={T.realm.decisions} titleId="card-decisions">
                 {has(snap.decisions) ? <Lines items={decisions.map((d, i) => ({ key: i, main: d, icon: mark }))} empty={T.realm.noDecisions} /> : <Empty />}
@@ -125,44 +141,74 @@ export default function Realm() {
                 </TableContainer>
               ) : <Empty>{kname ? T.realm.atPeace(kname) : T.realm.noWars}</Empty>}
             </SectionCard>
-            <SectionCard title={T.realm.warsElsewhere} titleId="card-elsewhere">
-              {wi.hasPairs ? <Lines items={wi.others.map((w, i) => ({ key: i, main: `${w.a} – ${w.b}` }))} empty={T.realm.noOtherWars} /> : <Empty />}
-            </SectionCard>
-          </Stack>
-        </Grid>
-        <Grid item xs={12} lg={7}>
-          <Stack spacing={2}>
-            <PoliciesCard snap={snap} kname={kname} />
-            <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
-              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction), right: isNum(p.ransom) && p.ransom > 0 ? n(p.ransom) : null, rightSub: isNum(p.ransom) && p.ransom > 0 ? T.realm.ransomLabel : null }))} empty={T.realm.noPrisoners} /> : <Empty />}
-            </SectionCard>
-            <CaptivesCard />
           </Stack>
         </Grid>
       </Grid>
+    </Stack>
+  );
+}
 
+function WarPart({ snap }) {
+  const wi = warInfo(snap);
+  const prisoners = arr(snap.prisonerHeroes);
+  return (
+    <Stack spacing={2} useFlexGap>
       <WarStatusCard snap={snap} />
-
       <WarTargets snap={snap} />
+      <Grid container spacing={2} alignItems="flex-start">
+        <Grid item xs={12} lg={5}>
+          <Stack spacing={2}>
+            <SectionCard title={T.realm.warsElsewhere} titleId="card-elsewhere">
+              {wi.hasPairs ? <Lines items={wi.others.map((w, i) => ({ key: i, main: `${w.a} – ${w.b}` }))} empty={T.realm.noOtherWars} /> : <Empty />}
+            </SectionCard>
+            <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
+              {has(snap.prisonerHeroes) ? <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction), right: isNum(p.ransom) && p.ransom > 0 ? n(p.ransom) : null, rightSub: isNum(p.ransom) && p.ransom > 0 ? T.realm.ransomLabel : null }))} empty={T.realm.noPrisoners} /> : <Empty />}
+            </SectionCard>
+          </Stack>
+        </Grid>
+        <Grid item xs={12} lg={7}><CaptivesCard /></Grid>
+      </Grid>
+    </Stack>
+  );
+}
 
-      <PoliticsCard snap={snap} />
-
+// Vanaf lg staat Kingdom politics (hoog) naast de tour en de clans per rijk; daaronder alles onder elkaar.
+function ClansPart({ snap }) {
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
+  const politics = useMemo(() => Boolean(kingdomPolitics(snap)), [snap]);
+  return (
+    <Stack spacing={2} useFlexGap>
       <RecruitCard snap={snap} />
-
-      <RecruitTour snap={snap} />
-
-      {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
-
-      <MarriageCard />
-
-      {Array.isArray(rel.notables) || Array.isArray(world.clans) ? (
+      {wide && politics ? (
         <Grid container spacing={2} alignItems="flex-start">
-          {Array.isArray(rel.notables) ? <Grid item xs={12} lg={5}><NotablesCard notables={arr(rel.notables)} /></Grid> : null}
-          {Array.isArray(world.clans) ? <Grid item xs={12} lg={Array.isArray(rel.notables) ? 7 : 12}><ClansCard snap={snap} /></Grid> : null}
+          <Grid item xs={7}><PoliticsCard snap={snap} /></Grid>
+          <Grid item xs={5}><Stack spacing={2}><RecruitTour snap={snap} /><ClansCard snap={snap} /></Stack></Grid>
+        </Grid>
+      ) : (
+        <>
+          <RecruitTour snap={snap} />
+          <PoliticsCard snap={snap} />
+          <ClansCard snap={snap} />
+        </>
+      )}
+    </Stack>
+  );
+}
+
+function PeoplePart({ snap, rel }) {
+  const notables = Array.isArray(rel.notables);
+  const issues = Boolean(issuesView(snap));
+  return (
+    <Stack spacing={2} useFlexGap>
+      {Array.isArray(rel.lords) ? <RelationsTable snap={snap} /> : <OldRelations snap={snap} />}
+      <MarriageCard />
+      {notables || issues ? (
+        <Grid container spacing={2} alignItems="flex-start">
+          {notables ? <Grid item xs={12} lg={issues ? 5 : 12}><NotablesCard notables={arr(rel.notables)} /></Grid> : null}
+          {issues ? <Grid item xs={12} lg={notables ? 7 : 12}><IssuesCard /></Grid> : null}
         </Grid>
       ) : null}
-
-      <IssuesCard />
     </Stack>
   );
 }
@@ -265,7 +311,6 @@ function ScoreChip({ rating }) {
 }
 
 function PolicyRow({ p, first, right }) {
-  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const id = useId(); // geen id uit de data in het DOM
   return (
@@ -285,11 +330,11 @@ function PolicyRow({ p, first, right }) {
       {p.effects.length ? (
         <>
           <Button size="small" color="inherit" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={id}
-            endIcon={<ExpandIcon sx={{ transform: open ? 'rotate(180deg)' : 'none', transition: theme.transitions.create('transform') }} />}
-            sx={{ mt: 0.5, ml: -1, color: 'text.secondary' }}>
+            endIcon={<ExpandIcon sx={{ transform: open ? 'rotate(180deg)' : 'none' }} />}
+            sx={{ mt: 0.5, ml: -1, color: 'text.secondary', '@media (pointer: coarse)': { minHeight: 44 } }}>
             {open ? T.policy.hideText : T.policy.gameText}
           </Button>
-          <Collapse in={open} id={id}>
+          <Collapse in={open} id={id} timeout={0}>
             <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
               {p.effects.map((e, i) => <Typography component="li" variant="caption" key={i} sx={{ overflowWrap: 'anywhere' }}>{e}</Typography>)}
             </Box>
@@ -300,20 +345,26 @@ function PolicyRow({ p, first, right }) {
   );
 }
 
-function PoliciesCard({ snap, kname }) {
+// Of er iets over beleid te tonen is: met oordeel (policyInfo), of van een oude mod alleen de namen.
+function hasPolicies(snap) {
+  const pv = policyView(snap);
+  if (pv) return pv.role !== 'none' || pv.active.length > 0;
+  return has(snap.policies) && (Boolean(warInfo(snap).kname) || strs(snap.policies).length > 0);
+}
+
+// Wat geldt en wat de site aanraadt (policyView), vanaf lg naast elkaar en elk met de eerste acht.
+function PoliciesCard({ snap }) {
   const pv = policyView(snap);
   const policies = strs(snap.policies);
   // Oude mod: alleen namen.
   if (!pv) {
-    if (!kname && !policies.length) return null;
     return (
       <SectionCard title={T.realm.policies} subheader={policies.length ? n(policies.length) : null} titleId="card-policies">
-        {has(snap.policies) ? <Lines items={policies.map((p, i) => ({ key: i, main: p }))} empty={T.realm.noPolicies} /> : <Empty />}
+        <Lines items={policies.map((p, i) => ({ key: i, main: p }))} empty={T.realm.noPolicies} />
       </SectionCard>
     );
   }
   const rated = pv.role !== 'none';
-  if (!rated && !pv.active.length) return null;
   const voter = pv.role === 'ruler' || pv.role === 'vassal';
   const inf = influenceInfo(snap);
   const costBox = (
@@ -331,18 +382,26 @@ function PoliciesCard({ snap, kname }) {
   return (
     <SectionCard title={T.realm.policies} subheader={rated ? T.policy.sub(T.policy.roles[pv.role]) : null} titleId="card-policies">
       {!rated ? <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{T.policy.noRole}</Typography> : null}
-      <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.policy.active}</Typography>
-      {pv.active.length
-        ? pv.active.map((p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: rated }} first={i === 0} />)
-        : <Empty>{T.policy.noActive}</Empty>}
-      {rated ? (
-        <>
-          <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block', mt: 2 }}>{T.policy.worth}</Typography>
-          {!voter ? <Empty>{T.policy.mercNote}</Empty> : pv.worth.length
-            ? pv.worth.map((p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: true }} first={i === 0} right={costBox} />)
-            : <Empty>{T.policy.worthNone}</Empty>}
-        </>
-      ) : null}
+      <Box sx={{ display: 'grid', columnGap: 4, rowGap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: rated ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)' } }}>
+        <Box>
+          <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.policy.active}</Typography>
+          {pv.active.length ? (
+            <ShowAll items={pv.active} label={T.policy.active} px={0}>
+              {(p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: rated }} first={i === 0} />}
+            </ShowAll>
+          ) : <Empty>{T.policy.noActive}</Empty>}
+        </Box>
+        {rated ? (
+          <Box>
+            <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.policy.worth}</Typography>
+            {!voter ? <Empty>{T.policy.mercNote}</Empty> : pv.worth.length ? (
+              <ShowAll items={pv.worth} label={T.policy.worth} px={0}>
+                {(p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: true }} first={i === 0} right={costBox} />}
+              </ShowAll>
+            ) : <Empty>{T.policy.worthNone}</Empty>}
+          </Box>
+        ) : null}
+      </Box>
     </SectionCard>
   );
 }
@@ -433,7 +492,6 @@ const COLS = {
 //   telefoon staat hij als "seen near X" onder de naam; in de tooltip van de naam altijd.
 const WIDE = ['name', 'clan', 'kingdom', 'relation', 'leader', 'war', 'opinion'];
 const MID = ['name', 'clan', 'relation', 'war', 'opinion'];
-const PHONE_PAGE = 50; // kaarten per keer op de telefoon: 600 kaarten tegelijk zijn traag en eindeloos
 
 function sortRows(rows, col, dir) {
   const c = COLS[col] || COLS.relation;
@@ -517,7 +575,7 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen }) {
     !wide && str(x.settlement) ? T.rel.seenShort(x.settlement) : null].filter(Boolean).join(' · ');
   return (
     <TableRow hover>
-      <TableCell sx={{ minWidth: 150 }}>
+      <TableCell component="th" scope="row" sx={{ minWidth: seen ? 140 : 150 }}>
         <Tooltip title={<LordSummary x={x} limits={limits} />} placement="right-start" enterDelay={400} enterNextDelay={200} describeChild>
           <Box component="span" tabIndex={0} sx={nameSx}>{x.name}</Box>
         </Tooltip>
@@ -526,9 +584,9 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen }) {
       {age ? <TableCell align="right" sx={NUM}>{isNum(x.age) ? n(x.age) : T.dash}</TableCell> : null}
       {wide ? (
         <>
-          <TableCell><Clip text={txt(x.clan)} max={{ lg: seen ? 140 : 170, xl: 260 }} /></TableCell>
-          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: seen ? 140 : 170, xl: 260 }} /></TableCell>
-          {seen ? <TableCell><Clip text={txt(x.settlement)} max={{ lg: 120, xl: 220 }} /></TableCell> : null}
+          <TableCell><Clip text={txt(x.clan)} max={{ lg: seen ? 120 : 170, xl: 260 }} /></TableCell>
+          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: seen ? 120 : 170, xl: 260 }} /></TableCell>
+          {seen ? <TableCell><Clip text={txt(x.settlement)} max={{ lg: 105, xl: 220 }} /></TableCell> : null}
         </>
       ) : (
         <TableCell>
@@ -549,7 +607,7 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen }) {
         </Typography>
       </TableCell>
       {traits ? (
-        <TableCell sx={{ maxWidth: 132 }}>
+        <TableCell sx={{ minWidth: 124, maxWidth: 132 }}>
           <Typography variant="caption" component="div" color={traitList(x.traits).length ? 'text.primary' : 'text.secondary'} sx={NUM}>{traitText(x.traits, { short: true }) || T.dash}</Typography>
         </TableCell>
       ) : null}
@@ -591,6 +649,7 @@ function RelationsTable({ snap }) {
   const anyTraits = useMemo(() => lords.some((x) => traitList(x.traits).length), [lords]);
   const anyAge = useMemo(() => lords.some((x) => isNum(x.age)), [lords]);
   const anySeen = useMemo(() => lords.some((x) => str(x.settlement)), [lords]);
+  const few = lords.length <= 5; // dan geen filters of sortering: alles staat al in beeld
   const [ageFrom, setAgeFrom] = useState('');
   const [ageTo, setAgeTo] = useState('');
   const [q, setQ] = useState('');
@@ -600,7 +659,6 @@ function RelationsTable({ snap }) {
   const [leaders, setLeaders] = useState(false);
   const [war, setWar] = useState(false);
   const [sort, setSort] = useState({ col: 'relation', dir: 'desc' });
-  const [limit, setLimit] = useState(PHONE_PAGE);
   const [copied, setCopied] = useState('');
   const [fallback, setFallback] = useState('');
 
@@ -650,43 +708,45 @@ function RelationsTable({ snap }) {
   const field = { flex: { xs: '1 1 140px', sm: '0 1 auto' } };
 
   return (
-    <SectionCard title={T.realm.relations} subheader={counts} noPad titleId="card-relations">
-      <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1, pt: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-        <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)} placeholder={anySeen ? T.rel.searchSeen : T.rel.search}
-          inputProps={{ 'aria-label': anySeen ? T.rel.searchSeen : T.rel.search, maxLength: 60 }} sx={{ flex: { xs: '1 1 100%', sm: '0 1 240px' }, minWidth: { sm: 200 } }} />
-        <TextField select size="small" label={T.rel.kingdom} value={kingdom} onChange={(e) => setKingdom(e.target.value)} sx={{ ...field, minWidth: 150 }}>
-          <MenuItem value="*">{T.rel.allKingdoms}</MenuItem>
-          {kingdoms.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
-        </TextField>
-        {limits ? (
-          <TextField select size="small" label={T.rel.standing} value={stand} onChange={(e) => setStand(e.target.value)} sx={{ ...field, minWidth: 120 }}>
-            <MenuItem value="all">{T.rel.all}</MenuItem>
-            <MenuItem value="friend">{T.rel.friend}</MenuItem>
-            <MenuItem value="neutral">{T.rel.neutral}</MenuItem>
-            <MenuItem value="enemy">{T.rel.enemy}</MenuItem>
+    <SectionCard title={T.realm.relations} subheader={counts} noPad titleId="card-relations" sx={TOUCH}>
+      {few ? null : (
+        <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1, pt: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+          <TextField size="small" value={q} onChange={(e) => setQ(e.target.value)} placeholder={anySeen ? T.rel.searchSeen : T.rel.search}
+            inputProps={{ 'aria-label': anySeen ? T.rel.searchSeen : T.rel.search, maxLength: 60 }} sx={{ flex: { xs: '1 1 100%', sm: '0 1 240px' }, minWidth: { sm: 200 } }} />
+          <TextField select size="small" label={T.rel.kingdom} value={kingdom} onChange={(e) => setKingdom(e.target.value)} sx={{ ...field, minWidth: 150 }}>
+            <MenuItem value="*">{T.rel.allKingdoms}</MenuItem>
+            {kingdoms.map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
           </TextField>
-        ) : null}
-        {anyAge ? (
-          <>
-            <TextField size="small" label={T.rel.ageFrom} value={ageFrom} onChange={(e) => setAgeFrom(e.target.value)}
-              inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
-            <TextField size="small" label={T.rel.ageTo} value={ageTo} onChange={(e) => setAgeTo(e.target.value)}
-              inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
-          </>
-        ) : null}
-        {phone ? (
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
-            <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
-              {Object.keys(COLS).filter((id) => !COLS[id].nosort && (id !== 'age' || anyAge) && (id !== 'seen' || anySeen)).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+          {limits ? (
+            <TextField select size="small" label={T.rel.standing} value={stand} onChange={(e) => setStand(e.target.value)} sx={{ ...field, minWidth: 120 }}>
+              <MenuItem value="all">{T.rel.all}</MenuItem>
+              <MenuItem value="friend">{T.rel.friend}</MenuItem>
+              <MenuItem value="neutral">{T.rel.neutral}</MenuItem>
+              <MenuItem value="enemy">{T.rel.enemy}</MenuItem>
             </TextField>
-            <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
-              <ReverseIcon />
-            </IconButton>
-          </Stack>
-        ) : null}
-        <Toggle on={leaders} onClick={() => setLeaders((v) => !v)} label={T.rel.leadersOnly} />
-        <Toggle on={war} onClick={() => setWar((v) => !v)} label={T.rel.atWarOnly} />
-      </Stack>
+          ) : null}
+          {anyAge ? (
+            <>
+              <TextField size="small" label={T.rel.ageFrom} value={ageFrom} onChange={(e) => setAgeFrom(e.target.value)}
+                inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
+              <TextField size="small" label={T.rel.ageTo} value={ageTo} onChange={(e) => setAgeTo(e.target.value)}
+                inputProps={{ inputMode: 'numeric', maxLength: 3 }} sx={{ ...field, minWidth: 90, maxWidth: { sm: 110 } }} />
+            </>
+          ) : null}
+          {phone ? (
+            <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flex: '1 1 100%' }}>
+              <TextField select size="small" label={T.rel.sortLabel} value={sort.col} onChange={(e) => setSort({ col: e.target.value, dir: defaultDir(e.target.value) })} sx={{ flex: 1 }}>
+                {Object.keys(COLS).filter((id) => !COLS[id].nosort && (id !== 'age' || anyAge) && (id !== 'seen' || anySeen)).map((id) => <MenuItem key={id} value={id}>{COLS[id].label}</MenuItem>)}
+              </TextField>
+              <IconButton onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))} aria-label={T.rel.reverse}>
+                <ReverseIcon />
+              </IconButton>
+            </Stack>
+          ) : null}
+          <Toggle on={leaders} onClick={() => setLeaders((v) => !v)} label={T.rel.leadersOnly} />
+          <Toggle on={war} onClick={() => setWar((v) => !v)} label={T.rel.atWarOnly} />
+        </Stack>
+      )}
       <Stack direction="row" spacing={1} useFlexGap sx={{ px: 2, pb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography variant="caption" color="text.secondary" role="status" sx={{ ...NUM, mr: 'auto' }}>{T.rel.sub(n(shown.length), n(lords.length))}</Typography>
         <Typography variant="caption" color="text.secondary" role="status">{copied}</Typography>
@@ -695,16 +755,12 @@ function RelationsTable({ snap }) {
       </Stack>
 
       {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noMatch}</Empty></Box> : phone ? (
-        // Telefoon: geen eigen scrollgebied (dat vangt de duim), maar per 50 kaarten.
+        // Telefoon: geen eigen scrollgebied (dat vangt de duim), maar de eerste acht en een knop. Per 50:
+        // 600 kaarten tegelijk zijn traag.
         <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
-          {shown.slice(0, limit).map((x, i) => <LordCard key={i} x={x} limits={limits} first={i === 0} />)}
-          {shown.length > limit ? (
-            <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-              <SmallButton fullWidth onClick={() => setLimit((v) => v + PHONE_PAGE)} sx={{ borderColor: 'border.main', minHeight: 44 }}>
-                {T.rel.showMore(n(Math.min(PHONE_PAGE, shown.length - limit)), n(shown.length - limit))}
-              </SmallButton>
-            </Box>
-          ) : null}
+          <ShowAll items={shown} step={50} label={T.realm.relations}>
+            {(x, i) => <LordCard key={i} x={x} limits={limits} first={i === 0} />}
+          </ShowAll>
         </Box>
       ) : (
         // Tablet en breder: een echte tabel met vaste kop in een eigen scrollgebied, hooguit 70% van
@@ -713,11 +769,11 @@ function RelationsTable({ snap }) {
         <TableContainer tabIndex={0} role="region" aria-label={T.rel.scrollLabel}
           sx={(t) => ({ maxHeight: 'min(70vh, 760px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
           <Table stickyHeader size="small" aria-labelledby="card-relations"
-            sx={{ '& th, & td': { px: tight ? 1 : 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: wide ? 'nowrap' : 'normal' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
+            sx={{ '& th, & td': { px: tight ? 1 : 1.5, py: 1 }, '& thead th': { bgcolor: 'background.paper', whiteSpace: wide && !tight ? 'nowrap' : 'normal' }, '& tbody tr:last-child > *': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
-                {cols.map((id) => (COLS[id].nosort ? (
-                  <TableCell key={id}><HeadTip label={headLabel(id)} tip={headTip(id)} /></TableCell>
+                {cols.map((id) => (COLS[id].nosort || few ? (
+                  <TableCell key={id} align={COLS[id].num ? 'right' : 'left'}><HeadTip label={headLabel(id)} tip={headTip(id)} /></TableCell>
                 ) : (
                   <TableCell key={id} align={COLS[id].num ? 'right' : 'left'} sortDirection={sort.col === id ? sort.dir : false}>
                     <Tooltip title={headTip(id)} placement="top" enterDelay={300} describeChild>
@@ -761,6 +817,9 @@ function HeadTip({ label, tip }) {
 // Relatie met de vorst zoals in de relatietabel: alleen onder 0 een waarschuwingskleur. Groen zou
 // hier lezen als "goed voor jou", en een vriend van de vorst is dat juist niet.
 const rulerTone = (v, fallback) => (isNum(v) && v < 0 ? 'warning.main' : fallback);
+
+const POLITICS_FIRST = 4; // per groep: vier groepen onder elkaar worden anders te hoog
+const RECRUIT_FIRST = 5; // per groep: met drie groepen en de tour eronder bleef acht te hoog
 
 const clanSub = (c, ruling) => [str(c.leader), c.name === ruling ? T.politics.rulingClan : null, yes(c.isMercenary) ? T.politics.mercenary : null].filter(Boolean).join(' · ');
 // Karaktertrekken van de leider, kort; gevonden op naam in relations.lords (world.clans heeft alleen de naam).
@@ -822,7 +881,7 @@ function PoliticsCard({ snap }) {
           {groups.map((g) => (
             <Box key={g.key} component="section" aria-label={P.groups[g.key]}>
               <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><GroupHead g={g} /></Box>
-              {g.clans.length ? g.clans.map((c, i) => (
+              {g.clans.length ? <ShowAll items={g.clans} first={POLITICS_FIRST} label={P.groups[g.key]}>{(c, i) => (
                 <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
@@ -842,14 +901,14 @@ function PoliticsCard({ snap }) {
                     ) : null}
                   </Box>
                 </Stack>
-              )) : <Box sx={{ px: 2, pb: 1 }}><Empty>{P.none}</Empty></Box>}
+              )}</ShowAll> : <Box sx={{ px: 2, pb: 1 }}><Empty>{P.none}</Empty></Box>}
             </Box>
           ))}
         </Box>
       ) : (
         <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
           <Table size="small" aria-labelledby="card-politics"
-            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child td': { borderBottom: 0 } }}>
+            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child > *': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
                 {cols.map((id) => (
@@ -864,12 +923,13 @@ function PoliticsCard({ snap }) {
                 <TableRow>
                   <TableCell component="th" scope="colgroup" colSpan={cols.length} sx={{ pt: 2 }}><GroupHead g={g} /></TableCell>
                 </TableRow>
-                {g.clans.length ? g.clans.map((c, i) => (
+                {g.clans.length ? <ShowAll items={g.clans} first={POLITICS_FIRST} label={P.groups[g.key]} colSpan={cols.length}>{(c, i) => (
                   <TableRow key={i} hover>
-                    <TableCell sx={{ minWidth: 160 }}>
+                    <TableCell component="th" scope="row" sx={{ minWidth: 160 }}>
                       <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
-                      {clanSub(c, p.rulingClan) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{clanSub(c, p.rulingClan)}</Typography> : null}
-                      {leaderTraits(c, byName) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{leaderTraits(c, byName)}</Typography> : null}
+                      <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
+                        {[clanSub(c, p.rulingClan), leaderTraits(c, byName)].filter(Boolean).join(' · ')}
+                      </Typography>
                     </TableCell>
                     <TableCell align="right" sx={NUM}>{n(c.tier)}</TableCell>
                     <TableCell align="right" sx={NUM}>{n(c.strength)}</TableCell>
@@ -882,7 +942,7 @@ function PoliticsCard({ snap }) {
                       </TableCell>
                     ) : null}
                   </TableRow>
-                )) : (
+                )}</ShowAll> : (
                   <TableRow><TableCell colSpan={cols.length}><Typography variant="body2" color="text.secondary">{P.none}</Typography></TableCell></TableRow>
                 )}
               </TableBody>
@@ -924,13 +984,16 @@ function AtWar() {
 function RecruitCard({ snap }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
+  const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const r = useMemo(() => recruitTargets(snap), [snap]);
   const byName = useMemo(() => traitsByName(obj(snap.relations).lords), [snap]);
   if (!r) return null;
   const R = T.recruit;
   const limits = r.limits;
-  const cols = ['clan', 'talk', 'you', 'ruler', 'where'];
-  const tip = (id) => (id === 'you' ? R.tip.you(limits) : id === 'clan' || id === 'talk' ? R.tip[id](r.hasDefect) : id === 'where' ? R.tip.where(r.hasSeats) : R.tip[id]);
+  // De controle van het spel krijgt vanaf lg een eigen kolom; smaller staat hij onder de leider.
+  const check = r.hasDefect && wide;
+  const cols = ['clan', 'talk', check ? 'check' : null, 'you', 'ruler', 'where'].filter(Boolean);
+  const tip = (id) => (id === 'you' ? R.tip.you(limits) : id === 'clan' ? R.tip.clan(r.hasDefect) : id === 'talk' ? R.tip.talk(r.hasDefect && !check) : id === 'where' ? R.tip.where(r.hasSeats) : R.tip[id]);
   const traits = (c) => leaderTraits(c, byName);
 
   return (
@@ -946,7 +1009,7 @@ function RecruitCard({ snap }) {
           {r.groups.map((g) => (
             <Box key={g.key} component="section" aria-label={R.groups[g.key]}>
               <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><RecruitGroupHead g={g} /></Box>
-              {g.clans.map((c, i) => (
+              <ShowAll items={g.clans} first={RECRUIT_FIRST} label={R.groups[g.key]}>{(c, i) => (
                 <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
@@ -968,14 +1031,14 @@ function RecruitCard({ snap }) {
                     ) : null}
                   </Box>
                 </Stack>
-              ))}
+              )}</ShowAll>
             </Box>
           ))}
         </Box>
       ) : (
         <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
           <Table size="small" aria-labelledby="card-recruit"
-            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child td': { borderBottom: 0 } }}>
+            sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody:last-of-type tr:last-child > *': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
                 {cols.map((id) => (
@@ -990,18 +1053,24 @@ function RecruitCard({ snap }) {
                 <TableRow>
                   <TableCell component="th" scope="colgroup" colSpan={cols.length} sx={{ pt: 2 }}><RecruitGroupHead g={g} /></TableCell>
                 </TableRow>
-                {g.clans.map((c, i) => (
+                <ShowAll items={g.clans} first={RECRUIT_FIRST} label={R.groups[g.key]} colSpan={cols.length}>{(c, i) => (
                   <TableRow key={i} hover>
-                    <TableCell sx={{ minWidth: 160 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+                    <TableCell component="th" scope="row" sx={{ minWidth: 160 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
+                        {c.name}{c.atWar ? <Typography variant="caption" component="span" sx={{ color: toneColor('down'), fontWeight: 500 }}> · {R.atWar}</Typography> : null}
+                      </Typography>
                       {recruitSub(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{recruitSub(c)}</Typography> : null}
-                      {c.atWar ? <AtWar /> : null}
                     </TableCell>
                     <TableCell sx={{ minWidth: 120 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(c.leader)}</Typography>
                       {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
-                      <DefectLine v={c.canDefect} />
+                      {check ? null : <DefectLine v={c.canDefect} />}
                     </TableCell>
+                    {check ? (
+                      <TableCell>
+                        <Typography variant="body2" color={c.canDefect ? 'text.primary' : 'text.secondary'}>{c.canDefect === null ? T.dash : c.canDefect ? R.checkYes : R.checkNo}</Typography>
+                      </TableCell>
+                    ) : null}
                     <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} /></TableCell>
                     <TableCell align="right">
                       <Typography variant="body2" sx={NUM} color={g.key === 'vassals' ? 'text.primary' : 'text.secondary'}>
@@ -1012,7 +1081,7 @@ function RecruitCard({ snap }) {
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={c.prisoner ? 'warning.main' : c.place ? 'text.primary' : 'text.secondary'}>{whereText(c) || T.dash}</Typography>
                     </TableCell>
                   </TableRow>
-                ))}
+                )}</ShowAll>
               </TableBody>
             ))}
           </Table>
@@ -1025,6 +1094,8 @@ function RecruitCard({ snap }) {
 /* ---------------------------------------------------------------- notabelen */
 
 function NotablesCard({ notables }) {
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const list = notables.filter((x) => str(x.name)).slice().sort((a, b) =>
     String(a.settlement || '').localeCompare(String(b.settlement || '')) || (isNum(b.power) ? b.power : 0) - (isNum(a.power) ? a.power : 0));
   // De kolom Recruits alleen als de mod rekruten meestuurt (oudere uploads hebben ze niet).
@@ -1032,8 +1103,9 @@ function NotablesCard({ notables }) {
   return (
     <SectionCard title={T.rel.notables} subheader={T.rel.notablesSub} noPad titleId="card-notables">
       {list.length ? (
-        <TableContainer sx={{ maxHeight: '70vh' }}>
-          <Table stickyHeader>
+        // Op de telefoon geen eigen scrollgebied, maar de eerste acht en een knop.
+        <TableContainer sx={{ maxHeight: phone ? undefined : '70vh' }}>
+          <Table stickyHeader={!phone} size="small" aria-labelledby="card-notables" sx={{ '& th, & td': { px: 1.5, py: 1 }, '& thead th': { bgcolor: 'background.paper' } }}>
             <TableHead>
               <TableRow>
                 <TableCell>{T.rel.notable}</TableCell>
@@ -1042,9 +1114,9 @@ function NotablesCard({ notables }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {list.map((x, i) => (
-                <TableRow key={i} sx={{ '&:last-child td': { borderBottom: 0 } }}>
-                  <TableCell>
+              <ShowAll items={list} first={phone ? 8 : Infinity} label={T.rel.notables} colSpan={anyRecruits ? 3 : 2}>{(x, i) => (
+                <TableRow key={i} hover sx={{ '&:last-child > *': { borderBottom: 0 } }}>
+                  <TableCell component="th" scope="row">
                     <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
                     <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
                       {[str(x.settlement), words(x.occupation), isNum(x.power) ? `${T.rel.power} ${n(x.power)}` : null].filter(Boolean).join(' · ')}
@@ -1057,7 +1129,7 @@ function NotablesCard({ notables }) {
                   </TableCell>
                   {anyRecruits ? <TableCell align="right"><RecruitCell x={x} /></TableCell> : null}
                 </TableRow>
-              ))}
+              )}</ShowAll>
             </TableBody>
           </Table>
         </TableContainer>
@@ -1069,6 +1141,8 @@ function NotablesCard({ notables }) {
 /* ---------------------------------------------------------------- clans per rijk */
 
 function ClansCard({ snap }) {
+  const theme = useTheme();
+  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const world = obj(snap.world);
   const myKid = str(obj(snap.clan).kingdomId);
   const kingdoms = arr(world.kingdoms);
@@ -1088,54 +1162,64 @@ function ClansCard({ snap }) {
     return (isNum(kOf(b).strength) ? kOf(b).strength : 0) - (isNum(kOf(a).strength) ? kOf(a).strength : 0);
   });
 
+  // Eén lijst, met de kop van het rijk bij de eerste clan. Zo telt "Show all" over de rijken heen.
+  const list = order.flatMap((key) => groups.get(key).map((c, i) => ({ c, key, head: i === 0 })));
+
   return (
     <SectionCard title={T.rel.clansByKingdom} subheader={T.rel.clansSub} noPad titleId="card-clans">
-      <Box sx={{ maxHeight: '70vh', overflowY: 'auto', pb: 1 }}>
-        {order.map((key) => {
-          const k = kOf(key);
-          const head = key === '' ? T.rel.withoutKingdom : txt(k.name, key);
-          const meta = key !== '' && (isNum(k.clans) || isNum(k.fiefs)) ? T.rel.kingdomLine(n(k.clans), n(k.fiefs), n(k.strength)) : null;
-          return (
-            <Box key={key || '-'} component="section" aria-label={head}>
-              <Box sx={{ px: 2, pt: 1.5, pb: 0.5 }}>
-                <Typography variant="overline" component="h3" color={key && key === myKid ? 'primary.main' : 'text.secondary'} sx={{ display: 'block', lineHeight: 1.6 }}>{head}</Typography>
-                {meta || str(k.rulerName) ? (
-                  <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{[str(k.rulerName), meta].filter(Boolean).join(' · ')}</Typography>
-                ) : null}
-              </Box>
-              {groups.get(key).map((c, i) => {
-                const me = yes(c.isPlayer);
-                return (
-                  <Stack key={i} direction="row" alignItems="center" spacing={1.5}
-                    sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', bgcolor: me ? 'tint.bg' : 'transparent' }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: me ? 600 : 500, overflowWrap: 'anywhere', color: me ? 'tint.on' : 'text.primary' }}>
-                        {c.name}{me ? ` (${T.rel.you})` : ''}
-                      </Typography>
-                      <Typography variant="caption" color={me ? 'tint.on' : 'text.secondary'} component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
-                        {[str(c.leader), isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.fiefs) ? T.rel.fiefsN(n(c.fiefs)) : null,
-                          isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null, yes(c.isMercenary) ? T.rel.mercenary : null].filter(Boolean).join(' · ')}
-                      </Typography>
-                    </Box>
-                    {!me ? (
-                      <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                        <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(isNum(c.leaderRelation) ? (c.leaderRelation > 0 ? 'up' : c.leaderRelation < 0 ? 'down' : null) : null) }}>
-                          {T.rel.leaderRel} {isNum(c.leaderRelation) ? signed(c.leaderRelation) : T.dash}
-                        </Typography>
-                        {isNum(c.leaderRelationWithRuler) ? (
-                          <Typography variant="caption" component="div" sx={{ ...NUM, color: c.leaderRelationWithRuler < 0 ? 'warning.main' : 'text.secondary' }}>
-                            {T.rel.leaderRuler} {signed(c.leaderRelationWithRuler)}
-                          </Typography>
-                        ) : null}
-                      </Box>
-                    ) : null}
-                  </Stack>
-                );
-              })}
+      {/* Op de telefoon geen eigen scrollgebied, maar de eerste acht en een knop. */}
+      <Box sx={phone ? undefined : { maxHeight: '70vh', overflowY: 'auto', pb: 1 }}>
+        <ShowAll items={list} first={phone ? 8 : Infinity} label={T.rel.clansByKingdom}>
+          {({ c, key, head }, i) => (
+            <Box key={i}>
+              {head ? <KingdomHead id={key} k={kOf(key)} mine={Boolean(key) && key === myKid} /> : null}
+              <ClanLine c={c} />
             </Box>
-          );
-        })}
+          )}
+        </ShowAll>
       </Box>
     </SectionCard>
+  );
+}
+
+function KingdomHead({ id, k, mine }) {
+  const meta = id !== '' && (isNum(k.clans) || isNum(k.fiefs)) ? T.rel.kingdomLine(n(k.clans), n(k.fiefs), n(k.strength)) : null;
+  return (
+    <Box sx={{ px: 2, pt: 1.5, pb: 0.5 }}>
+      <Typography variant="overline" component="h3" color={mine ? 'primary.main' : 'text.secondary'} sx={{ display: 'block', lineHeight: 1.6 }}>{id === '' ? T.rel.withoutKingdom : txt(k.name, id)}</Typography>
+      {meta || str(k.rulerName) ? (
+        <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{[str(k.rulerName), meta].filter(Boolean).join(' · ')}</Typography>
+      ) : null}
+    </Box>
+  );
+}
+
+function ClanLine({ c }) {
+  const me = yes(c.isPlayer);
+  return (
+    <Stack direction="row" alignItems="center" spacing={1.5}
+      sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', bgcolor: me ? 'tint.bg' : 'transparent' }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: me ? 600 : 500, overflowWrap: 'anywhere', color: me ? 'tint.on' : 'text.primary' }}>
+          {c.name}{me ? ` (${T.rel.you})` : ''}
+        </Typography>
+        <Typography variant="caption" color={me ? 'tint.on' : 'text.secondary'} component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>
+          {[str(c.leader), isNum(c.tier) ? T.rel.tier(n(c.tier)) : null, isNum(c.fiefs) ? T.rel.fiefsN(n(c.fiefs)) : null,
+            isNum(c.strength) ? T.rel.strengthN(n(c.strength)) : null, yes(c.isMercenary) ? T.rel.mercenary : null].filter(Boolean).join(' · ')}
+        </Typography>
+      </Box>
+      {!me ? (
+        <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+          <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(isNum(c.leaderRelation) ? (c.leaderRelation > 0 ? 'up' : c.leaderRelation < 0 ? 'down' : null) : null) }}>
+            {T.rel.leaderRel} {isNum(c.leaderRelation) ? signed(c.leaderRelation) : T.dash}
+          </Typography>
+          {isNum(c.leaderRelationWithRuler) ? (
+            <Typography variant="caption" component="div" sx={{ ...NUM, color: c.leaderRelationWithRuler < 0 ? 'warning.main' : 'text.secondary' }}>
+              {T.rel.leaderRuler} {signed(c.leaderRelationWithRuler)}
+            </Typography>
+          ) : null}
+        </Box>
+      ) : null}
+    </Stack>
   );
 }

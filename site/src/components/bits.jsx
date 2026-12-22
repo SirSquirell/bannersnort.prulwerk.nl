@@ -15,6 +15,14 @@ import { capsSpacing } from '../theme/index.js';
 import { isNum, signed, n, plot, pct } from '../format.js';
 
 export const NUM = { fontVariantNumeric: 'tabular-nums' };
+// Bediening op een aanraakscherm minstens 44 pixels hoog; op de kaart om de filters heen.
+export const TOUCH = {
+  '@media (pointer: coarse)': {
+    '& .MuiInputBase-root, & .MuiButton-root, & .MuiTableSortLabel-root': { minHeight: 44 },
+    '& .MuiChip-clickable': { height: 44 },
+    '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 },
+  },
+};
 // Weergaveletter van de look. Bij hoofdletterkits volgt de letterafstand de grootte (zie capsSpacing).
 export const displaySx = (extra = {}) => (t) => {
   const out = { ...t.typography.display, ...extra };

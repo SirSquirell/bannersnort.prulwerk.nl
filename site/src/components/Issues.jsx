@@ -14,7 +14,8 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, Empty, NUM, toneColor } from './bits.jsx';
+import { SectionCard, Empty, NUM, toneColor, TOUCH } from './bits.jsx';
+import ShowAll from './ShowAll.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed, txt } from '../format.js';
@@ -50,7 +51,7 @@ export default function IssuesCard() {
   else if (phone) {
     body = (
       <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
-        {shown.map((q, i) => (
+        <ShowAll items={shown} label={T.issues.heading}>{(q, i) => (
           <Box key={i} sx={{ px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
             <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1.5}>
               <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{q.title}</Typography>
@@ -60,7 +61,7 @@ export default function IssuesCard() {
               {[q.giver ? `${q.giver} (${typeText(q).toLowerCase()})` : null, q.settlement].filter(Boolean).join(' · ')}
             </Typography>
           </Box>
-        ))}
+        )}</ShowAll>
       </Box>
     );
   } else {
@@ -68,7 +69,7 @@ export default function IssuesCard() {
       <TableContainer tabIndex={0} role="region" aria-label={T.issues.tableLabel}
         sx={(t) => ({ maxHeight: 'min(60vh, 560px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
         <Table stickyHeader size="small" aria-labelledby="card-issues"
-          sx={{ '& th, & td': { px: 1.5, py: 1 }, '& th': { bgcolor: 'background.paper', whiteSpace: 'nowrap' }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
+          sx={{ '& th, & td': { px: 1.5, py: 1 }, '& thead th': { bgcolor: 'background.paper', whiteSpace: 'nowrap' }, '& tbody tr:last-child > *': { borderBottom: 0 } }}>
           <TableHead>
             <TableRow>
               <TableCell>{T.issues.quest}</TableCell>
@@ -81,10 +82,10 @@ export default function IssuesCard() {
           <TableBody>
             {shown.map((q, i) => (
               <TableRow key={i} hover>
-                <TableCell sx={{ minWidth: 160 }}><Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{q.title}</Typography></TableCell>
-                <TableCell><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(q.giver)}</Typography></TableCell>
+                <TableCell component="th" scope="row" sx={{ minWidth: 160 }}><Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{q.title}</Typography></TableCell>
+                <TableCell><Typography variant="body2" sx={{ overflowWrap: 'break-word' }}>{txt(q.giver)}</Typography></TableCell>
                 <TableCell><Typography variant="body2" color="text.secondary">{typeText(q)}</Typography></TableCell>
-                <TableCell><Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(q.settlement)}</Typography></TableCell>
+                <TableCell><Typography variant="body2" sx={{ overflowWrap: 'break-word' }}>{txt(q.settlement)}</Typography></TableCell>
                 <TableCell align="right"><Relation value={q.relation} limits={limits} /></TableCell>
               </TableRow>
             ))}
@@ -95,8 +96,8 @@ export default function IssuesCard() {
   }
 
   return (
-    <SectionCard title={T.issues.heading} subheader={all.length ? T.issues.sub(n(shown.length), n(all.length)) : null} noPad titleId="card-issues">
-      {all.length ? (
+    <SectionCard title={T.issues.heading} subheader={all.length ? T.issues.sub(n(shown.length), n(all.length)) : null} noPad titleId="card-issues" sx={TOUCH}>
+      {all.length > 5 ? (
         <Stack direction="row" spacing={1.5} useFlexGap sx={{ px: 2, pb: 1.5, pt: 1, alignItems: 'center' }}>
           <TextField select size="small" label={T.issues.filter} value={who} onChange={(e) => setWho(e.target.value)} sx={{ minWidth: 150 }}>
             <MenuItem value="all">{T.issues.all}</MenuItem>

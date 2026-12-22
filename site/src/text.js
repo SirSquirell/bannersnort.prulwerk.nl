@@ -10,6 +10,10 @@ const en = {
   noData: 'No data yet.',
   none: 'None.',
   closeLabel: 'Close',
+  // Lange lijsten (ShowAll.jsx).
+  showAll: (c) => `Show all ${c}`,
+  showMore: (k, left) => `Show ${k} more (${left} left)`,
+  showLess: 'Show less',
   loadingFailed: 'Loading failed.',
   tryAgain: 'Try again',
   retry: 'Retry',
@@ -503,6 +507,7 @@ const en = {
 
   // ---------------------------------------------------------------- rijk
   realm: {
+    parts: { label: 'Parts of Realm', overview: 'Overview', war: 'War', clans: 'Clans', people: 'People', policies: 'Policies' },
     noKingdom: 'No kingdom',
     noKingdomText: 'Your clan does not belong to a kingdom.',
     ruler: 'Ruler',
@@ -600,7 +605,6 @@ const en = {
     },
     sortLabel: 'Sort by',
     reverse: 'Reverse order',
-    showMore: (k, left) => `Show ${k} more (${left} left)`,
     scrollLabel: 'Relations table',
     // Kopiëren als Markdown (zie tables.js).
     copyAll: 'Copy table',
@@ -870,6 +874,9 @@ const en = {
     defectNote: '“Game check” is the game’s own test of whether a leader may switch to your kingdom now. Clans that pass it come first in each group. It is not a promise that the leader says yes: the price and persuading come in the conversation.',
     defectYes: 'Game check: can switch to you',
     defectNo: 'Game check: cannot switch now',
+    // Dezelfde uitkomst onder de eigen kolomkop.
+    checkYes: 'Can switch to you',
+    checkNo: 'Cannot switch now',
     mercNote: 'Mercenaries are hired in conversation, not persuaded to switch.',
     oldMod: 'Where each leader was last seen comes with a newer version of the mod.',
     none: 'No clans outside your kingdom in this upload.',
@@ -882,10 +889,11 @@ const en = {
     notMetOnly: 'Not met yet',
     prisoner: 'Prisoner',
     prisonerNear: (place) => `Prisoner, last seen near ${place}`,
-    cols: { clan: 'Clan', talk: 'Talk to', you: 'With you', ruler: 'With their ruler', where: 'Where' },
+    cols: { clan: 'Clan', talk: 'Talk to', check: 'Game check', you: 'With you', ruler: 'With their ruler', where: 'Where' },
     tip: {
-      clan: (defect) => `The clan, its kingdom, tier, fiefs and strength. A clan that joins you brings its fiefs. A red line means their kingdom is at war with yours. Within each group: ${defect ? 'clans that pass the game check first, then ' : ''}highest relation with you first.`,
+      clan: (defect) => `The clan, its kingdom, tier, fiefs and strength. A clan that joins you brings its fiefs. Red means their kingdom is at war with yours. Within each group: ${defect ? 'clans that pass the game check first, then ' : ''}highest relation with you first.`,
       talk: (defect) => `The clan leader, the one to talk to, with personality traits when known (Hon honor, Mer mercy, Val valor, Gen generosity, Calc calculating).${defect ? ' Game check: whether the game itself lets this leader switch to your kingdom now. Not a promise that they say yes.' : ''}`,
+      check: 'Whether the game itself lets this leader switch to your kingdom now. Not a promise that they say yes.',
       you: (limits) => `The clan leader’s relation with you, from -100 to +100.${limits ? ` Above ${limits.friendAbove} is a friend, below ${limits.enemyBelow} an enemy.` : ''}`,
       ruler: 'For vassals: the leader’s relation with the ruler of their own kingdom. Lower means less tied to that ruler.',
       where: (seats) => `Where the leader was last seen, as the encyclopedia in the game shows it at the time of the upload.${seats ? ' If that is unknown: the seat of the clan, a place to start looking.' : ''}`,
