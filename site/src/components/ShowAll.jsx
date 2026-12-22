@@ -24,7 +24,8 @@ export default function ShowAll({ items, children, first = 8, step = Infinity, l
     window.scrollBy(0, el.getBoundingClientRect().top - top);
   }, [extra]);
 
-  const more = items.length > Math.max(first, MIN);
+  // Eén verborgen rij is geen knop waard: die neemt evenveel plaats in.
+  const more = items.length > Math.max(first + 1, MIN);
   const left = items.length - first - extra;
   const open = extra > 0;
   const text = left <= 0 ? T.showLess : left > step ? T.showMore(n(step), n(left)) : T.showAll(n(items.length));

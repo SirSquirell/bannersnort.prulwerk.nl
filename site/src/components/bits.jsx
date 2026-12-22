@@ -6,6 +6,7 @@ import CardHeader from '@mui/material/CardHeader';
 import CardContent from '@mui/material/CardContent';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
+import Tooltip from '@mui/material/Tooltip';
 import LinearProgress from '@mui/material/LinearProgress';
 import { useTheme } from '@mui/material/styles';
 import Ornament from './Ornament.jsx';
@@ -22,6 +23,12 @@ export const TOUCH = {
     '& .MuiChip-clickable': { height: 44 },
     '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 },
   },
+};
+// Compacte tabel in een kaart zonder marge: rijen van 40 pixels met alleen een lijn eronder (de laatste niet),
+// en de buitenste kolommen op dezelfde lijn als de kaartkop.
+export const DENSE = {
+  '& th, & td': { px: 1.5, py: 1, height: 40 }, '& tbody tr:last-child > *': { borderBottom: 0 },
+  '& tr > th:first-of-type, & td[colspan]': { pl: 2 }, '& tr > :last-child': { pr: 2 },
 };
 // Weergaveletter van de look. Bij hoofdletterkits volgt de letterafstand de grootte (zie capsSpacing).
 export const displaySx = (extra = {}) => (t) => {
@@ -42,6 +49,19 @@ export const clampLines = (lines) => ({
 // Kleur bij een toon: down = gevaar, warn = let op, up = goed.
 export const TONE = { down: 'error.main', warn: 'warning.main', up: 'success.main' };
 export const toneColor = (tone, fallback = 'text.primary') => (tone && Object.hasOwn(TONE, tone) ? TONE[tone] : fallback);
+
+// Kop van een kolom met uitleg. Voor kolommen zonder sortering: een
+// focusbaar stukje tekst, zodat de tooltip ook met het toetsenbord komt.
+export function HeadTip({ label, tip }) {
+  return (
+    <Tooltip title={tip} placement="top" enterDelay={300} describeChild>
+      <Box component="span" tabIndex={0} sx={(t) => ({
+        cursor: 'help', borderRadius: '2px', textDecoration: 'underline dotted', textUnderlineOffset: 3,
+        '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+      })}>{label}</Box>
+    </Tooltip>
+  );
+}
 
 // Een kaart met kop in de vorm van de look. Nords krijgt onder de kop een smalle ornamentstrook.
 export function SectionCard({ title, subheader, action, children, noPad, sx, titleId }) {

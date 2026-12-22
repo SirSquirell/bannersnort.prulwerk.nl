@@ -68,6 +68,9 @@ export function buildTheme(kit, mode = 'dark', opts = {}) {
     '& .MuiAlert-icon': { color: main },
   });
 
+  // Zichtbare focus op knoppen, chips en sorteerkoppen: MUI geeft daar alleen een tint.
+  const focusRing = { '&.Mui-focusVisible': { outline: `2px solid ${T.primary}`, outlineOffset: 2 } };
+
   const theme = createTheme({
     palette: {
       mode,
@@ -131,11 +134,13 @@ export function buildTheme(kit, mode = 'dark', opts = {}) {
         },
       },
       MuiCardContent: { styleOverrides: { root: { padding: 16, '&:last-child': { paddingBottom: 16 } } } },
-      MuiButton: { styleOverrides: { root: { borderRadius: kit.pill ? 999 : r } } },
+      MuiButton: { styleOverrides: { root: { borderRadius: kit.pill ? 999 : r, ...focusRing } } },
+      MuiTableSortLabel: { styleOverrides: { root: focusRing } },
       MuiChip: {
         styleOverrides: {
           root: ({ ownerState }) => ({
             fontWeight: 500,
+            ...focusRing,
             ...(kit.pill ? { borderRadius: 999 } : { borderRadius: Math.max(r, 2) * (r <= 4 ? 1 : 0.75) }),
             ...(ownerState.variant === 'outlined' && (!ownerState.color || ownerState.color === 'default') ? { borderColor: T.border } : {}),
           }),

@@ -672,6 +672,32 @@ Zijn upload heeft nog geen posities (mod 0.7.0). Met nagemaakte posities komt de
 Aannames per speler: een onderdeel verschijnt alleen als de data ervoor er is. Zonder rijk vallen de kaarten over je
 rijk weg, een oude mod houdt soms alleen Overview over; bij één onderdeel is er geen schakelaar.
 
+## Trade in onderdelen (22 december)
+
+De tab Trade was met de echte upload 11.956 pixels hoog op 1366×768 en 21.238 op 390×844. Hij heeft nu dezelfde
+schakelaar als Realm (`Sections.jsx`), en lange tabellen staan achter "Show all" (`ShowAll.jsx`). Hoogte met de
+echte upload, zoals hij opent:
+
+| Onderdeel | Wat | 1366×768 | 390×844 |
+|---|---|---|---|
+| Route | per etappe wat je koopt en verkoopt | 1.696 px (2,2 scherm) | 2.833 px (3,4) |
+| Goods | per goed de beste koop en verkoop | 884 px (1,2) | 1.470 px (1,7) |
+| Towns | toernooien, dorpen en werkplaatsen | 1.988 px (2,6) | 2.574 px (3,0) |
+
+- **Route:** één rij per goed in "Buy at A, sell at B", met de winst; je eigen lading per stad in een aparte tabel.
+  Alleen etappe 1 staat open. De som in elke tabelkop telt op tot de winst van de etappe. `route.js` is niet
+  gewijzigd: inkoop en verkoop horen bij elkaar op volgorde, niet op naam (mods kunnen dubbele namen hebben).
+- **Towns:** één rij per stad, een klik opent de dorpen en werkplaatsen. "For sale" is een kolom met een aantal,
+  geen label: in de echte upload staat in elke stad iets te koop.
+- **ShowAll** toont geen knop als er maar één rij achter zou zitten; dat geldt ook voor Realm.
+- **Realm, People:** de relatietabel opent per 50 rijen in zijn scrollvak. Het onderdeel staat op 1366 na ±0,2 s in
+  beeld in plaats van ±1,1 s. Zoeken, sorteren, filters en "Copy table" gaan nog over alle heren.
+- **Focus:** knoppen, chips en sorteerkoppen krijgen op de hele site een zichtbare rand bij toetsenbordfocus.
+
+Aannames per speler: zonder handelsdata (oude mod) staat er alleen de lege routekaart, zonder schakelaar; Towns
+verschijnt alleen met toernooien of steden in de upload. Bij één etappe valt er niets in te klappen, bij vijf steden
+of goederen of minder zijn er geen zoekveld, filters of sortering. Zonder kaartposities vallen de reistijden weg.
+
 ## Mentoren hoofdquest (21 december)
 
 Mod 0.6.1 stuurt optioneel `snapshot.storyHeroes`: `[{ role, name, settlement?, isPrisoner?, isDead? }]`, de pro- en de anti-keizerlijke mentor uit de hoofdquest. De site toont ze onder de questlijst (Now en Plans, "Main quest mentors") en als korte sectie in de briefing (`mentorsView` in `site/src/extras.js`). Aannames:

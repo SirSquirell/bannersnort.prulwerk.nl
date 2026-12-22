@@ -20,7 +20,7 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH } from '../components/bits.jsx';
+import { SectionCard, KV, Lines, Empty, NUM, toneColor, SmallButton, TOUCH, HeadTip } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, ReverseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
@@ -765,7 +765,8 @@ function RelationsTable({ snap }) {
       ) : (
         // Tablet en breder: een echte tabel met vaste kop in een eigen scrollgebied, hooguit 70% van
         // het scherm en nooit hoger dan 760 pixels, zodat de kaarten eronder bereikbaar blijven.
-        // Focusbaar, zodat het gebied ook met het toetsenbord scrollt.
+        // Focusbaar, zodat het gebied ook met het toetsenbord scrollt. Per 50 rijen: 600 rijen met
+        // tooltips tegelijk tekenen duurt ruim een seconde.
         <TableContainer tabIndex={0} role="region" aria-label={T.rel.scrollLabel}
           sx={(t) => ({ maxHeight: 'min(70vh, 760px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
           <Table stickyHeader size="small" aria-labelledby="card-relations"
@@ -786,7 +787,9 @@ function RelationsTable({ snap }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {shown.map((x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} age={anyAge} seen={wide && anySeen} />)}
+              <ShowAll items={shown} first={50} step={50} label={T.realm.relations} colSpan={cols.length}>
+                {(x, i) => <LordRow key={i} x={x} wide={wide} limits={limits} traits={wide && anyTraits} age={anyAge} seen={wide && anySeen} />}
+              </ShowAll>
             </TableBody>
           </Table>
         </TableContainer>
@@ -800,19 +803,6 @@ function RelationsTable({ snap }) {
 
 // Kleur van de kop per groep: jouw kant groen, de andere kant rood, de rest gewoon.
 const GROUP_TONE = { backYou: 'up', loyal: 'up', rulerSide: 'down', against: 'down' };
-
-// Kop van een kolom met uitleg. Geen sortering (de groepen staan vast, sterkste eerst), dus een
-// focusbaar stukje tekst, zodat de tooltip ook met het toetsenbord komt.
-function HeadTip({ label, tip }) {
-  return (
-    <Tooltip title={tip} placement="top" enterDelay={300} describeChild>
-      <Box component="span" tabIndex={0} sx={(t) => ({
-        cursor: 'help', borderRadius: '2px', textDecoration: 'underline dotted', textUnderlineOffset: 3,
-        '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
-      })}>{label}</Box>
-    </Tooltip>
-  );
-}
 
 // Relatie met de vorst zoals in de relatietabel: alleen onder 0 een waarschuwingskleur. Groen zou
 // hier lezen als "goed voor jou", en een vriend van de vorst is dat juist niet.
