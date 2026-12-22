@@ -370,6 +370,18 @@ export function playerRole(snap) {
   return yes(c.isMercenary) ? 'mercenary' : 'vassal';
 }
 
+// "ruler of X", "vassal of X" of "mercenary for X"; null zonder rijk. Een oude mod stuurt niet of je vorst bent,
+// en playerRole gokt dan op vazal: dan alleen de naam van het rijk.
+export function kingdomLine(snap) {
+  const c = obj(snap.clan);
+  const name = str(c.kingdom);
+  if (!name) return null;
+  const role = playerRole(snap);
+  if (role === 'ruler') return T.clan.rulerOf(name);
+  if (role === 'mercenary') return T.clan.mercenaryFor(name);
+  return role === 'vassal' && (c.role === 'vassal' || obj(snap.kingdom).isRuler === false) ? T.clan.vassalOf(name) : name;
+}
+
 // Invloed van de speler en de kosten van een beleidsvoorstel (of intrekking: in 1.5.7 hetzelfde).
 export function influenceInfo(snap) {
   const k = obj(snap.kingdom);

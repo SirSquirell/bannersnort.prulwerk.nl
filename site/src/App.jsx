@@ -18,14 +18,14 @@ import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/inde
 import { loadDisplayFont } from './theme/fonts.js';
 import { T } from './text.js';
 import { obj, arr, txt, n, shortDate } from './format.js';
-import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
+import { groupCampaigns, campaignKey, EARLIER, tierInfo, kingdomLine } from './model.js';
 import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer } from './components/Shell.jsx';
 import DeletePageDialog from './components/DeletePageDialog.jsx';
 import { displaySx } from './components/bits.jsx';
 import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
 import { RetryIcon } from './components/icons.js';
 import Login from './views/Login.jsx';
-import Now, { cultureLine, kingdomLine } from './views/Now.jsx';
+import Now, { cultureLine } from './views/Now.jsx';
 import Sessions from './views/Sessions.jsx';
 import Realm from './views/Realm.jsx';
 import Family from './views/Family.jsx';
@@ -326,7 +326,7 @@ export default function App() {
     const tier = tierInfo(snap);
     const dayBit = Number.isFinite(key.day) ? T.dayUpper(n(Math.floor(key.day))) + (typeof key.date === 'string' && key.date ? ', ' + key.date : '') : null;
     const sub = [clanName || null, txt(c.kingdom, '') || null, dayBit].filter(Boolean).join(' · ');
-    const mobileSub = [page === 'now' ? cultureLine(snap, look) || kingdomLine(c) : clanName, typeof key.date === 'string' ? key.date : null].filter(Boolean).join(' · ');
+    const mobileSub = [page === 'now' ? cultureLine(snap, look) || kingdomLine(snap) : clanName, typeof key.date === 'string' ? key.date : null].filter(Boolean).join(' · ');
     const Tab = TABS[page];
     const ctx = {
       snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,

@@ -86,6 +86,11 @@ en per speler `config.json` op hun eigen pc.
   (`site/src/tour.js`) en kaart "War targets" (`site/src/wartargets.js`, werkt ook op oude uploads).
   Na de eerste sessie in `bannersnort.log` kijken naar `field seat`, `field leaderMet`,
   `field world clan place` en `field world clan position`.
+- **Tabs in onderdelen** (22 december, wens Mathijs: minder scrollen): Now, Realm en Trade hebben een
+  schakelaar (`components/Sections.jsx`) en lange lijsten staan achter `components/ShowAll.jsx`. Gebruik
+  die twee en `DENSE`/`TOUCH` uit `bits.jsx` voor nieuwe onderdelen en tabellen. Tabellen volgen het
+  minimum van de skill `tabel-endgame`, gebouwd in MUI; de losse JS-kast van die skill komt niet in de
+  site. Geen animatie op tabs, sorteren, filteren of uitklappen.
 - **Bekend punt:** de briefing van de echte upload is ±167.000 tekens, boven `MAX` (120.000) in
   `site/src/briefing.js`; het inkorten (`TRIMS`) haalt de grens niet.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`

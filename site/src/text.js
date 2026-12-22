@@ -214,19 +214,23 @@ const en = {
     stronger: (k, a, b) => `${k} is clearly stronger than your kingdom (${a} against ${b}).`,
   },
 
+  // ---------------------------------------------------------------- onderdelen van Now
+  now: {
+    parts: { label: 'Parts of Now', overview: 'Overview', money: 'Money', people: 'People', party: 'Party' },
+  },
+
   // ---------------------------------------------------------------- clan, financiën, quests
   clan: {
     heading: 'Clan',
     yourClan: 'Your clan',
-    leader: 'Leader',
     level: (l) => `level ${l}`,
     renown: 'Renown',
-    influence: 'Influence',
     parties: 'Parties',
     companions: 'Companions',
     fiefs: 'Fiefs',
     atWar: 'At war with',
     noWars: 'No wars',
+    rulerOf: (k) => `ruler of ${k}`,
     vassalOf: (k) => `vassal of ${k}`,
     mercenaryFor: (k) => `mercenary for ${k}`,
     culture: (c) => `${c} culture`,
@@ -280,10 +284,8 @@ const en = {
     flagship: 'Flagship',
     // Grootte van de romp zoals de mod hem stuurt. Een onbekende waarde tonen we zoals hij binnenkomt.
     classes: { light: 'Light', medium: 'Medium', heavy: 'Heavy' },
-    crewN: (s) => `${s} crew`,
-    cargoN: (s) => `${s} cargo`,
+    cols: { ship: 'Ship', crew: 'Crew', cargo: 'Cargo', condition: 'Condition' },
     condition: (p) => `${p}%`,
-    conditionAria: (name, p) => `Condition of ${name}: ${p}%`,
     more: (shown, total) => `Showing ${shown} of ${total} ships.`,
     noShips: 'No ships listed.',
   },

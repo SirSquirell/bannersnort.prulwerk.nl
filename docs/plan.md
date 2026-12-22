@@ -698,6 +698,29 @@ Aannames per speler: zonder handelsdata (oude mod) staat er alleen de lege route
 verschijnt alleen met toernooien of steden in de upload. Bij één etappe valt er niets in te klappen, bij vijf steden
 of goederen of minder zijn er geen zoekveld, filters of sortering. Zonder kaartposities vallen de reistijden weg.
 
+## Now in onderdelen (22 december)
+
+De tab Now was met de echte upload 4.556 pixels hoog op 1366×768 (5,9 schermen) en 7.535 op 390×844 (8,9). De
+sfeerband blijft bovenaan; daaronder staat dezelfde schakelaar als op Realm en Trade. Hoogte van de hele pagina met
+de echte upload, zoals een onderdeel opent:
+
+| Onderdeel | Wat | 1366×768 | 390×844 |
+|---|---|---|---|
+| Overview | meldingen, kerncijfers, fiefs, notabelen waar je bent, quests, clan | 1.884 px (2,5 scherm) | 2.805 px (3,3) |
+| Money | goud, dagtotaal met opbouw, werkplaatsen, karavanen | 1.550 px (2,0) | 2.244 px (2,7) |
+| People | clanleden, op een breed scherm in twee kolommen | 1.169 px (1,5) | 1.769 px (2,1) |
+| Party | party en vloot | 1.282 px (1,7) | 1.950 px (2,3) |
+
+- **Kaarten** zijn zo hoog als hun inhoud. De clankaart toont alleen parties, companions, fiefs en oorlogen; de rest
+  staat al in de sfeerband, de kopbalk of de kerncijfers. Zonder tier in de upload blijft roem in de clankaart staan.
+- **Vloot:** een tabel met de conditie als getal. Onder 50% (de drempel die er al was) staat het schip vooraan, met een
+  balk. Daarna het vlaggenschip, dan de rest. Fiefs en schepen: de eerste 8, de rest achter "Show all".
+- **Rolzin** (`kingdomLine` in `model.js`): "ruler of", "vassal of" of "mercenary for". Stuurt een oude mod niet of je
+  vorst bent, dan staat er alleen de naam van het rijk.
+
+Aannames per speler: Money, People en Party verschijnen alleen met data ervoor. Alleen goud in de buidel is niet genoeg
+voor Money, want dat staat al bij de kerncijfers. Zonder War Sails vult de party de volle breedte.
+
 ## Kleine overgangen (22 december)
 
 Details van een lid of fief schuiven op de telefoon van onderen in beeld en houden hun inhoud tot ze weg zijn; "Copy

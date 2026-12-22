@@ -1,4 +1,6 @@
-// Tab Now: sfeerband, waarschuwingen, kerncijfers, clan, financiën, leden, leengoederen, party, quests.
+// Tab Now: de sfeerband en daaronder vier onderdelen (zie Sections.jsx). Overview: waarschuwingen, kerncijfers,
+// leengoederen, notabelen waar je bent, quests en clan; Money: financiën, werkplaatsen en karavanen; People:
+// de clanleden; Party: party en vloot.
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
@@ -24,18 +26,21 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Collapse from '@mui/material/Collapse';
 import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
+import Sections from '../components/Sections.jsx';
+import ShowAll from '../components/ShowAll.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
-import { SectionCard, KV, Row, Line, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, toneColor } from '../components/bits.jsx';
+import { SectionCard, KV, Row, Line, Lines, Delta, Sparkline, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, toneColor } from '../components/bits.jsx';
 import {
   GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon,
 } from '../components/icons.js';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot } from '../format.js';
-import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo, bankInterest } from '../model.js';
+import { alerts, tierInfo, where, memberRole, memberWhere, tone, warInfo, bankInterest, kingdomLine } from '../model.js';
 import { traitText } from '../traits.js';
 import { mentorsView } from '../extras.js';
 
@@ -57,11 +62,6 @@ export function cultureLine(snap, look) {
   return name ? T.clan.culture(name) : null;
 }
 
-export function kingdomLine(c) {
-  if (typeof c.kingdom !== 'string' || !c.kingdom) return null;
-  return yes(c.isMercenary) ? T.clan.mercenaryFor(c.kingdom) : T.clan.vassalOf(c.kingdom);
-}
-
 function AlertGrid({ items, sx }) {
   return (
     <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, ...sx }}>
@@ -75,72 +75,60 @@ function AlertGrid({ items, sx }) {
   );
 }
 
-export default function Now({ mobile }) {
+// Dringend staat vooraan; de rest klapt uit, zodat de kerncijfers niet onder de meldingen verdwijnen.
+function Alerts({ list, mobile }) {
   const theme = useTheme();
+  const [all, setAll] = useState(false);
+  const limit = Math.max(mobile ? 3 : 6, list.filter((a) => a.level === 'bad').length);
+  return (
+    <Box component="section" aria-label={T.alert.heading} sx={TOUCH}>
+      <AlertGrid items={list.slice(0, limit)} />
+      {list.length > limit ? (
+        <>
+          {/* De rest klapt uit in een eigen raster, zodat wat eronder staat niet verspringt. */}
+          <Collapse in={all} id="more-alerts" timeout={theme.transitions.duration.standard} easing={theme.transitions.easing.easeOut}>
+            <AlertGrid items={list.slice(limit)} sx={{ pt: 1 }} />
+          </Collapse>
+          <Box sx={{ mt: 1 }}>
+            <SmallButton onClick={() => setAll((v) => !v)} aria-expanded={all} aria-controls="more-alerts">
+              {all ? T.alert.showFewer : T.alert.showMore(n(list.length - limit))}
+            </SmallButton>
+          </Box>
+        </>
+      ) : null}
+    </Box>
+  );
+}
+
+// Een onderdeel waar deze speler niets te zien heeft (oude mod, lege campagne) staat niet in de schakelaar.
+// Het goud in de buidel telt niet mee voor Money: dat staat al bij de kerncijfers.
+function hasMoney(snap) {
+  return isNum(obj(snap.finance).dailyChange) || isNum(obj(snap.key).bank) || isNum(obj(snap.party).wage)
+    || arr(snap.workshops).length > 0 || arr(snap.caravans).length > 0;
+}
+const PARTY_KEYS = ['troops', 'healthy', 'wounded', 'prisoners', 'food', 'foodDays', 'morale', 'wage', 'speed'];
+const hasParty = (snap) => PARTY_KEYS.some((k) => isNum(obj(snap.party)[k])) || arr(obj(snap.party).roster).length > 0 || isObj(snap.fleet);
+
+export default function Now({ mobile }) {
   const { snap, data, look, portrait } = useApp();
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
-  const tier = tierInfo(snap);
   const [detail, setDetail] = useState(null);
-  const list = alerts(snap);
-  // Dringend staat vooraan; de rest klapt uit, zodat de kerncijfers niet onder de meldingen verdwijnen.
-  const [allAlerts, setAllAlerts] = useState(false);
-  const alertLimit = Math.max(mobile ? 3 : 6, list.filter((a) => a.level === 'bad').length);
   const members = arr(snap.members).filter((m) => !yes(m.isChild));
-  const fiefs = arr(snap.fiefs);
   const heroName = str(hero.name);
-  const sub = [kingdomLine(c), heroName ? `${heroName}${isNum(hero.level) ? ', ' + T.clan.level(n(hero.level)) : ''}` : null].filter(Boolean).join(' · ');
+  const sub = [kingdomLine(snap), heroName ? `${heroName}${isNum(hero.level) ? ', ' + T.clan.level(n(hero.level)) : ''}` : null].filter(Boolean).join(' · ');
+  const P = T.now.parts;
 
   return (
-    <Stack spacing={3}>
-      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tier} portrait={portrait} heroName={heroName} traits={traitText(hero.traits)} />
+    <Stack spacing={{ xs: 2, md: 3 }}>
+      <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} overline={cultureLine(snap, look)} sub={sub} tier={tierInfo(snap)} portrait={portrait} heroName={heroName} traits={traitText(hero.traits)} />
 
-      {list.length ? (
-        <Box component="section" aria-label={T.alert.heading}>
-          <AlertGrid items={list.slice(0, alertLimit)} />
-          {list.length > alertLimit ? (
-            <>
-              {/* De rest klapt uit in een eigen raster, zodat wat eronder staat niet verspringt. */}
-              <Collapse in={allAlerts} id="more-alerts" timeout={theme.transitions.duration.standard} easing={theme.transitions.easing.easeOut}>
-                <AlertGrid items={list.slice(alertLimit)} sx={{ pt: 1 }} />
-              </Collapse>
-              <Box sx={{ mt: 1 }}>
-                <SmallButton onClick={() => setAllAlerts((v) => !v)} aria-expanded={allAlerts} aria-controls="more-alerts">
-                  {allAlerts ? T.alert.showFewer : T.alert.showMore(n(list.length - alertLimit))}
-                </SmallButton>
-              </Box>
-            </>
-          ) : null}
-        </Box>
-      ) : null}
-
-      <Kpis snap={snap} data={data} />
-
-      <Box>
-        <Grid container spacing={2}>
-          <Grid item xs={12} sm={6} lg={3} sx={{ order: 1 }}><ClanCard snap={snap} tier={tier} /></Grid>
-          <Grid item xs={12} lg={5} sx={{ order: { xs: 3, lg: 2 } }}><FinanceCard snap={snap} data={data} /></Grid>
-          <Grid item xs={12} sm={6} lg={4} sx={{ order: { xs: 2, lg: 3 } }}><MembersCard members={members} onOpen={(m) => setDetail({ kind: 'member', item: m })} /></Grid>
-        </Grid>
-      </Box>
-
-      {fiefs.length ? <FiefsCard fiefs={fiefs} mobile={mobile} onOpen={(f) => setDetail({ kind: 'fief', item: f })} /> : null}
-
-      {/* Notabelen in de nederzetting waar de speler nu is, met hun rekruten (mod a0.4.0). */}
-      {arr(obj(snap.relations).localNotables).length ? <HereNowCard list={obj(snap.relations).localNotables} /> : null}
-
-      <Box>
-        <Grid container spacing={2}>
-          <Grid item xs={12} lg={7}><PartyCard snap={snap} /></Grid>
-          <Grid item xs={12} lg={5}>
-            {/* De vloot (War Sails) staat naast de party, alleen als de mod hem meestuurt. */}
-            <Stack spacing={2} sx={{ height: '100%' }}>
-              {isObj(snap.fleet) ? <FleetCard fleet={snap.fleet} /> : null}
-              <QuestsCard snap={snap} />
-            </Stack>
-          </Grid>
-        </Grid>
-      </Box>
+      <Sections id="now" label={P.label} sections={[
+        { key: 'overview', label: P.overview, content: <OverviewPart snap={snap} data={data} mobile={mobile} onFief={(f) => setDetail({ kind: 'fief', item: f })} /> },
+        hasMoney(snap) ? { key: 'money', label: P.money, content: <MoneyPart snap={snap} data={data} /> } : null,
+        members.length ? { key: 'people', label: P.people, content: <MembersCard members={members} onOpen={(m) => setDetail({ kind: 'member', item: m })} /> } : null,
+        hasParty(snap) ? { key: 'party', label: P.party, content: <PartyPart snap={snap} /> } : null,
+      ]} />
 
       <MemberDialog open={detail?.kind === 'member'} m={detail?.kind === 'member' ? detail.item : null} snap={snap} onClose={() => setDetail(null)} />
       <FiefDialog open={detail?.kind === 'fief'} f={detail?.kind === 'fief' ? detail.item : null} onClose={() => setDetail(null)} />
@@ -148,9 +136,63 @@ export default function Now({ mobile }) {
   );
 }
 
+// Twee kolommen pas vanaf lg, en kaarten zo hoog als hun inhoud (alignItems), zoals op Realm.
+function OverviewPart({ snap, data, mobile, onFief }) {
+  const list = alerts(snap);
+  const fiefs = arr(snap.fiefs);
+  // Notabelen in de nederzetting waar de speler nu is, met hun rekruten (mod a0.4.0).
+  const here = arr(obj(snap.relations).localNotables).filter((x) => str(x.name));
+  return (
+    <Stack spacing={2} useFlexGap>
+      {list.length ? <Alerts list={list} mobile={mobile} /> : null}
+      <Kpis snap={snap} data={data} />
+      {fiefs.length ? <FiefsCard fiefs={fiefs} mobile={mobile} onOpen={onFief} /> : null}
+      <Grid container spacing={2} alignItems="flex-start">
+        {here.length ? <Grid item xs={12} lg={6}><HereNowCard list={here} /></Grid> : null}
+        <Grid item xs={12} lg={6}>
+          {here.length ? <Stack spacing={2}><QuestsCard snap={snap} /><ClanCard snap={snap} /></Stack> : <QuestsCard snap={snap} />}
+        </Grid>
+        {here.length ? null : <Grid item xs={12} lg={6}><ClanCard snap={snap} /></Grid>}
+      </Grid>
+    </Stack>
+  );
+}
+
+function MoneyPart({ snap, data }) {
+  const ws = arr(snap.workshops);
+  const cv = arr(snap.caravans);
+  return (
+    <Grid container spacing={2} alignItems="flex-start">
+      <Grid item xs={12} lg={6}><FinanceCard snap={snap} data={data} /></Grid>
+      {ws.length || cv.length ? (
+        <Grid item xs={12} lg={6}>
+          <Stack spacing={2}>
+            {ws.length ? <WorkshopsCard ws={ws} /> : null}
+            {cv.length ? <CaravansCard cv={cv} /> : null}
+          </Stack>
+        </Grid>
+      ) : null}
+    </Grid>
+  );
+}
+
+// De vloot (War Sails) staat naast de party, alleen als de mod hem meestuurt.
+function PartyPart({ snap }) {
+  const fleet = isObj(snap.fleet) ? snap.fleet : null;
+  return (
+    <Grid container spacing={2} alignItems="flex-start">
+      <Grid item xs={12} lg={fleet ? 6 : 12}><PartyCard snap={snap} /></Grid>
+      {fleet ? <Grid item xs={12} lg={6}><FleetCard fleet={fleet} /></Grid> : null}
+    </Grid>
+  );
+}
+
 /* ---------------------------------------------------------------- kerncijfers */
 
 function Kpis({ snap, data }) {
+  const theme = useTheme();
+  // Op de telefoon lager: de zes kaarten samen binnen een half scherm.
+  const sparkHeight = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true }) ? 24 : 36;
   const p = obj(snap.party);
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
@@ -206,24 +248,24 @@ function Kpis({ snap, data }) {
 
   return (
     <Box component="section" aria-label={T.keyFigures}>
-      <Grid container spacing={2}>
+      <Grid container spacing={{ xs: 1.5, sm: 2 }}>
         {items.map((k) => (
           <Grid item xs={6} sm={4} xl={2} key={k.key}>
             <Card>
-              <CardContent sx={{ p: 2 }}>
-                <Stack direction="row" alignItems="center" sx={{ color: 'text.secondary', mb: 1, gap: 1 }}>
+              <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1, sm: 2 } } }}>
+                <Stack direction="row" alignItems="center" sx={{ color: 'text.secondary', mb: { xs: 0, sm: 1 }, gap: 1 }}>
                   <k.Icon sx={{ fontSize: 18, display: { xs: 'none', sm: 'inline-block' } }} aria-hidden="true" />
                   <Typography variant="body2" component="h3" sx={{ fontWeight: 500, flex: 1 }}>{k.label}</Typography>
                   <Delta value={k.delta} digits={k.digits || 0} label={T.kpi.sinceStart} />
                 </Stack>
                 <Typography variant="h5" component="p" sx={{ ...NUM, fontSize: { xs: '1.25rem', md: '1.5rem' }, color: toneColor(k.valueTone), overflowWrap: 'anywhere' }}>{k.value}</Typography>
-                <Typography variant="caption" color="text.secondary" component="div" noWrap title={k.sub || undefined} sx={{ mb: 1.5 }}>{k.sub || ' '}</Typography>
+                <Typography variant="caption" color="text.secondary" component="div" noWrap title={k.sub || undefined} sx={{ mb: { xs: 0.5, sm: 1.5 } }}>{k.sub || ' '}</Typography>
                 {k.bar != null ? (
-                  <Box sx={{ height: 36, display: 'flex', alignItems: 'flex-end', pb: 1 }}>
+                  <Box sx={{ height: sparkHeight, display: 'flex', alignItems: 'flex-end', pb: 1 }}>
                     <LinearProgress variant="determinate" value={k.bar} color={k.bar < 40 ? 'error' : 'primary'} sx={{ width: '100%' }} aria-label={T.member.healthAria(n(k.bar))} />
                   </Box>
                 ) : (
-                  <Sparkline data={k.series || []} />
+                  <Sparkline data={k.series || []} height={sparkHeight} />
                 )}
               </CardContent>
             </Card>
@@ -246,26 +288,18 @@ function Limit({ value, max }) {
   );
 }
 
-function ClanCard({ snap, tier }) {
+// Alleen wat nergens anders op Overview staat: leider, rijk en tier staan in de sfeerband, invloed bij de
+// kerncijfers en roem bij de tier in de kopbalk (ook op de telefoon). Zonder tier staat roem daar niet.
+function ClanCard({ snap }) {
   const c = obj(snap.clan);
-  const hero = obj(snap.hero);
   const fiefs = arr(snap.fiefs);
   const towns = fiefs.filter((f) => f.type === 'town').length;
   const castles = fiefs.filter((f) => f.type === 'castle').length;
   const wars = warInfo(snap).mine.map((w) => w.name);
-  const sub = [tier ? T.clanTier(n(tier.tier)) : null, kingdomLine(c)].filter(Boolean).join(' · ');
+  const renown = isNum(c.renown) ? c.renown : obj(snap.key).renown;
   return (
-    <SectionCard title={T.clan.heading} subheader={sub || null} titleId="card-clan">
-      {str(hero.name) ? (
-        <Row label={T.clan.leader}>
-          <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
-            {str(hero.name)}
-            {isNum(hero.level) ? <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}> · {T.clan.level(n(hero.level))}</Box> : null}
-          </Typography>
-        </Row>
-      ) : null}
-      <Row label={T.clan.renown} value={n(isNum(c.renown) ? c.renown : obj(snap.key).renown)} />
-      <Row label={T.clan.influence} value={n(isNum(c.influence) ? c.influence : obj(snap.key).influence, 1)} />
+    <SectionCard title={T.clan.heading} titleId="card-clan">
+      {!tierInfo(snap) && isNum(renown) ? <Row label={T.clan.renown} value={n(renown)} /> : null}
       {isNum(c.parties) ? <Row label={T.clan.parties}><Limit value={c.parties} max={c.partyLimit} /></Row> : null}
       {isNum(c.companions) ? <Row label={T.clan.companions}><Limit value={c.companions} max={c.companionLimit} /></Row> : null}
       <Row label={T.clan.fiefs} value={n(fiefs.length)}
@@ -295,8 +329,6 @@ function FinanceCard({ snap, data }) {
   const key = obj(snap.key);
   const fin = obj(snap.finance);
   const hasFin = isNum(fin.dailyChange);
-  const ws = arr(snap.workshops);
-  const cv = arr(snap.caravans);
   const purse = isNum(hero.gold) ? hero.gold : key.gold;
   const bank = isNum(key.bank) ? key.bank : null;
   // Rente die een bankmod direct op het saldo bijschrijft; staat los van het totaal per dag van het spel.
@@ -331,26 +363,28 @@ function FinanceCard({ snap, data }) {
       ) : isNum(p.wage) ? (
         <Box sx={{ mt: 1 }}><KV rows={[[T.finance.wagesOnly, signed(-p.wage)]]} /></Box>
       ) : null}
+    </SectionCard>
+  );
+}
 
-      {ws.length ? (
-        <>
-          <Overline note={T.finance.workshopsNote}>{T.finance.workshops} · {plural(ws.length, 'workshop')}</Overline>
-          <Lines items={ws.map((w, i) => ({
-            key: i, main: txt(w.type), sub: T.finance.workshopIn(txt(w.town)), right: n(w.profit),
-            rightSub: isNum(w.profit) ? T.finance.perDayApprox(n(Math.round(w.profit / 5))) : null,
-          }))} />
-        </>
-      ) : null}
+function WorkshopsCard({ ws }) {
+  return (
+    <SectionCard title={T.finance.workshops} subheader={`${plural(ws.length, 'workshop')} · ${T.finance.workshopsNote}`} titleId="card-workshops">
+      <Lines items={ws.map((w, i) => ({
+        key: i, main: txt(w.type), sub: T.finance.workshopIn(txt(w.town)), right: n(w.profit),
+        rightSub: isNum(w.profit) ? T.finance.perDayApprox(n(Math.round(w.profit / 5))) : null,
+      }))} />
+    </SectionCard>
+  );
+}
 
-      {cv.length ? (
-        <>
-          <Overline note={T.finance.caravansNote}>{T.finance.caravans} · {plural(cv.length, 'caravan')}</Overline>
-          <Lines items={cv.map((x, i) => ({
-            key: i, main: txt(x.name, T.finance.caravan), sub: str(x.target) ? T.finance.headingTo(x.target) : null,
-            right: n(x.gold), rightSub: T.finance.tradeCapital,
-          }))} />
-        </>
-      ) : null}
+function CaravansCard({ cv }) {
+  return (
+    <SectionCard title={T.finance.caravans} subheader={`${plural(cv.length, 'caravan')} · ${T.finance.caravansNote}`} titleId="card-caravans">
+      <Lines items={cv.map((x, i) => ({
+        key: i, main: txt(x.name, T.finance.caravan), sub: str(x.target) ? T.finance.headingTo(x.target) : null,
+        right: n(x.gold), rightSub: T.finance.tradeCapital,
+      }))} />
     </SectionCard>
   );
 }
@@ -361,44 +395,42 @@ function MembersCard({ members, onOpen }) {
   const companions = members.filter((m) => yes(m.isCompanion)).length;
   return (
     <SectionCard title={T.member.heading} subheader={plural(members.length, 'member') + (companions ? ' · ' + plural(companions, 'companion') : '')} noPad titleId="card-members">
-      {members.length ? (
-        <List disablePadding>
-          {members.map((m, i) => {
-            const hp = isNum(m.hp) && isNum(m.maxHp) && m.maxHp > 0 ? pct(Math.round((m.hp / m.maxHp) * 100)) : null;
-            const down = yes(m.prisoner) || m.hp === 0;
-            return (
-              <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))}
-                sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', borderRadius: 0, '&:last-of-type': { borderRadius: 0 } }}>
-                <ListItemAvatar sx={{ minWidth: 52 }}>
-                  <Avatar sx={{
-                    width: 36, height: 36, fontSize: '0.875rem', fontWeight: 500,
-                    bgcolor: yes(m.isMain) ? 'primary.main' : 'tint.bg',
-                    color: yes(m.isMain) ? 'primary.contrastText' : 'tint.on',
-                  }} aria-hidden="true">{initials(txt(m.name, ''))}</Avatar>
-                </ListItemAvatar>
-                <ListItemText
-                  primary={txt(m.name)}
-                  secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span></>}
-                  primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
-                  secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4 } }} />
-                {hp != null ? (
-                  <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
-                    {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
-                    <Tooltip title={T.member.hpTitle}>
-                      <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
-                        sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
-                        <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
-                        <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
-                      </Stack>
-                    </Tooltip>
-                    <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
-                  </Box>
-                ) : null}
-              </ListItemButton>
-            );
-          })}
-        </List>
-      ) : <Box sx={{ px: 2, pb: 2 }}><Empty /></Box>}
+      <List disablePadding sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } }}>
+        {members.map((m, i) => {
+          const hp = isNum(m.hp) && isNum(m.maxHp) && m.maxHp > 0 ? pct(Math.round((m.hp / m.maxHp) * 100)) : null;
+          const down = yes(m.prisoner) || m.hp === 0;
+          return (
+            <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))}
+              sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', borderRadius: 0, '&:last-of-type': { borderRadius: 0 } }}>
+              <ListItemAvatar sx={{ minWidth: 52 }}>
+                <Avatar sx={{
+                  width: 36, height: 36, fontSize: '0.875rem', fontWeight: 500,
+                  bgcolor: yes(m.isMain) ? 'primary.main' : 'tint.bg',
+                  color: yes(m.isMain) ? 'primary.contrastText' : 'tint.on',
+                }} aria-hidden="true">{initials(txt(m.name, ''))}</Avatar>
+              </ListItemAvatar>
+              <ListItemText
+                primary={txt(m.name)}
+                secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span></>}
+                primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
+                secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4 } }} />
+              {hp != null ? (
+                <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
+                  {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
+                  <Tooltip title={T.member.hpTitle}>
+                    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
+                      sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
+                      <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
+                      <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
+                    </Stack>
+                  </Tooltip>
+                  <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
+                </Box>
+              ) : null}
+            </ListItemButton>
+          );
+        })}
+      </List>
     </SectionCard>
   );
 }
@@ -453,7 +485,11 @@ function Governor({ f }) {
 function FiefName({ f, onOpen }) {
   return (
     <ButtonBase onClick={() => onOpen(f)} aria-label={T.fief.open(txt(f.name))}
-      sx={{ display: 'block', textAlign: 'left', borderRadius: 0.5, '&:hover .fief-name, &:focus-visible .fief-name': { textDecoration: 'underline' } }}>
+      sx={(t) => ({
+        display: 'block', textAlign: 'left', borderRadius: 0.5, '@media (pointer: coarse)': { minHeight: 44, minWidth: 44 },
+        '&:hover .fief-name': { textDecoration: 'underline' },
+        '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
+      })}>
       <Typography className="fief-name" variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
       {isNum(f.garrison) ? <Typography variant="caption" color="text.secondary" sx={NUM} component="div">{T.fief.garrisonN(n(f.garrison))}</Typography> : null}
     </ButtonBase>
@@ -464,7 +500,7 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
   if (mobile) {
     return (
       <SectionCard title={T.fief.heading} subheader={plural(fiefs.length, 'holding')} noPad titleId="card-fiefs">
-        {fiefs.map((f, i) => (
+        <ShowAll items={fiefs} label={T.fief.heading}>{(f, i) => (
           <Box key={i} sx={{ px: 2, py: 2, borderTop: 1, borderColor: 'divider' }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
               <Box sx={{ minWidth: 0 }}>
@@ -479,14 +515,14 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
               <Grid item xs={4}><Typography variant="caption" color="text.secondary">{T.fief.prosperity}</Typography><Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>{n(f.prosperity)}</Typography></Grid>
             </Grid>
           </Box>
-        ))}
+        )}</ShowAll>
       </SectionCard>
     );
   }
   return (
     <SectionCard title={T.fief.heading} subheader={T.fief.sub} noPad titleId="card-fiefs">
       <TableContainer>
-        <Table size="medium">
+        <Table size="small" aria-labelledby="card-fiefs" sx={DENSE}>
           <TableHead>
             <TableRow>
               <TableCell>{T.fief.name}</TableCell>
@@ -498,16 +534,16 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {fiefs.map((f, i) => (
-              <TableRow key={i} hover sx={{ '&:last-child td': { borderBottom: 0 } }}>
-                <TableCell><FiefName f={f} onOpen={onOpen} /></TableCell>
+            <ShowAll items={fiefs} label={T.fief.heading} colSpan={6}>{(f, i) => (
+              <TableRow key={i} hover>
+                <TableCell component="th" scope="row"><FiefName f={f} onOpen={onOpen} /></TableCell>
                 <TableCell><Typography variant="body2" color="text.secondary">{fiefType(f) || T.dash}</Typography></TableCell>
                 <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={below(f.loyalty, 25)} warn={below(f.loyalty, 50)} /></TableCell>
                 <TableCell><Metric value={f.security} label={n(f.security)} change={f.securityChange} danger={below(f.security, 30)} warn={below(f.security, 45)} /></TableCell>
                 <TableCell><Metric label={n(f.prosperity)} change={f.prosperityChange} /></TableCell>
                 <TableCell><Governor f={f} /></TableCell>
               </TableRow>
-            ))}
+            )}</ShowAll>
           </TableBody>
         </Table>
       </TableContainer>
@@ -555,7 +591,7 @@ function PartyCard({ snap }) {
   const roster = arr(p.roster);
   const army = str(p.army) || str(obj(p.army).name);
   return (
-    <SectionCard title={T.party.heading} subheader={where(p)} titleId="card-party">
+    <SectionCard title={T.party.heading} subheader={where(p)} titleId="card-party" sx={TOUCH}>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
         <KV title={T.party.troops} rows={[
           [T.party.total, n(p.troops) + (isNum(p.sizeLimit) ? ' / ' + n(p.sizeLimit) : '')],
@@ -579,25 +615,29 @@ function PartyCard({ snap }) {
           </SmallButton>
           <Collapse in={showRoster} id="party-roster" timeout={theme.transitions.duration.standard} easing={theme.transitions.easing.easeOut}>
             <TableContainer sx={{ mt: 1 }}>
-              <Table size="small">
+              <Table size="small" aria-label={T.party.roster} sx={{
+                // Zoals DENSE, maar binnen de marge van de kaart.
+                '& th, & td': { px: 1.5, py: 1, height: 40 }, '& tbody tr:last-child > *': { borderBottom: 0 },
+                '& tr > th:first-of-type': { pl: 0 }, '& tr > :last-child': { pr: 0 },
+              }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ pl: 0 }}>{T.party.troop}</TableCell>
+                    <TableCell>{T.party.troop}</TableCell>
                     <TableCell align="right">{T.party.tier}</TableCell>
                     <TableCell align="right">{T.party.count}</TableCell>
-                    <TableCell align="right" sx={{ pr: 0 }}>{T.party.wounded}</TableCell>
+                    <TableCell align="right">{T.party.wounded}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {roster.map((r, i) => (
-                    <TableRow key={i}>
-                      <TableCell sx={{ pl: 0 }}>
+                    <TableRow key={i} hover>
+                      <TableCell component="th" scope="row">
                         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(r.name)}</Typography>
                         <Typography variant="caption" color="text.secondary">{(yes(r.mounted) ? T.party.mounted : T.party.onFoot) + (yes(r.ranged) ? T.party.ranged : '')}</Typography>
                       </TableCell>
                       <TableCell align="right" sx={NUM}>{n(r.tier)}</TableCell>
                       <TableCell align="right" sx={NUM}>{n(r.count)}</TableCell>
-                      <TableCell align="right" sx={{ ...NUM, pr: 0 }}>{r.wounded ? n(r.wounded) : ''}</TableCell>
+                      <TableCell align="right" sx={NUM}>{r.wounded ? n(r.wounded) : T.dash}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -643,20 +683,40 @@ function FleetStat({ label, value }) {
   );
 }
 
+const LOW = 50; // onder deze conditie is een schip beschadigd: vooraan, met een balk in de waarschuwingskleur
+
+// Beschadigde schepen eerst (slechtste bovenaan), dan het vlaggenschip, dan de rest in de volgorde van het spel.
+const shipView = (s) => {
+  const hp = isNum(s.health) ? pct(s.health) : null;
+  return { s, hp, low: hp !== null && hp < LOW, name: txt(s.name, T.log.aShip), kind: [txt(s.hull, ''), shipClass(s.class)].filter(Boolean).join(' · ') };
+};
+const shipRank = (x) => (x.low ? 0 : yes(x.s.flagship) ? 1 : 2);
+const shipOrder = (a, b) => shipRank(a) - shipRank(b) || (a.low ? a.hp - b.hp : 0);
+
 function FleetCard({ fleet }) {
-  const ships = arr(fleet.ships).filter(isObj);
+  const ships = arr(fleet.ships).map(shipView).sort(shipOrder);
   const count = isNum(fleet.count) ? fleet.count : ships.length;
   return (
-    <SectionCard title={T.fleet.heading} subheader={plural(count, 'ship')} noPad titleId="card-fleet" sx={{ height: 'auto' }}>
-      <Box sx={{ px: 2, pb: 2, pt: 1, display: 'grid', gap: 2, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+    <SectionCard title={T.fleet.heading} subheader={plural(count, 'ship')} noPad titleId="card-fleet" sx={TOUCH}>
+      <Box sx={{ px: 2, pb: 1, pt: 1, display: 'grid', gap: 2, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
         <FleetStat label={T.fleet.ships} value={n(count)} />
         <FleetStat label={T.fleet.crew} value={n(fleet.crewCapacity)} />
         <FleetStat label={T.fleet.cargo} value={n(fleet.cargoCapacity)} />
       </Box>
       {ships.length ? (
-        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-          {ships.map((s, i) => <ShipRow key={i} s={s} />)}
-        </Box>
+        <Table size="small" aria-labelledby="card-fleet" sx={DENSE}>
+          <TableHead>
+            <TableRow>
+              <TableCell>{T.fleet.cols.ship}</TableCell>
+              <TableCell align="right">{T.fleet.cols.crew}</TableCell>
+              <TableCell align="right">{T.fleet.cols.cargo}</TableCell>
+              <TableCell align="right">{T.fleet.cols.condition}</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            <ShowAll items={ships} label={T.fleet.heading} colSpan={4}>{(x, i) => <ShipRow key={i} x={x} />}</ShowAll>
+          </TableBody>
+        </Table>
       ) : <Box sx={{ px: 2, pb: 2 }}><Empty>{T.fleet.noShips}</Empty></Box>}
       {count > ships.length && ships.length ? (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
@@ -667,42 +727,29 @@ function FleetCard({ fleet }) {
   );
 }
 
-function ShipRow({ s }) {
-  const name = txt(s.name, T.log.aShip);
-  const kind = [txt(s.hull, ''), shipClass(s.class)].filter(Boolean).join(' · ');
-  const room = [isNum(s.crew) ? T.fleet.crewN(n(s.crew)) : null, isNum(s.cargo) ? T.fleet.cargoN(n(s.cargo)) : null].filter(Boolean).join(' · ');
-  const hp = isNum(s.health) ? Math.max(0, Math.min(100, s.health)) : null;
-  const low = hp != null && hp < 50;
+function ShipRow({ x: { s, hp, low, name, kind } }) {
   return (
-    <Box component="li" sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1.5}>
-        <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{name}</Typography>
-            {s.flagship === true ? (
-              <Chip size="small" variant="outlined" label={T.fleet.flagship} icon={<FlagshipIcon sx={{ fontSize: 14 }} />}
-                sx={{ height: 22, '& .MuiChip-label': { px: 0.75 }, '& .MuiChip-icon': { color: 'primary.main' } }} />
-            ) : null}
-          </Stack>
-          {kind ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{kind}</Typography> : null}
-        </Box>
-        {room ? <Typography variant="caption" color="text.secondary" sx={{ ...NUM, flexShrink: 0, textAlign: 'right' }}>{room}</Typography> : null}
-      </Stack>
-      {hp != null ? (
-        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mt: 1 }}>
-          <LinearProgress variant="determinate" value={hp} color={low ? 'warning' : 'primary'} sx={{ flex: 1 }} aria-label={T.fleet.conditionAria(name, n(hp))} />
-          <Typography variant="caption" sx={{ ...NUM, minWidth: 36, textAlign: 'right', color: low ? 'warning.main' : 'text.secondary', fontWeight: low ? 500 : 400 }}>
-            {T.fleet.condition(n(hp))}
-          </Typography>
-        </Stack>
-      ) : null}
-    </Box>
+    <TableRow hover>
+      <TableCell component="th" scope="row">
+        <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
+          {name}
+          {yes(s.flagship) ? <FlagshipIcon titleAccess={T.fleet.flagship} sx={{ fontSize: 16, ml: 0.75, verticalAlign: 'text-bottom', color: 'primary.main' }} /> : null}
+        </Typography>
+        {kind ? <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>{kind}</Typography> : null}
+      </TableCell>
+      <TableCell align="right" sx={NUM}>{n(s.crew)}</TableCell>
+      <TableCell align="right" sx={NUM}>{n(s.cargo)}</TableCell>
+      <TableCell align="right" sx={{ ...NUM, color: low ? 'warning.main' : undefined, fontWeight: low ? 600 : 400 }}>
+        {hp === null ? T.dash : T.fleet.condition(n(hp))}
+        {low ? <LinearProgress variant="determinate" value={hp} color="warning" sx={{ mt: 0.5 }} aria-hidden="true" /> : null}
+      </TableCell>
+    </TableRow>
   );
 }
 
 function QuestsCard({ snap }) {
   return (
-    <SectionCard title={T.quests.heading} titleId="card-quests" sx={{ height: 'auto', flex: 1 }}>
+    <SectionCard title={T.quests.heading} titleId="card-quests">
       <Lines items={questItems(snap)} empty={T.quests.none} />
       <QuestMentors snap={snap} />
     </SectionCard>
