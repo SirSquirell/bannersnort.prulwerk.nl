@@ -2,33 +2,31 @@
 // De site praat zelf met geen enkel taalmodel; de speler plakt deze tekst in zijn eigen chat.
 // Alles komt uit de upload van de gekozen campagne en wat de app al geladen heeft. Er wordt
 // niets extra opgehaald. Gamedata gaat als tekst mee, ook namen van culturen of facties uit mods:
-// elke regel met gamedata gaat door item(), de tabellen door cell() en de rest zit in de JSON. Alleen
-// de notities van de speler zelf mogen meerdere regels houden.
+// elke regel met gamedata gaat door item() of tok() (tables.js), de tabellen door cell() en de rest zit in de
+// JSON. Alleen de notities van de speler zelf mogen meerdere regels houden.
 import { T } from './text.js';
-import { obj, arr, str, isNum, plot, yes, plural } from './format.js';
-import { alerts, advice, warInfo, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
+import { obj, arr, str, plot, yes, plural } from './format.js';
+import { alerts, advice, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { recruitTargets, whereText } from './recruit.js';
 import { recruitTour } from './tour.js';
 import { warTargets } from './wartargets.js';
-import { flat, lordsMarkdown, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
+import { flat, tok, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
 import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView, mentorsView } from './extras.js';
 import { tradeView } from './trade.js';
 import { tradeRoute, routeNotes } from './route.js';
+import { clanGroups, clansSection } from './briefingClans.js';
+import { compact } from './briefingJson.js';
 
-// Doel: onder ~120.000 tekens. Sinds 5 december gaan alle heren en notabelen mee (Mathijs wil dat het
-// model de volledige tabel ziet); als Markdown-tabel kost een echt spel met 600 heren zo'n 45.000
-// tekens, een derde van dezelfde lijst als JSON. Dat past nog in Claude en ChatGPT.
+// Harde grens in tekens: dat past in Claude en ChatGPT. Een echt spel met 600 heren komt op ±100.000 uit, met alle
+// heren, clans en notabelen erin (Mathijs wil dat het model de volledige lijst ziet). Wordt het meer, dan kort STEPS
+// onderaan dit bestand in vaste volgorde in, en de briefing zegt wat er weg is.
 const MAX = 120000;
-// Laatste 30 events, altijd: een sessie kan er 400 hebben, en het verloop van eerdere sessies
+// Laatste 30 events: een sessie kan er 400 hebben, en het verloop van eerdere sessies
 // staat al in de sessiesamenvattingen.
 const EVENTS = 30;
 const SESSIONS = 5;
-// relations.lords (tot 600 in de mod) en relations.notables (tot 200) gaan nooit meer ingekort mee:
-// ze staan als Markdown-tabel in een eigen sectie (zie relationsSection) en niet in de JSON.
-// Vangnet, alleen als de briefing dan nog te lang is: world.clans (tot 200) inkorten tot de relevantste.
-const TRIMS = [null, { clans: 40 }, { clans: 15 }];
 // world.wanderers (alle nog niet geworven wanderers in de wereld, ~150 in een echt spel, elk met zes
 // skills) gaat altijd terug naar de 20 relevantste, ook als de briefing kort genoeg is: relevant is
 // de hoogste waarde in een van de rolskills (Steward, Medicine, Engineering, Scouting, Leadership,
@@ -39,7 +37,8 @@ const WANDERERS = 20;
 // beste marges als tabel (zie tradeSection).
 const TRADES = 10;
 // Clans to invite (recruit.js): per groep hooguit 15 regels van ~190 tekens (met de controle van het
-// spel), dus samen onder 9.000 tekens, ook bij 200 clans in world.clans. De volledige lijst staat nog in de JSON (world.clans), die TRIMS inkort.
+// spel), dus samen onder 9.000 tekens, ook bij 200 clans in world.clans.
+// Alle clans staan in de sectie van briefingClans.js.
 const RECRUITS = 15;
 
 // Velden die nooit mee mogen: het portret, en voor de zekerheid alles wat naar een login riekt.
@@ -72,44 +71,21 @@ function clean(v, depth = 0) {
 // Getal zonder opmaak van de browser: "171650" leest voor een model eenduidiger dan "171.650".
 const num = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
 
-// Sorteert op een rang (laag eerst) en daarbinnen op een maat (hoog eerst), en houdt de eerste max.
-function keep(list, max, rank, measure) {
+// Sorteert op een maat (hoog eerst) en houdt de eerste max.
+function keep(list, max, measure) {
   if (!Array.isArray(list) || list.length <= max) return list;
   return list
-    .map((x, i) => ({ x, i, r: rank(obj(x)), m: measure(obj(x)) }))
-    .sort((a, b) => a.r - b.r || b.m - a.m || a.i - b.i)
+    .map((x, i) => ({ x, i, m: measure(obj(x)) }))
+    .sort((a, b) => b.m - a.m || a.i - b.i)
     .slice(0, max)
     .map((e) => e.x);
 }
 
-// Relevant: de eigen clan, dan clans van het eigen rijk, dan van rijken in oorlog met je rijk, dan de
-// rest. Daarbinnen de sterkste clan.
-function trim(snap, limits) {
-  if (!limits) return snap;
-  const c = obj(snap.clan);
-  const myKid = str(c.kingdomId);
-  const myKname = str(obj(snap.kingdom).name) || str(c.kingdom);
-  const mine = (x) => (myKid && str(x.kingdomId) ? x.kingdomId === myKid : Boolean(myKname) && x.kingdom === myKname);
-  const warNames = new Set(warInfo(snap).mine.map((w) => w.name));
-  const myK = arr(obj(snap.world).kingdoms).find((k) => myKid && k.id === myKid);
-  const warIds = new Set(myK && Array.isArray(myK.wars) ? myK.wars.filter((x) => typeof x === 'string') : []);
-  const atWar = (x) => yes(x.atWarWithYou) || (str(x.kingdom) && warNames.has(x.kingdom)) || (str(x.kingdomId) && warIds.has(x.kingdomId));
-
-  const clanRank = (x) => (yes(x.isPlayer) ? 0 : mine(x) ? 1 : atWar(x) ? 2 : 3);
-
-  const out = { ...snap };
-  const world = obj(snap.world);
-  if (Array.isArray(world.clans)) {
-    out.world = { ...world, clans: keep(world.clans, limits.clans, clanRank, (x) => (isNum(x.strength) ? x.strength : -1)) };
-  }
-  return out;
-}
-
 const B = () => T.plans.brief;
 
-// Eén regel met gamedata als lijstpunt. flat (tables.js) haalt regeleinden en codeblokken weg; een #
-// vooraan krijgt een \, want "- # x" leest in Markdown nog als kop binnen het lijstpunt.
-const item = (text) => `- ${flat(text).replace(/^#/, '\\#')}`;
+// Eén regel met gamedata als lijstpunt. flat (tables.js) haalt regeleinden en codeblokken weg; een teken vooraan
+// dat in Markdown binnen het lijstpunt nog een kop, citaat of lijst begint ("- # x", "- - x", "- 1. x") krijgt een \.
+const item = (text) => `- ${flat(text).replace(/^([#>*+-])/, '\\$1').replace(/^(\d+)([.)])/, '$1\\$2')}`;
 const ORDER = Object.keys(T.plans.brief.metrics);
 
 // Eén sessie als regel: dagen, de getallen van begin naar eind, gevechten, handel en events.
@@ -136,20 +112,27 @@ function sessionLine(s) {
   return line ? item(line) : null;
 }
 
-// Alle heren en notabelen als Markdown-tabel, dezelfde als "Copy table" op Realm, plus de notabelen in de
-// nederzetting waar de speler nu is (met hun rekruten). null zonder lijsten (oude mod: alleen friends en
-// enemies, die blijven in de JSON).
-function relationsSection(rel) {
-  const lords = Array.isArray(rel.lords) ? rel.lords.filter((x) => obj(x) === x && str(x.name)) : null;
-  const notables = Array.isArray(rel.notables) ? rel.notables.filter((x) => obj(x) === x && str(x.name)) : null;
-  const local = Array.isArray(rel.localNotables) ? rel.localNotables.filter((x) => obj(x) === x && str(x.name)) : null;
-  if (!lords && !notables && !local) return null;
-  const parts = [`## ${B().relations}`, B().relationsNote];
-  if ([notables, local].some((l) => l && l.some((x) => Array.isArray(x.recruits) && x.recruits.length))) parts.push(B().recruitsNote);
-  if (lords) parts.push(`### ${B().lords(lords.length)}\n${lordsMarkdown(lords)}`);
-  if (notables) parts.push(`### ${B().notables(notables.length)}\n${notablesMarkdown(notables)}`);
-  if (local && local.length) parts.push(`### ${B().localNotables(local.length)}\n${notablesMarkdown(local)}`);
+// Notabelen als tabel: die in mijn fiefs, en die in de nederzetting waar de speler nu is (met hun rekruten).
+// null zonder lijsten (oude mod).
+function notablesSection(rel) {
+  const pick = (list) => arr(list).filter((x) => str(x.name));
+  const notables = pick(rel.notables);
+  const local = pick(rel.localNotables);
+  if (!notables.length && !local.length) return null;
+  const parts = [`## ${B().notablesHead}`, B().notablesNote];
+  if ([...notables, ...local].some((x) => Array.isArray(x.recruits) && x.recruits.length)) parts.push(B().recruitsNote);
+  if (notables.length) parts.push(`### ${B().notables(notables.length)}\n${notablesMarkdown(notables)}`);
+  if (local.length) parts.push(`### ${B().localNotables(local.length)}\n${notablesMarkdown(local)}`);
   return parts.join('\n\n');
+}
+
+// Beleid van het rijk: eerst wat actief is, dan de rest, met de effecten op één regel. null zonder policyInfo.
+function policiesSection(snap) {
+  const list = arr(snap.policyInfo).filter((p) => str(p.name));
+  if (!list.length) return null;
+  const line = (p) => item(`${tok(p.name)}${str(p.secondaryEffects) ? `: ${p.secondaryEffects.trim().replace(/\s*[\r\n]+\s*/g, '; ')}` : ''}`);
+  const part = (head, rows) => (rows.length ? `${head}\n${rows.map(line).join('\n')}` : null);
+  return [`## ${B().policies}`, part(B().policiesActive, list.filter((p) => yes(p.active))), part(B().policiesRest, list.filter((p) => !yes(p.active)))].filter(Boolean).join('\n\n');
 }
 
 // Getal met teken voor de opbouw van een leengoed: "+0.4", "-1", "0".
@@ -329,21 +312,31 @@ function mentorsSection(snap) {
   return `## ${T.mentors.heading}\n${lines.join('\n')}`;
 }
 
-// Dorpen en werkplaatsen per stad, één regel per stad, met het aantal werkplaatsen dat ik mag hebben.
-function townsSection(snap) {
-  const v = townsView(snap);
+// Aantallen per naam: "Brewery x2, Tannery", in de volgorde waarin ze binnenkomen.
+function tally(names) {
+  const counts = new Map();
+  names.forEach((x) => counts.set(x, (counts.get(x) || 0) + 1));
+  return [...counts.entries()].map(([name, c]) => (c > 1 ? `${name} x${c}` : name)).join(', ');
+}
+
+// Dorpen en werkplaatsen per stad, één regel per stad, met het aantal werkplaatsen dat ik mag hebben. De eigenaar
+// staat er niet bij: alleen of hij van mij is of te koop. cut: van zoveel steden (achteraan eerst) laat het
+// vangnet de werkplaatsen weg, behalve die van mij.
+function townsSection(v, cut) {
   if (!v || !v.rows.length) return null;
+  const bare = new Set(cut ? otherShops(v).slice(-cut) : []);
   const lines = v.rows.map((t) => {
-    const counts = new Map();
-    t.villages.forEach((x) => { if (x.produces) counts.set(x.produces, (counts.get(x.produces) || 0) + 1); });
-    const products = [...counts.entries()].map(([name, c]) => (c > 1 ? `${name} x${c}` : name)).join(', ');
-    const shops = t.workshops.map((w) => B().workshopBit(w.type, w.owner, w.mine, w.forSale, w.price ? num(w.price) : null)).join(', ');
+    const products = tally(t.villages.filter((x) => x.produces).map((x) => tok(x.produces)));
+    const shops = (f) => tally(t.workshops.filter(f).map((w) => `${tok(w.type)}${w.price ? ` ${num(w.price)}` : ''}`));
     const extra = [t.hostile ? B().townAtWar : null, t.tournament ? B().townTournament : null].filter(Boolean).join(', ');
-    return item(B().townLine(t.town, products, shops, extra));
+    const gone = bare.has(t);
+    return item(B().townLine(tok(t.town), products, gone ? '' : shops((w) => !w.mine && w.forSale), gone ? '' : shops((w) => !w.mine && !w.forSale), shops((w) => w.mine), extra, gone));
   });
   const slots = v.slots ? `${B().slots(num(v.slots.owned), num(v.slots.max))}\n` : '';
   return `## ${B().towns}\n${B().townsNote}\n\n${slots}${lines.join('\n')}`;
 }
+// Steden met werkplaatsen die niet van mij zijn.
+const otherShops = (v) => (v ? v.rows.filter((t) => t.workshops.some((w) => !w.mine)) : []);
 
 // Haalt velden uit world, en world zelf als er niets overblijft.
 function dropWorld(cleaned, keys) {
@@ -360,92 +353,226 @@ function eventLine(e) {
   return item(`${when.length ? `${when.join(', ')}: ` : ''}${what}`);
 }
 
-// snap: de snapshot van de gekozen campagne. notes: de tekst uit het notitieveld (ook niet-opgeslagen).
+// Kapt alle namen in de data af op max tekens; ids blijven heel, want die koppelen. Effecten van beleid mogen langer.
+function clip(v, max, key = '') {
+  if (typeof v === 'string') {
+    if (/^(id|item|wars|date|day)$|Id$/.test(key)) return v;
+    const m = key === 'secondaryEffects' ? max * 4 : max;
+    return v.length > m ? `${v.slice(0, m).replace(/[\uD800-\uDBFF]$/, '')}…` : v;
+  }
+  if (Array.isArray(v)) return v.map((x) => clip(x, max, key));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clip(x, max, k)]));
+  return v;
+}
+
+// Alles wat niet van het vangnet afhangt: de vaste secties en de opgeschoonde snapshot voor de JSON.
+function prepare(s, extra) {
+  const cleaned = obj(clean(s));
+  const groups = clanGroups(cleaned);
+  const al = alerts(s).map((a) => item(`[${a.level === 'bad' ? B().urgent : B().warning}] ${a.text}`));
+  const adv = advice(s).map((a) => item(`${a.text}${a.basis ? ` (${B().basis(a.basis)})` : ''}`));
+  const sess = arr(extra.sessions).slice(0, SESSIONS).reverse().map(sessionLine).filter(Boolean);
+  const interest = bankInterest(s, extra.series);
+  // Volgorde in de briefing. Clans, steden en events hangen van het vangnet af en staan hier als null.
+  const sections = {
+    attention: `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
+    advice: `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
+    finance: interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
+    politics: politicsSection(s),
+    policies: policiesSection(cleaned),
+    recruit: recruitSection(s),
+    tour: tourSection(s),
+    targets: targetsSection(s),
+    wars: warSection(s),
+    fiefs: fiefSection(s),
+    marriage: marriageSection(s),
+    captives: captivesSection(s),
+    tournaments: tournamentsSection(s),
+    issues: issuesSection(s),
+    mentors: mentorsSection(s),
+    route: routeSection(s),
+    trade: tradeSection(s),
+    towns: null,
+    sessions: `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
+    events: null,
+    clans: null,
+    notables: notablesSection(obj(cleaned.relations)),
+  };
+  const towns = townsView(s);
+
+  // Wat al in een sectie staat, hoeft niet nog eens in de JSON.
+  if (cleaned.relations) {
+    const { lords, notables, localNotables, ...rel } = obj(cleaned.relations);
+    // friends en enemies zijn de uitersten van lords; alleen wie daar niet in staat blijft.
+    if (groups && groups.lords) {
+      const known = new Set(arr(lords).map((l) => l.name));
+      ['friends', 'enemies'].forEach((k) => {
+        if (!Array.isArray(rel[k])) return;
+        rel[k] = rel[k].filter((x) => !known.has(obj(x).name));
+        if (!rel[k].length) delete rel[k];
+      });
+    }
+    if (Object.keys(rel).length) cleaned.relations = rel;
+    else delete cleaned.relations;
+  }
+  if (sections.wars) delete cleaned.warStatus;
+  if (sections.fiefs && Array.isArray(cleaned.fiefs)) {
+    cleaned.fiefs = cleaned.fiefs.map((f) => {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) return f;
+      const { explain, loyaltyWhy, ...rest } = f;
+      // loyaltyWhy is dezelfde lijst als explain.loyalty; zonder die opbouw blijft hij staan.
+      return loyaltyWhy && !arr(obj(explain).loyalty).length ? { ...rest, loyaltyWhy } : rest;
+    });
+  }
+  if (sections.marriage) delete cleaned.marriage;
+  if (sections.captives) delete cleaned.captives;
+  if (sections.mentors) delete cleaned.storyHeroes;
+  if (sections.policies) {
+    const active = new Set(arr(cleaned.policyInfo).filter((p) => yes(p.active)).map((p) => p.name));
+    delete cleaned.policyInfo;
+    if (Array.isArray(cleaned.policies) && cleaned.policies.every((p) => active.has(p))) delete cleaned.policies;
+  }
+  dropWorld(cleaned, [
+    'trade',
+    ...(groups ? ['clans'] : []),
+    ...(sections.tournaments ? ['tournaments'] : []),
+    ...(sections.issues ? ['issues'] : []),
+    ...(towns && towns.rows.length ? ['towns', 'workshopSlots'] : []),
+  ]);
+  const wanderers = arr(obj(cleaned.world).wanderers);
+  const best = keep(wanderers, WANDERERS, bestRoleSkill);
+  const events = arr(extra.events).slice(-EVENTS).map(eventLine);
+
+  // Voor het vangnet, minst belangrijk eerst: secties die iets herhalen of uitwerken, dan de JSON die niet over mijn
+  // clan of rijk gaat. core: de rest van de JSON, alleen als er echt niets anders over is.
+  const inJson = (keep_) => [
+    ...Object.keys(obj(cleaned.world)).filter((k) => (k === 'kingdoms') === keep_ && k !== 'wanderers').map((k) => ['world', k]),
+    ...(keep_ ? [] : ['cargo', 'roster'].filter((k) => Object.hasOwn(obj(cleaned.party), k)).map((k) => ['party', k])),
+    ...Object.keys(cleaned).filter((k) => k !== 'world' && CORE.includes(k) === keep_).map((k) => [k]),
+  ];
+  return {
+    cleaned,
+    groups,
+    sections,
+    towns,
+    events,
+    wanderers: { best, total: wanderers.length },
+    parts: [...SPARE.filter((k) => sections[k] || (k === 'towns' && towns && towns.rows.length)).map((k) => ({ section: k })), ...inJson(false).map((path) => ({ path }))],
+    core: inJson(true).map((path) => ({ path })),
+  };
+}
+
+// Secties die het vangnet als laatste redmiddel in deze volgorde weglaat.
+const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'politics', 'targets', 'marriage', 'captives', 'towns', 'policies', 'notables', 'fiefs'];
+const CORE = ['key', 'hero', 'clan', 'kingdom', 'wars', 'members', 'fiefs'];
+const NAMES = [40, 24];
+
+// Het vangnet, in vaste volgorde, minst belangrijk eerst. size: hoeveel een stap hooguit kan weglaten. Een stap
+// begint pas als de vorige op is. De echte upload van december haalt de eerste niet; names en verder zijn er voor een
+// spel vol mods. near (eigen rijk en vijanden) en core (mijn clan) pas als al het andere weg is. Mijn doel, de
+// waarschuwingen en de regel van elke clan met zijn leider vallen nooit weg.
+const STEPS = [
+  { key: 'far', size: (d) => (d.groups ? d.groups.far.length : 0) },
+  { key: 'shops', size: (d) => otherShops(d.towns).length },
+  { key: 'wanderers', size: (d) => d.wanderers.best.length },
+  { key: 'events', size: (d) => d.events.length },
+  { key: 'names', size: () => NAMES.length },
+  { key: 'parts', size: (d) => d.parts.length },
+  { key: 'near', size: (d) => (d.groups ? d.groups.near.length : 0) },
+  { key: 'core', size: (d) => d.core.length },
+];
+
+const title = (p, d) => (p.path ? B().cutJson(tok(p.path.join('.')).replace(/"/g, '')) : flat((d.sections[p.section] || `## ${B().towns}`).split('\n')[0].slice(3)));
+
+function render(d, goal, cut) {
+  const { groups, sections } = d;
+  const lords = new Set(groups ? [...groups.far.slice(0, cut.far), ...groups.near.slice(0, cut.near)] : []);
+  const gone = [...d.parts.slice(0, cut.parts), ...d.core.slice(0, cut.core)];
+  const off = new Set(gone.map((p) => p.section).filter(Boolean));
+  const events = d.events.slice(cut.events);
+  const shown = {
+    ...sections,
+    towns: townsSection(d.towns, cut.shops),
+    events: `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
+    clans: groups ? clansSection(groups, lords) : null,
+  };
+
+  const json = { ...d.cleaned };
+  const best = d.wanderers.best.slice(0, d.wanderers.best.length - cut.wanderers);
+  if (d.wanderers.total) {
+    if (best.length) json.world = { ...json.world, wanderers: best };
+    else dropWorld(json, ['wanderers']);
+  }
+  gone.forEach(({ path }) => {
+    if (!path) return;
+    if (path.length === 1) { delete json[path[0]]; return; }
+    json[path[0]] = { ...json[path[0]] };
+    delete json[path[0]][path[1]];
+    if (!Object.keys(json[path[0]]).length) delete json[path[0]];
+  });
+
+  // Een reeks backticks in een naam wordt \u0060: hetzelfde voor wie de JSON leest, maar nooit een nieuw codeblok.
+  const code = JSON.stringify(compact(json)).replace(/`{3,}/g, (m) => '\\u0060'.repeat(m.length));
+  const list = (parts) => parts.map((p) => title(p, d)).join(', ');
+  const cuts = [
+    cut.far ? B().cutFar(cut.far, groups.lords) : null,
+    cut.shops ? B().cutShops(cut.shops) : null,
+    cut.wanderers ? (best.length ? B().wanderersTrimmed(best.length, d.wanderers.total) : B().cutWanderers(d.wanderers.total)) : null,
+    cut.events ? B().cutEvents(cut.events, d.events.length) : null,
+    cut.names ? B().cutNames(NAMES[cut.names - 1]) : null,
+    cut.parts ? B().cutParts(list(d.parts.slice(0, cut.parts))) : null,
+    cut.near ? B().cutLords(cut.near, groups.lords) : null,
+    cut.core ? B().cutCore(list(d.core.slice(0, cut.core))) : null,
+  ].filter(Boolean).map((x) => `- ${x}`);
+  const note = [B().stateNote, !cut.wanderers && best.length < d.wanderers.total ? B().wanderersTrimmed(best.length, d.wanderers.total) : null].filter(Boolean).join('\n');
+
+  return `${[
+    B().intro.join('\n'),
+    `## ${B().goal}\n${goal}`,
+    cuts.length ? `## ${B().cut}\n${cuts.join('\n')}` : null,
+    ...Object.keys(shown).filter((k) => !off.has(k)).map((k) => shown[k]),
+    `## ${B().state}\n${note}\n\`\`\`json\n${code}\n\`\`\``,
+  ].filter(Boolean).join('\n\n')}\n`;
+}
+
+// snap: de snapshot van de gekozen campagne. notes: de tekst uit het notitieveld (ook niet-opgeslagen; het veld en
+// de dienst nemen hooguit 20.000 tekens, en die gaan altijd heel mee).
 // extra.sessions: de sessiesamenvattingen van deze campagne (nieuwste eerst, zoals de app ze heeft).
 // extra.events: de events van de huidige sessie.
 // extra.series: de dagpunten van de huidige sessie (voor de geschatte bankrente).
 export function briefing(snap, notes, extra = {}) {
   const s = obj(snap);
   const goal = typeof notes === 'string' && notes.trim() ? notes.trim() : B().noGoal;
+  // Per lengte van de namen één keer voorbereiden; 0 is ongekort.
+  const ready = [];
+  const data = (names) => {
+    if (!ready[names]) ready[names] = names ? prepare(clip(s, NAMES[names - 1]), clip(obj(extra), NAMES[names - 1])) : prepare(s, extra);
+    return ready[names];
+  };
+  const cut = Object.fromEntries(STEPS.map((x) => [x.key, 0]));
+  const text = () => render(data(cut.names), goal, cut);
 
-  const al = alerts(s).map((a) => item(`[${a.level === 'bad' ? B().urgent : B().warning}] ${a.text}`));
-  const adv = advice(s).map((a) => item(`${a.text}${a.basis ? ` (${B().basis(a.basis)})` : ''}`));
-  const sess = arr(extra.sessions).slice(0, SESSIONS).reverse().map(sessionLine).filter(Boolean);
-  const events = arr(extra.events).slice(-EVENTS).map(eventLine);
-  const marriage = marriageSection(s);
-  const captives = captivesSection(s);
-  const tournaments = tournamentsSection(s);
-  const issues = issuesSection(s);
-  const mentors = mentorsSection(s);
-  const towns = townsSection(s);
-  const interest = bankInterest(s, extra.series);
-
-  const head = [
-    B().intro.join('\n'),
-    `## ${B().goal}\n${goal}`,
-    `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
-    `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
-    interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
-    politicsSection(s),
-    recruitSection(s),
-    tourSection(s),
-    targetsSection(s),
-    warSection(s),
-    fiefSection(s),
-    marriage,
-    captives,
-    tournaments,
-    issues,
-    mentors,
-    routeSection(s),
-    tradeSection(s),
-    towns,
-    `## ${B().sessions(sess.length || SESSIONS)}\n${sess.length ? sess.join('\n') : B().noSessions}`,
-    `## ${B().events}\n${events.length ? events.join('\n') : B().noEvents}`,
-  ].filter(Boolean).join('\n\n');
-
-  const relSection = relationsSection(obj(s.relations));
-  const cleaned = obj(clean(s));
-  // De tabellen staan al in relSection; dubbel in de JSON zou de lengte verdubbelen.
-  if (relSection && cleaned.relations) {
-    const { lords, notables, localNotables, ...restRel } = cleaned.relations;
-    if (Object.keys(restRel).length) cleaned.relations = restRel;
-    else delete cleaned.relations;
+  let out = text();
+  if (out.length <= MAX) return out;
+  // Eerst hele stappen weg tot het past, dan van achteren naar voren terugzetten wat er nog bij kan: per stap het
+  // kleinste aantal dat ook past.
+  let last = -1;
+  while (out.length > MAX && last < STEPS.length - 1) {
+    last += 1;
+    cut[STEPS[last].key] = STEPS[last].size(data(cut.names));
+    if (cut[STEPS[last].key]) out = text();
   }
-  // Dezelfde regels: de oorlogsstand en de opbouw per leengoed staan al in hun eigen sectie.
-  if (warSection(s)) delete cleaned.warStatus;
-  if (fiefSection(s) && Array.isArray(cleaned.fiefs)) {
-    cleaned.fiefs = cleaned.fiefs.map((f) => {
-      if (!f || typeof f !== 'object' || Array.isArray(f)) return f;
-      const { explain, ...rest } = f;
-      return rest;
-    });
-  }
-  if (cleaned.world && Object.hasOwn(cleaned.world, 'trade')) {
-    const { trade, ...restWorld } = cleaned.world;
-    if (Object.keys(restWorld).length) cleaned.world = restWorld;
-    else delete cleaned.world;
-  }
-  // Ook de blokken van a0.5.0 staan al in hun eigen sectie.
-  if (marriage) delete cleaned.marriage;
-  if (captives) delete cleaned.captives;
-  if (tournaments) dropWorld(cleaned, ['tournaments']);
-  if (issues) dropWorld(cleaned, ['issues']);
-  if (mentors) delete cleaned.storyHeroes;
-  if (towns) dropWorld(cleaned, ['towns', 'workshopSlots']);
-  const allWanderers = obj(cleaned.world).wanderers;
-  const wanderersCut = Array.isArray(allWanderers) && allWanderers.length > WANDERERS;
-  if (wanderersCut) cleaned.world = { ...cleaned.world, wanderers: keep(allWanderers, WANDERERS, () => 0, bestRoleSkill) };
-  const full = JSON.stringify(cleaned);
-  let out = '';
-  for (let i = 0; i < TRIMS.length; i += 1) {
-    const json = i ? JSON.stringify(trim(cleaned, TRIMS[i])) : full;
-    const remarks = [
-      wanderersCut ? B().wanderersTrimmed(WANDERERS, allWanderers.length) : null,
-      json !== full ? B().trimmed : null,
-    ].filter(Boolean).map((x) => `${x}\n`).join('');
-    out = `${head}\n\n${relSection ? `${relSection}\n\n` : ''}## ${B().state}\n${remarks}\`\`\`json\n${json}\n\`\`\`\n`;
-    if (out.length <= MAX) break;
+  if (out.length > MAX) return out;
+  for (let i = last; i >= 0; i -= 1) {
+    const { key } = STEPS[i];
+    let low = 0;
+    let high = cut[key];
+    while (low < high) {
+      cut[key] = Math.floor((low + high) / 2);
+      const next = text();
+      if (next.length <= MAX) { high = cut[key]; out = next; } else low = cut[key] + 1;
+    }
+    cut[key] = high;
   }
   return out;
 }

@@ -1,6 +1,5 @@
-// Markdown-tabellen van de betrekkingen (knop "Copy table" op Realm en de briefing) en van de handel
-// (briefing).
-// Eén functie voor beide, zodat wat de speler kopieert en wat het model leest hetzelfde is.
+// Markdown-tabellen van de betrekkingen (knop "Copy table" op Realm) en van notabelen en handel (briefing).
+// De heren staan in de briefing in een eigen, veel kortere vorm: zie briefingClans.js.
 // Platte tekst, zonder React. Gamedata blijft tekst: alleen regeleinden, codeblokken en | worden
 // onschadelijk gemaakt, zodat een naam uit een mod de tabel niet kan breken.
 import { T } from './text.js';
@@ -18,6 +17,12 @@ export const flat = (v) => (typeof v === 'string' ? v : '')
   .trim();
 // Eén cel: plat (zie flat), | en \ ge-escaped (breken de kolommen).
 export const cell = (v) => flat(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+// Naam in een lijst met , ; : en dergelijke als scheiding (briefing): staat er zo'n teken in, begint de naam niet met een
+// letter of eindigt hij op een cijfer, dan tussen aanhalingstekens. Zo blijft de regel leesbaar.
+export const tok = (v) => {
+  const s = flat(v);
+  return /[,;:()[\]"@*|=+/]|^[^\p{L}]|\d$/u.test(s) ? `"${s.replace(/"/g, "'")}"` : s;
+};
 // Getal zonder opmaak van de browser en met een gewoon minteken: "+64", "-12", "0".
 const sgn = (v) => (plot(v) ? (v > 0 ? `+${Math.round(v)}` : String(Math.round(v))) : '');
 const int = (v) => (plot(v) ? String(Math.round(v)) : '');
@@ -30,7 +35,7 @@ function table(head, rows) {
 const M = () => T.rel.md;
 
 // Alle heren in de volgorde waarin ze binnenkomen. Lege cel = onbekend of niet van toepassing
-// (geen rijk, geen vorst); dat scheelt tekens in de briefing.
+// (geen rijk, geen vorst).
 // Last seen (settlement, mod 0.6.0) staat er alleen als minstens één heer een plek heeft: een oude mod
 // geeft zo geen lege kolom.
 export function lordsMarkdown(lords) {

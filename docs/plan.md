@@ -487,7 +487,7 @@ Aannames per speler:
   als `leaderSettlement`. Kolom "Last seen" in de relatietabel op Realm (vanaf 1200 breed, na
   Kingdom, sorteerbaar; de tabel krijgt dan smallere marges zodat hij op 1366 past), daaronder en
   op de telefoon als "seen near X" bij de heer, en in de tooltip van de naam. Ook een kolom in de
-  Markdown-tabel (Copy table en briefing). Alleen als minstens één heer een plek heeft: een oude mod
+  Markdown-tabel (Copy table; in de briefing sinds 22 december als @plek bij de heer). Alleen als minstens één heer een plek heeft: een oude mod
   geeft geen lege kolom. Het zoekveld van de tabel zoekt ook op die plek ("wie zit er bij X"), net als
   op naam en clan, zonder tweede veld; de placeholder wordt dan "Search name, clan or place". Een
   oude mod houdt "Search name or clan";
@@ -727,6 +727,41 @@ Details van een lid of fief schuiven op de telefoon van onderen in beeld en houd
 table" toont twee seconden "Copied" in de knop zelf; de eerste pagina na het laden en het beeld op de inlogpagina
 faden in. Tabs, sorteren en filteren blijven direct. Bij minder beweging schuift er niets. De knoppen op Plans tonen
 geen "Copied": ze openen meteen een nieuw tabblad.
+
+## Briefing ingekort (22 december)
+
+De briefing van de echte upload ging van 170.450 naar 97.873 tekens, met alle 597 heren, 95 clans, 55 notabelen, 15 leden
+en 43 beleidsregels. De winst komt uit herhaling:
+
+- **Heren en clans** (`site/src/briefingClans.js`): per rijk een kop, per clan één regel met wat voor de hele clan geldt,
+  daaronder de leden. Wijkt een heer af van zijn clan, dan staat zijn eigen waarde bij hem. "Copy table" op Realm houdt
+  de volledige tabel.
+- **JSON** (`site/src/briefingJson.js`): lijsten van naam en waarde worden één object, cargo en roster korte rijtjes,
+  `false` valt weg (de uitleg zegt: ontbreekt betekent nee of onbekend), getallen op één decimaal (onder 0,1 twee). Wat
+  al in een sectie staat, komt niet nog eens terug.
+- **Beleid** staat in een eigen sectie, zonder de interne gewichten. **Werkplaatsen** noemen de eigenaar niet meer.
+
+**Vangnet** (`STEPS` in `site/src/briefing.js`): boven 120.000 tekens valt er weg, minst belangrijk eerst, en de briefing
+meldt bovenaan wat en hoeveel:
+
+1. verre heren: niet uit het eigen rijk, niet in oorlog, geen clanleider; relatie dicht bij 0 eerst;
+2. werkplaatsen per stad, behalve die van de speler;
+3. wanderers;
+4. de oudste events;
+5. namen afkappen op 40 en dan 24 tekens;
+6. secties die iets herhalen of uitwerken (handel eerst, fiefs als laatste), dan JSON buiten de eigen clan;
+7. pas daarna heren uit het eigen rijk en van vijanden, en als allerlaatste de JSON van de eigen clan.
+
+Past het, dan komt van achteren naar voren terug wat er nog bij kan. Doel, waarschuwingen en de regel van elke clan met
+zijn leider vallen nooit weg. In de proef met 600 heren, 200 clans en gewone namen was alleen stap 1 nodig (234 heren);
+met 20.000 tekens notities erbij stap 1 tot en met 6. Stap 7 kwam alleen voor bij uploads groter dan de dienst aanneemt.
+
+Aannames per speler:
+- relatie, tier, rijk, oorlog en huurling zijn binnen een clan meestal gelijk, maar daar rekent de code niet op;
+- koppelen gaat op `clanId`, anders op naam; heren of clans zonder rijk krijgen een eigen groep;
+- een oude mod zonder heren of `world.clans` krijgt de sectie niet en houdt vrienden en vijanden in de JSON;
+- namen uit mods met tekens als `,` of `;` staan tussen aanhalingstekens;
+- het notitieveld en de dienst nemen hooguit 20.000 tekens; die gaan altijd heel mee.
 
 ## Mentoren hoofdquest (21 december)
 

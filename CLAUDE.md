@@ -80,7 +80,7 @@ en per speler `config.json` op hun eigen pc.
 - **Mod `a0.6.1`/`a0.6.2`** (releases 21 en 22 december, nog niet in het spel gedraaid; 0.6.2 zet de sneltoets alleen bij een laadfout uit): `storyHeroes` (Istiana en
   Arzagos op StringId, zonder verwijzing naar StoryMode.dll) en sneltoets Ctrl+Shift+U om meteen te
   uploaden (de rem uit `config.json`, 60 s, geldt).
-- **Mod `a0.7.0`** (release 22 december, nog niet in het spel gedraaid): per clan `leaderMet`, `seat`
+- **Mod `a0.7.0`** (release 22 december, draait in het spel; velden gezien in de upload van 22 december): per clan `leaderMet`, `seat`
   (eerste stad, anders kasteel, anders `HomeSettlement`) en `x`/`y` van de laatst bekende plek, anders
   de zetel. Site, alleen voor de vorst: "Try X (clan seat), not met yet", kaart "Recruiting tour"
   (`site/src/tour.js`) en kaart "War targets" (`site/src/wartargets.js`, werkt ook op oude uploads).
@@ -91,8 +91,9 @@ en per speler `config.json` op hun eigen pc.
   die twee en `DENSE`/`TOUCH` uit `bits.jsx` voor nieuwe onderdelen en tabellen. Tabellen volgen het
   minimum van de skill `tabel-endgame`, gebouwd in MUI; de losse JS-kast van die skill komt niet in de
   site. Geen animatie op tabs, sorteren, filteren of uitklappen.
-- **Bekend punt:** de briefing van de echte upload is ±167.000 tekens, boven `MAX` (120.000) in
-  `site/src/briefing.js`; het inkorten (`TRIMS`) haalt de grens niet.
+- **Briefing ingekort** (22 december): de echte upload gaat van 170.450 naar 97.873 tekens met alle heren
+  en clans erin (`site/src/briefingClans.js`, `briefingJson.js`). Boven `MAX` (120.000) kort `STEPS` in
+  `site/src/briefing.js` in vaste volgorde in en meldt de briefing wat weg is; zie `docs/plan.md`.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 
