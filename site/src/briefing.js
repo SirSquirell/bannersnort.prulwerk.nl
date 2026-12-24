@@ -434,6 +434,7 @@ function prepare(s, extra) {
   }
   dropWorld(cleaned, [
     'trade',
+    'places', // alleen voor de kaart op de site, duizenden tekens
     ...(groups ? ['clans'] : []),
     ...(sections.tournaments ? ['tournaments'] : []),
     ...(sections.issues ? ['issues'] : []),

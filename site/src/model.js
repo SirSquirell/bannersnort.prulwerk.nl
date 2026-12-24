@@ -603,7 +603,8 @@ function warAdvice(snap, voter) {
 }
 
 // Meer parties: vrije plaatsen, een positief saldo en goud plus bank voor minstens PARTY_RESERVE_DAYS dagen
-// kosten. Noemt wie vrij is om te leiden, en hoeveel companions er nog bij moeten.
+// kosten. Noemt wie vrij is om te leiden (niet wie al het voorstel voor een governor is), en hoeveel companions er nog bij
+// moeten.
 export const PARTY_RESERVE_DAYS = 30;
 function partyAdvice(snap) {
   const c = obj(snap.clan);
@@ -614,8 +615,10 @@ function partyAdvice(snap) {
   const money = m.gold + m.bank;
   if (m.daily <= 0 || money < PARTY_RESERVE_DAYS * m.cost) return null;
   const A = T.advice;
+  // Wie de site al als governor voorstelt (governorPlan), kan niet ook een party leiden.
+  const governors = new Set([...governorPlan(snap).values()].map((g) => obj(g.clan).name));
   const idle = arr(snap.members)
-    .filter((x) => str(x.name) && !yes(x.isMain) && !yes(x.isChild) && !yes(x.prisoner) && !yes(x.leadsParty) && !str(x.governorOf) && x.state !== 'Dead')
+    .filter((x) => str(x.name) && !governors.has(x.name) && !yes(x.isMain) && !yes(x.isChild) && !yes(x.prisoner) && !yes(x.leadsParty) && !str(x.governorOf) && x.state !== 'Dead')
     .map((x) => x.name);
   const parts = [A.parties(free, n(free), n(c.parties), n(c.partyLimit), short(money), signed(m.daily))];
   if (idle.length) parts.push(A.partyLeaders(joinNames(idle.slice(0, 3))));

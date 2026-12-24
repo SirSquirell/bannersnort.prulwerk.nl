@@ -120,6 +120,24 @@ Vanaf `0.7.0-alpha` (22 december, nog niet in het spel gestart), voor elke clan 
 Samen rond 55 B per clan, bij 200 clans 11 kB, hooguit ongeveer 26 kB; zit in `world`, dus alleen in
 de nieuwste sessie.
 
+`world.places[]` (vanaf mod `0.8.0-alpha`, 24 december, gebouwd, nog niet in het spel gestart; `schema: 1`,
+optioneel): alle steden en kastelen met hun plek en eigenaar, voor de kaart op de site.
+`[{ id, name, type, x, y, kingdomId, clan, mine }]`:
+- `id`: `Settlement.StringId` in kleine letters, dezelfde sleutel als `world.trade.towns[].id`;
+- `type`: `town` of `castle`. Geen dorpen, schuilplaatsen, garnizoen of sterkte: alleen wat in de
+  encyclopedie van het spel openbaar is;
+- `x`, `y`: 1 decimaal, zelfde eenheid, aanpak en onthouden positie als `world.trade.towns[]`. Een plek
+  zonder positie gaat niet mee. Voor het eerste uur speeltijd is er nog geen positie, dus dan ontbreekt
+  het hele blok;
+- `kingdomId`: het rijk van de eigenaar (`OwnerClan.Kingdom`), dezelfde id als `world.clans[].kingdomId`;
+  ontbreekt zonder rijk;
+- `clan`: naam van de eigenaarsclan; `mine`: alleen als `true`, als het de clan van de speler is.
+
+Hooguit 250; daarboven eerst de eigen plekken, dan steden, dan kastelen. Rond 115 B per plek: bij 140
+plekken 16 kB, bij 250 rond 29 kB, met de langste namen en ids 84 kB. Wordt een upload groter dan 480 kB,
+dan valt dit blok als eerste weg (`DropFirst` in `TrackerBehavior.cs`). Zit in `world`, dus alleen in de
+nieuwste sessie.
+
 `relations.lords[].settlement` (vanaf `0.6.0-alpha`): waar de heer het laatst gezien is, zelfde regel
 als `world.wanderers[].settlement` en `world.clans[].leaderSettlement`; ontbreekt zonder plek. Rond 21
 tot 36 B per heer, bij 600 heren 13 tot 22 kB, met namen van 80 tekens hooguit ongeveer 58 kB;
@@ -583,7 +601,8 @@ Vóór de Workshop (fase 6, één blok):
 
 Geparkeerd (YAGNI tot er vraag naar is):
 - Deellinks in de site (de dienst kan het al).
-- Kaart met posities (API in War Sails onzeker).
+- Kaart met posities: de site is klaar (zie "Kaart (24 december)"). De War-kaart wacht op de eerste upload van mod
+  `0.8.0` met `world.places`.
 - Schepen buiten de hoofdparty.
 - Nieuwe beelden en looks (alleen op de Mac of herman).
 - Zelf hosten, versleuteling aan de kant van de speler.
@@ -813,6 +832,42 @@ en Companions, dus overal dezelfde naam)
   met de naam van de governor als bezet.
 - Tussen 600 en 1400 px kan de tabel Relations binnen zijn eigen kader horizontaal schuiven.
 - Het partyadvies ("Free to lead one") kijkt niet naar het voorstel voor een fief en kan dus dezelfde persoon noemen.
+
+## Kaart (24 december)
+
+Een kaart die op de telefoon antwoord geeft op "waar moet ik heen?" en op desktop op "hoe ligt het rijk erbij?". Zelf
+getekend in SVG (`site/src/components/PlaceMap.jsx`), zonder beeld van TaleWorlds en zonder nieuwe afhankelijkheid.
+`places.js` voegt de plekken samen en bepaalt van wie ze zijn, `mapview.js` rekent op pixels. Beide zijn puur.
+
+- **Bron:** `world.places` (mod 0.8.0). Zonder dat blok: de steden uit `world.trade.towns` plus de plekken bij
+  `world.clans`, elk één keer op id of naam.
+- **Recruiting tour en Your route:** jij, de genummerde stops en de lijn ertussen, uitgesneden op de route. De nummers zijn
+  die van de lijst; bij de handelsroute staat "stop 1" nu ook in de etappe. Stops op dezelfde plek, of te dicht op elkaar
+  voor losse nummers, delen één marker. De tour noemt per stop de windstreek vanaf de vorige.
+- **Towns and castles** (Realm, War): alleen met `world.places` waarin rijken staan. Vier soorten: van jou (gevuld met een
+  rand eromheen), je rijk (gevuld), in oorlog met jou (open met een dikke rand), overig (klein). Stad rond, kasteel vierkant.
+- **Aanwijzen:** naam, clan en rijk staan op een vaste regel onder de kaart. Een tik kiest de dichtstbijzijnde plek binnen
+  44 px, een muis binnen 20 px.
+- **Toetsenbord:** de kaart is één keuzelijst (`listbox`) met één tabstop. Een pijltje gaat naar de dichtstbijzijnde plek in die
+  richting, te beginnen bij je eigen plek het dichtst bij je party. Zo volgt de toets wat je ziet, en een schermlezer
+  leest per plek naam, clan, rijk en soort voor.
+- **Namen** vallen weg als ze elkaar of een marker zouden raken; jij en de stops gaan voor. De breedte is een ruime
+  schatting. Tekst is minstens 11 px en schaalt niet mee.
+- **Briefing:** `world.places` gaat er niet in.
+- **Partyadvies:** "Free to lead one" slaat over wie al het voorstel voor een governor is, en telt dan meer companions om te
+  werven. Dit vervangt de laatste aanname van ronde 2 hierboven.
+
+**Aannames per speler**
+
+- y loopt in het spel omhoog, dus noord staat boven. Getest met rekenwerk, nog niet naast de kaart in het spel gelegd.
+- Afstanden zijn rechte lijnen: de kaart kent geen water, bergen of wegen, en zegt dat.
+- Een rijk dat niet in `world.kingdoms` staat (mod) heet "unknown kingdom"; een plek zonder rijk "no kingdom". Beide vallen onder
+  overig, tenzij de oorlog uit de data blijkt.
+- Een huurling ziet het rijk waarvoor hij vecht als "Your kingdom". Zonder rijk valt die soort weg.
+- Geen eigen positie: de handelsroute begint bij stop 1; de tour is er dan niet, zoals voorheen. Een party buiten het gebied
+  van de steden en kastelen staat niet op de War-kaart.
+- De mod stuurt hooguit 250 plekken; op een grotere modkaart ontbreken er dus kastelen.
+- Eén plek met een absurd grote coördinaat (kapotte mod) drukt de rest van de War-kaart samen. De site filtert dat niet.
 
 ## Briefing ingekort (22 december)
 

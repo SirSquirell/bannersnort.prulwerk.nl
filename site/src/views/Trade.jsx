@@ -31,7 +31,8 @@ import { n, signed, isNum } from '../format.js';
 import { TournamentsCard, TownsCard } from '../components/Towns.jsx';
 import { tradeView } from '../trade.js';
 import { tournamentsView, townsView } from '../extras.js';
-import { tradeRoute, routeNotes, travelText } from '../route.js';
+import { tradeRoute, routeNotes, routeStops, travelText } from '../route.js';
+import { RouteMap } from '../components/PlaceMap.jsx';
 
 const R = () => T.trade;
 const RT = () => T.route;
@@ -281,15 +282,16 @@ function CargoTable({ town, lines, phone }) {
 }
 
 // Eén etappe: een kopregel met steden, reistijd en winst, en daaronder de tabellen. Is er maar één etappe,
-// dan valt er niets in te klappen en is de kop gewone tekst.
-function Stage({ p, i, only, phone }) {
+// dan valt er niets in te klappen en is de kop gewone tekst. nrs: de nummers van de twee steden op de kaart, als die er is.
+function Stage({ p, i, nrs, only, phone }) {
   const [open, setOpen] = useState(i === 0);
   const id = useId();
   // Minder dan 1 kaarteenheid naar A: je bent er al, of de vorige etappe eindigde er.
   const here = p.dist.toA !== null && p.dist.toA < 1;
   const toA = here ? null : travelText(p.days.toA, p.dist.toA);
   const toB = p.sellTown ? travelText(p.days.ab, p.dist.ab) : null;
-  const travel = [here && i === 0 ? RT().here : null, toA ? RT().leg(toA, p.buyTown) : null, toB ? RT().leg(toB, p.sellTown) : null].filter(Boolean).join(' · ');
+  const nr = (k) => (nrs ? n(nrs[k]) : null);
+  const travel = [here && i === 0 ? RT().here(nr(0)) : null, toA ? RT().leg(toA, p.buyTown, nr(0)) : null, toB ? RT().leg(toB, p.sellTown, nr(1)) : null].filter(Boolean).join(' · ');
   const head = (
     <>
       {only ? null : <ExpandIcon aria-hidden="true" sx={{ fontSize: 20, color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none' }} />}
@@ -329,11 +331,12 @@ function Stage({ p, i, only, phone }) {
   );
 }
 
-function RouteCard({ r }) {
+function RouteCard({ r, snap }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const days = r && r.days !== null ? travelText(r.days, null) : null;
   const sub = r && r.stages.length ? RT().sub(RT().stagesN(r.stages.length, n(r.stages.length)), signed(r.gain), days) : null;
+  const map = useMemo(() => routeStops(r, snap), [r, snap]);
   let body;
   if (!r) body = <Box sx={{ px: 2, pb: 2 }}><Empty>{RT().noData}</Empty></Box>;
   else {
@@ -341,14 +344,15 @@ function RouteCard({ r }) {
     const budgetNote = r.reserve !== null ? RT().budgetNote(n(r.gold), n(r.reserve)) : r.gold !== null ? RT().budgetGoldOnly(n(r.gold)) : null;
     body = (
       <>
-        <Box sx={{ px: 2, pb: 1.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+        {map ? <RouteMap snap={snap} here={map.here} stops={map.stops} /> : null}
+        <Box sx={{ px: 2, pt: map ? 1 : 0, pb: 1.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}>
           <Fact label={RT().budget} value={r.budget === null ? unknown : n(r.budget)} note={budgetNote} />
           <Fact label={RT().free} value={r.free === null ? unknown : RT().freeOf(n(r.free), n(r.capacity))} />
           <Fact label={RT().cargo} value={RT().cargoN(r.cargo, n(r.cargo))} />
         </Box>
         {r.stages.length ? (
           <>
-            {r.stages.map((p, i) => <Stage key={i} p={p} i={i} only={r.stages.length === 1} phone={phone} />)}
+            {r.stages.map((p, i) => <Stage key={i} p={p} i={i} nrs={map && map.nrs[i]} only={r.stages.length === 1} phone={phone} />)}
             {r.stages.length > 1 ? (
               <Typography variant="body2" sx={{ ...NUM, fontWeight: 600, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>{RT().total(signed(r.gain), days)}</Typography>
             ) : null}
@@ -364,7 +368,7 @@ function RouteCard({ r }) {
       {body}
       {r ? (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          {[RT().note, ...routeNotes(r)].join(' ')}
+          {[map ? null : RT().straight, RT().note, ...routeNotes(r)].filter(Boolean).join(' ')}
         </Typography>
       ) : null}
     </SectionCard>
@@ -380,7 +384,7 @@ export default function Trade() {
   const P = R().parts;
   return (
     <Sections id="trade" label={P.label} sections={[
-      { key: 'route', label: P.route, content: <RouteCard r={route} /> },
+      { key: 'route', label: P.route, content: <RouteCard r={route} snap={snap} /> },
       tv ? { key: 'goods', label: P.goods, content: <TradeCard tv={tv} /> } : null,
       hasTowns ? { key: 'towns', label: P.towns, content: <Stack spacing={2} useFlexGap><TournamentsCard /><TownsCard /></Stack> } : null,
     ]} />

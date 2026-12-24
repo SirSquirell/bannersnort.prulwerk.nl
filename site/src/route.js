@@ -43,6 +43,8 @@ const price = (v) => (plot(v) && v > 0 ? v : null);
 // Positie, afstand en reistijd: ook voor de recruiting tour (tour.js), zodat er één regel is.
 export const where = (o) => (plot(o.x) && plot(o.y) ? { x: o.x, y: o.y } : null);
 export const dist = (a, b) => (a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null);
+// Windstreek van a naar b als index in T.compass, met de klok mee vanaf noord; y loopt in het spel omhoog. null als je er al bent.
+export const compass = (a, b) => (dist(a, b) < 1 ? null : (Math.round(Math.atan2(b.x - a.x, b.y - a.y) / (Math.PI / 4)) + 8) % 8);
 export const speedOf = (party) => (plot(party.speed) && party.speed > 0 ? party.speed : null);
 export const travelDays = (d, speed) => (d !== null && speed !== null ? d / (speed * 24) : null);
 // Reistijd of afstand als tekst; null zonder kaart. Dagen op één decimaal.
@@ -202,6 +204,7 @@ export function tradeRoute(snap) {
     return {
       buyTown: A.name,
       sellTown: B ? B.name : null,
+      at: [A.at, B ? B.at : null],
       sellA: atA.map(plain),
       buys,
       sellB: sellB.map(plain),
@@ -265,6 +268,22 @@ export function tradeRoute(snap) {
     guessedWeight: stages.some((p) => p.buys.some((b) => b.guessed)),
     reason,
   };
+}
+
+// De steden van de route op volgorde, voor de kaart: { here, stops: [{ name, at }], nrs: per etappe [nummer koopstad, nummer
+// verkoopstad] }. Begint een etappe waar de vorige eindigde, dan is dat dezelfde stop. null zonder kaartstand, of als alles
+// op één plek ligt.
+export function routeStops(r, snap) {
+  if (!r || !r.known.map || !r.stages.length) return null;
+  const stops = [];
+  const add = (name, at) => {
+    const last = stops[stops.length - 1];
+    if (!last || dist(last.at, at) >= 1) stops.push({ name, at });
+    return stops.length;
+  };
+  const nrs = r.stages.map((p) => [add(p.buyTown, p.at[0]), p.sellTown ? add(p.sellTown, p.at[1]) : null]);
+  const here = where(obj(obj(snap).party));
+  return stops.length > 1 || (here && dist(here, stops[0].at) >= 1) ? { here, stops, nrs } : null;
 }
 
 // Zinnen voor de noot onder de kaart (T.route, tegen de speler) en in de briefing (T.plans.brief.routeNotes,

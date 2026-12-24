@@ -100,6 +100,12 @@ en per speler `config.json` op hun eigen pc.
   Plans in de onderbalk, rijen die uitklappen en filters in een lade. Meldingen en adviezen zijn aan te tikken
   (`navigate.js`, `go` in `model.js`) en de pagina ververst zichzelf elke 2 minuten zolang hij in beeld is (`refresh.js`).
   Eén voorstel voor een governor per fief, overal dezelfde naam: `governorPlan` in `companions.js`. Zie `docs/plan.md`.
+- **Kaart** (24 december): zelf getekend in SVG (`components/PlaceMap.jsx`, `mapview.js`, `places.js`), op Recruiting tour
+  en Trade > Your route; werkt op uploads vanaf mod 0.7.0. De kaart "Towns and castles" op Realm > War heeft
+  `world.places` nodig (mod `a0.8.0`: elke stad en elk kasteel met plek, rijk en eigenaar; dienst uitgerold op 24
+  december). **0.8.0 heeft nog niet in het spel gedraaid.** Na de eerste sessie, vanaf een uur speeltijd: ongeveer 133 plekken in de
+  upload, `mine` bij de eigen fiefs, en in `bannersnort.log` geen `field places`, `place filter`, `element place` of
+  `field place position`. Vóór deellinks in de site komen: een grens op x en y in de dienst (nu kan 1e300 erdoor).
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

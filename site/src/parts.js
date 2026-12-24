@@ -4,6 +4,7 @@ import { isNum, has, obj, arr, strs, str } from './format.js';
 import { warInfo, warStatusView, policyView } from './model.js';
 import { captivesView, marriageView, issuesView } from './extras.js';
 import { warTargets } from './wartargets.js';
+import { warMap } from './places.js';
 
 const PARTY_KEYS = ['troops', 'healthy', 'wounded', 'prisoners', 'food', 'foodDays', 'morale', 'wage', 'speed'];
 
@@ -23,7 +24,7 @@ export const REALM_PARTS = {
     const ws = warStatusView(snap);
     const cv = captivesView(snap);
     return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).others.length > 0
-      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap));
+      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap)) || Boolean(warMap(snap));
   },
   clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),
   people: (snap) => has(snap.relations) || obj(marriageView(snap)).married === false || Boolean(issuesView(snap)),

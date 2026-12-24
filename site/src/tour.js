@@ -4,11 +4,11 @@
 // Kandidaten uit recruitTargets: kaartpositie en een plek met naam bekend, niet gevangen, rijk niet in
 // oorlog met jou, relatie met jou bekend en boven 0, en bij vazallen niet "nee" van de game check
 // (onbekend mag). De TOUR_STOPS hoogste relaties, dan telkens de dichtstbijzijnde volgende stop vanaf
-// party.x/party.y. Afstand en reistijd met dezelfde regel als de handelsroute (route.js).
+// party.x/party.y. Afstand, windstreek (vanaf de vorige stop) en reistijd met dezelfde regel als de handelsroute (route.js).
 // null zonder eigen positie of met minder dan twee stops; een oude mod stuurt geen posities.
 import { isNum, obj } from './format.js';
 import { recruitTargets } from './recruit.js';
-import { where, dist, speedOf, travelDays } from './route.js';
+import { where, dist, compass, speedOf, travelDays } from './route.js';
 
 export const TOUR_STOPS = 5;
 
@@ -32,8 +32,8 @@ export function recruitTour(snap) {
     const i = left.reduce((best, c, ix) => (dist(from, c.at) < dist(from, left[best].at) ? ix : best), 0);
     const [c] = left.splice(i, 1);
     const d = dist(from, c.at);
-    stops.push({ ...c, dist: d, days: travelDays(d, speed) });
+    stops.push({ ...c, dist: d, dir: compass(from, c.at), days: travelDays(d, speed) });
     at = c.at;
   }
-  return { stops, limits: r.limits, dist: stops.reduce((t, s) => t + s.dist, 0), days: speed === null ? null : stops.reduce((t, s) => t + s.days, 0) };
+  return { here, stops, limits: r.limits, dist: stops.reduce((t, s) => t + s.dist, 0), days: speed === null ? null : stops.reduce((t, s) => t + s.days, 0) };
 }

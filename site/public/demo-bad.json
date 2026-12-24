@@ -592,6 +592,7 @@
    },
    "finance": { "dailyChange": "-5", "income": 1e400, "expenses": { "x": 1 }, "lines": "x" },
    "world": {
+    "places": [null, 5, {"id": {}, "name": ["x"], "x": 1, "y": 2}, {"id": "p1", "name": "Placeton", "type": "town", "x": "12", "y": 4}, {"id": "p2", "name": "Nowhere", "type": "castle", "x": null, "y": {}}, {"id": "constructor", "name": "Townia", "type": {}, "x": 3, "y": 4, "kingdomId": "__proto__", "clan": ["c"], "mine": "yes"}, {"id": "constructor", "name": "Twice", "type": "town", "x": 5, "y": 5}, {"id": "p3", "name": "Farburg", "type": "village", "x": 1e14, "y": -1e14, "kingdomId": {}, "mine": 1}, {"id": "p4", "name": "Toofar", "type": "town", "x": 1e300, "y": 0}],
     "kingdoms": [null, 5, { "name": "Real Foe", "id": {}, "strength": 1e400, "fiefs": "x", "armies": -1 }, { "name": {}, "strength": 10 }, { "name": "Real Foe", "strength": 50 }],
     "tournaments": [null, { "town": {} }, { "town": "T", "prizeValue": "x", "hostile": "yes" }, { "town": "Here", "townId": "__proto__", "prize": ["x"], "prizeValue": -3 }, { "town": "Far", "townId": "toString", "prize": "P", "prizeValue": 1e400 }],
     "issues": [null, { "title": {} }, { "title": "Q", "relation": "x", "isLord": "yes", "giver": 5 }],

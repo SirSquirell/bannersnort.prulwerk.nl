@@ -1,5 +1,5 @@
 // Tab Realm in vijf onderdelen: Overview, War, Clans, People en Policies (zie Sections.jsx).
-import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -39,9 +39,12 @@ import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
 import { recruitTargets, whereText, leaderOf } from '../recruit.js';
 import { recruitTour } from '../tour.js';
+import { where } from '../route.js';
 import { warTargets } from '../wartargets.js';
 import RecruitTour from '../components/RecruitTour.jsx';
 import WarTargets from '../components/WarTargets.jsx';
+import { WarMapCard } from '../components/PlaceMap.jsx';
+import { warMap } from '../places.js';
 import { traitText, traitList, traitsByName } from '../traits.js';
 import { issuesView, captivesView } from '../extras.js';
 import { REALM_PARTS } from '../parts.js';
@@ -178,13 +181,15 @@ function WarPart({ snap }) {
   const { others } = warInfo(snap);
   const prisoners = arr(snap.prisonerHeroes);
   const captives = captivesView(snap);
-  const main = v.wars.length > 0 || Boolean(warTargets(snap));
+  const map = useMemo(() => warMap(snap), [snap]);
+  const main = v.wars.length > 0 || Boolean(map) || Boolean(warTargets(snap));
   const side = v.peaces.length > 0 || others.length > 0 || prisoners.length > 0 || Boolean(captives && captives.total);
   return (
     <Box sx={main && side ? COLUMNS : undefined}>
       {main ? (
         <Stack spacing={2}>
           {v.wars.length ? <WarStatusCard wars={v.wars} /> : null}
+          {map ? <WarMapCard map={map} here={where(obj(snap.party))} /> : null}
           <WarTargets snap={snap} />
         </Stack>
       ) : null}
@@ -217,7 +222,7 @@ function ClansPart({ snap }) {
   return (
     <Stack spacing={2} useFlexGap>
       <Box sx={tour ? { ...COLUMNS, alignItems: 'start' } : undefined}>
-        {tour ? <Box sx={{ [WIDE_UP]: { gridColumn: 2, gridRow: 1 } }}><RecruitTour t={tour} /></Box> : null}
+        {tour ? <Box sx={{ [WIDE_UP]: { gridColumn: 2, gridRow: 1 } }}><RecruitTour t={tour} snap={snap} /></Box> : null}
         <Box sx={{ minWidth: 0 }}><RecruitCard snap={snap} /></Box>
       </Box>
       <Grid container spacing={2} alignItems="flex-start">
@@ -652,9 +657,9 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen, bar 
   );
 });
 
-// Telefoon: naam met relatie, dan clan, rijk en plek; een tik klapt de rest uit.
-const LordLine = memo(function LordLine({ x, limits, first }) {
-  const [open, setOpen] = useState(false);
+// Telefoon: naam met relatie, dan clan, rijk en plek; een tik klapt de rest uit. Welke regels open staan, weet de tabel:
+// een heer die na een verversing buiten de eerste regels valt, staat zo weer open als hij terugkomt.
+const LordLine = memo(function LordLine({ x, id: key, open, onToggle, limits, first }) {
   const id = useId();
   const more = [
     [yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? T.rel.sum.leader : null, isNum(x.age) ? T.rel.ageShort(n(x.age)) : null, flags(x) || null].filter(Boolean).join(' · '),
@@ -663,7 +668,7 @@ const LordLine = memo(function LordLine({ x, limits, first }) {
   ].filter(Boolean);
   return (
     <Box sx={{ borderTop: first ? 0 : 1, borderColor: 'divider' }}>
-      <ButtonBase onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={open ? id : undefined}
+      <ButtonBase onClick={() => onToggle(key)} aria-expanded={open} aria-controls={open ? id : undefined}
         sx={(t) => ({ width: '100%', minHeight: 56, px: 2, py: 1, gap: 1, textAlign: 'left', '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 } })}>
         <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
           <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{x.name}</Typography>
@@ -776,6 +781,12 @@ function RelationsTable({ snap }) {
   }, [lords]);
 
   const keys = useMemo(() => lordKeys(lords), [lords]);
+  const [openLords, setOpenLords] = useState(() => new Set()); // sleutels van de uitgeklapte regels op de telefoon
+  const toggleLord = useCallback((key) => setOpenLords((old) => {
+    const next = new Set(old);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  }), []);
   // Een rijk dat na een verversing geen heren meer heeft, filtert niet meer.
   const kingdom = kingdoms.some(([key]) => key === picked) ? picked : '*';
   const [drawer, setDrawer] = useState(false);
@@ -921,7 +932,7 @@ function RelationsTable({ snap }) {
         // 600 regels tegelijk zijn traag.
         <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
           <ShowAll items={shown} step={50} label={T.realm.relations}>
-            {(x, i) => <LordLine key={keys.get(x)} x={x} limits={limits} first={i === 0} />}
+            {(x, i) => <LordLine key={keys.get(x)} id={keys.get(x)} x={x} open={openLords.has(keys.get(x))} onToggle={toggleLord} limits={limits} first={i === 0} />}
           </ShowAll>
         </Box>
       ) : (

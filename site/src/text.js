@@ -744,8 +744,9 @@ const en = {
     unknown: 'unknown',
     stage: (i, a, b) => `Stage ${i}: ${b ? `${a} to ${b}` : a}`,
     gain: (g) => `${g} gold`,
-    here: 'You are here',
-    leg: (t, town) => `${t} to ${town}`,
+    // nr: het nummer van de stad op de kaart, null zonder kaart.
+    here: (nr) => `You are here${nr ? ` (stop ${nr})` : ''}`,
+    leg: (t, town, nr) => `${t} to ${town}${nr ? ` (stop ${nr})` : ''}`,
     trade: (a, b) => `Buy at ${a}, sell at ${b}`,
     ownCargo: (town) => `Sell your cargo at ${town}`,
     good: 'Good',
@@ -768,7 +769,8 @@ const en = {
       noSpace: 'No free space: your party carries as much as it can.',
       noProfit: 'No profitable trade found in the prices your character knows. Visit more towns or check trade rumors in the game.',
     },
-    note: 'Distances are straight lines on the map: roads, sea and mountains are not counted. Prices shift as you buy or sell in bulk, so the route buys at most 20 of each good. Only prices your character knows in the game (trade rumors).',
+    straight: 'Distances are straight lines on the map: roads, sea and mountains are not counted.', // de kaart zegt dit zelf al
+    note: 'Prices shift as you buy or sell in bulk, so the route buys at most 20 of each good. Only prices your character knows in the game (trade rumors).',
     // Extra zinnen in de noot, alleen als ze gelden.
     noGoldKnown: 'Your gold is unknown, so the route ignores your budget.',
     noSpaceKnown: 'Your free space is unknown, so the route ignores weight.',
@@ -854,7 +856,7 @@ const en = {
     // Meer parties: vrije plaatsen en geld genoeg.
     parties: (c, free, used, limit, money, change) => `Field ${free} more ${c === 1 ? 'party' : 'parties'}: ${used} of ${limit} in use, and you have ${money} gold (${change} a day).`,
     partyLeaders: (names) => `Free to lead one: ${names}.`,
-    partyRecruit: (c, count, used, limit) => `Recruit ${count} ${c === 1 ? 'companion' : 'companions'} as leaders (${used} of ${limit} companion slots used).`,
+    partyRecruit: (c, count, used, limit) => `Recruit ${count} ${c === 1 ? 'companion as a leader' : 'companions as leaders'} (${used} of ${limit} companion slots used).`,
     basisParties: 'free party slots, your gold and bank against a month of costs, and a positive daily balance',
     // Handelsroute en toernooi (mod a0.3 en a0.5).
     route: (from, to, gain, days) => `Trade run: buy in ${from}, sell in ${to} for about ${gain} profit${days ? ` in ${days}` : ''}. See the Trade tab.`,
@@ -954,11 +956,31 @@ const en = {
     heading: 'Recruiting tour',
     sub: (stops, days) => [`${stops} stops`, days].filter(Boolean).join(' · '),
     rule: 'Up to five leaders who like you best, from Clans to invite: not a prisoner, not at war with you, and for vassals not ruled out by the game check. Nearest next stop first.',
-    note: 'Distances are straight lines on the map. Lords travel, so check the encyclopedia in the game before you ride.',
+    note: 'Lords travel, so check the encyclopedia in the game before you ride.',
     noSpeed: 'Your party speed is unknown, so there are no travel times.',
     withYou: (rel) => `${rel} with you`,
     here: 'where you are',
     samePlace: 'same place',
+  },
+
+  // ---------------------------------------------------------------- kaarten (zie places.js en PlaceMap.jsx)
+  compass: ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'], // met de klok mee
+  map: {
+    you: 'You',
+    youAt: (place) => `You, ${place}`,
+    straight: 'Straight lines: no water, mountains or roads.',
+    plain: 'Places only: this map knows no water, mountains or roads.',
+    routeAria: (you, stops) => `Map of the route, north at the top. ${you ? 'From where you are to ' : ''}${stops.map((s) => `${s.nr} ${s.name}`).join(', ')}.`,
+    heading: 'Towns and castles',
+    count: (c, s) => `${s} on the map`,
+    kinds: { mine: 'Yours', own: 'Your kingdom', war: 'At war with you', other: 'Others' },
+    kindsLower: { mine: 'yours', own: 'in your kingdom', war: 'at war with you', other: 'others' },
+    types: { town: 'Town', castle: 'Castle' },
+    noKingdom: 'no kingdom',
+    unknownKingdom: 'unknown kingdom',
+    hint: 'Point at a place or tap near it to see who holds it.',
+    warAria: (total, parts) => `Map of ${total} towns and castles, north at the top: ${parts.join(', ')}.`,
+    keys: 'Use the arrow keys to move from place to place.',
   },
 
   // ---------------------------------------------------------------- oorlogsdoelen (zie wartargets.js)
