@@ -4,7 +4,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
-import { SectionCard, Empty, NUM } from './bits.jsx';
+import { SectionCard, NUM } from './bits.jsx';
 import ShowAll from './ShowAll.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
@@ -40,28 +40,23 @@ const groupHead = (g) => [g.heldBy ? (g.inSettlement ? T.captives.heldIn(g.heldB
 export default function CaptivesCard() {
   const { snap } = useApp();
   const v = captivesView(snap);
-  if (!v) return null;
+  if (!v || !v.total) return null; // niemand gevangen: geen kaart
   // Eén lijst, met de kop bij de eerste van elke groep. Zo telt "Show all" over de groepen heen.
   const rows = [
     ...v.own.map((r, i) => ({ r, own: true, head: i ? null : T.captives.ownHeading })),
     ...v.groups.flatMap((g) => g.rows.map((r, i) => ({ r, own: false, head: i ? null : groupHead(g) }))),
   ];
-  const sub = v.total ? T.captives.sub(v.total, n(v.total)) : null;
   return (
-    <SectionCard title={T.captives.heading} subheader={sub} titleId="card-captives">
-      {!v.total ? <Empty>{T.captives.none}</Empty> : (
-        <>
-          <ShowAll items={rows} label={T.captives.heading} px={0}>
-            {({ r, own, head }, i) => (
-              <Box key={i}>
-                {head ? <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block', mt: i ? 2 : 0, overflowWrap: 'anywhere' }}>{head}</Typography> : null}
-                <CaptiveLine r={r} first={Boolean(head)} own={own} />
-              </Box>
-            )}
-          </ShowAll>
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 1.5 }}>{T.captives.note}</Typography>
-        </>
-      )}
+    <SectionCard title={T.captives.heading} subheader={T.captives.sub(v.total, n(v.total))} titleId="card-captives">
+      <ShowAll items={rows} label={T.captives.heading} px={0}>
+        {({ r, own, head }, i) => (
+          <Box key={i}>
+            {head ? <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block', mt: i ? 2 : 0, overflowWrap: 'anywhere' }}>{head}</Typography> : null}
+            <CaptiveLine r={r} first={Boolean(head)} own={own} />
+          </Box>
+        )}
+      </ShowAll>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 1.5 }}>{T.captives.note}</Typography>
     </SectionCard>
   );
 }

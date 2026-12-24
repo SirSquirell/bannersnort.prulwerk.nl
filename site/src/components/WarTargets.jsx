@@ -11,7 +11,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, NUM, toneColor } from './bits.jsx';
+import { SectionCard, NUM, DENSE, toneColor } from './bits.jsx';
 import { T } from '../text.js';
 import { n, plural } from '../format.js';
 import { warTargets } from '../wartargets.js';
@@ -61,10 +61,7 @@ export default function WarTargets({ snap }) {
   const cols = ['kingdom', 'strength', 'fiefs', 'enemies', 'tribute'];
   return (
     <SectionCard title={W().heading} subheader={W().sub(v.kingdom, v.strength === null ? null : n(v.strength))} noPad titleId="card-targets">
-      <Box sx={{ px: 2, pb: 1.5 }}>
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{W().rule}</Typography>
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>{W().note}</Typography>
-      </Box>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, pb: 1.5 }}>{W().rule}</Typography>
       {phone ? v.rows.map((k, i) => (
         <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -81,7 +78,7 @@ export default function WarTargets({ snap }) {
         </Stack>
       )) : (
         <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
-          <Table size="small" aria-labelledby="card-targets" sx={{ '& th, & td': { px: 1.5, py: 1 }, '& tbody tr:last-child td': { borderBottom: 0 } }}>
+          <Table size="small" aria-labelledby="card-targets" sx={DENSE}>
             <TableHead>
               <TableRow>
                 {cols.map((id) => <TableCell key={id} align={id === 'strength' || id === 'fiefs' ? 'right' : 'left'} sx={{ whiteSpace: 'nowrap' }}>{W().cols[id]}</TableCell>)}
@@ -90,7 +87,7 @@ export default function WarTargets({ snap }) {
             <TableBody>
               {v.rows.map((k, i) => (
                 <TableRow key={i} hover>
-                  <TableCell sx={{ minWidth: 150 }}><Name k={k} /></TableCell>
+                  <TableCell component="th" scope="row" sx={{ minWidth: 150 }}><Name k={k} /></TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}><Strength k={k} /></TableCell>
                   <TableCell align="right" sx={NUM}>{k.fiefs === null ? T.dash : n(k.fiefs)}</TableCell>
                   <TableCell sx={{ minWidth: 140 }}>
@@ -104,6 +101,7 @@ export default function WarTargets({ snap }) {
           </Table>
         </TableContainer>
       )}
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>{W().note}</Typography>
     </SectionCard>
   );
 }

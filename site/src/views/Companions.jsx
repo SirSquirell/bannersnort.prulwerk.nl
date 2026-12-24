@@ -1,17 +1,30 @@
-// Tab Companions: per leengoed de beste governor, en per rol wie in je clan en onder de wanderers
-// het beste past. Het rangschikken staat in companions.js; hier alleen de weergave, als tekst.
-// Op de telefoon staat alles onder elkaar: geen tabellen.
+// Tab Companions: wie waar governor moet worden, en per rol wie in je clan en onder de wanderers het beste past. Het
+// rangschikken staat in companions.js; hier alleen de weergave, als tekst. Leengoederen: vanaf md een tabel om te
+// vergelijken, daaronder één regel per leengoed die uitklapt. Rollen: vanaf md naast elkaar, daaronder één tegelijk.
+import { useId, useState } from 'react';
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
-import { SectionCard, Metric, FocusBlocks, Empty, NUM, toneColor, displaySx } from '../components/bits.jsx';
-import { NoGovernorIcon } from '../components/icons.js';
+import ButtonBase from '@mui/material/ButtonBase';
+import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
+import Table from '@mui/material/Table';
+import TableHead from '@mui/material/TableHead';
+import TableBody from '@mui/material/TableBody';
+import TableRow from '@mui/material/TableRow';
+import TableCell from '@mui/material/TableCell';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
+import { SectionCard, Metric, FocusBlocks, Empty, NUM, DENSE, TOUCH, toneColor, displaySx } from '../components/bits.jsx';
+import ShowAll from '../components/ShowAll.jsx';
+import LoyaltyNow from '../components/LoyaltyNow.jsx';
+import { NoGovernorIcon, ExpandIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { n, signed } from '../format.js';
-import { fiefAnchor } from '../model.js';
+import { fiefAnchor, tone } from '../model.js';
 import { governorView, roleView, hasWanderers, skillLabel } from '../companions.js';
 
 const C = () => T.companions;
@@ -76,67 +89,164 @@ function WhyList({ rows }) {
   );
 }
 
-// id: het doel van een melding over dit leengoed; de kop krijgt dan de focus (navigate.js).
-function FiefBlock({ f, id, steward, withWhy, wanderers, first }) {
-  const tagsOf = (c) => [c.current ? { label: C().current } : null, c.sameCulture ? { label: C().sameCulture, strong: true } : null];
-  const danger = f.loyalty != null && f.loyalty < 25;
-  const warn = f.loyalty != null && f.loyalty < 50 && f.loyaltyChange != null && f.loyaltyChange < 0;
+// Waarom deze kandidaat. Bij een wanderer alleen de cultuur: "best free Steward" gaat over je eigen mensen.
+const reasonOf = (c) => (c.source === 'clan' || c.why === 'culture' ? C().reason[c.why] : null);
+const reasonTag = (c) => (reasonOf(c) ? { label: reasonOf(c), strong: c.why === 'culture' } : null);
+const drainText = (d) => `${d.name} ${signed(d.value, 1)}`;
+
+// Voorstel in een tabelcel: naam, Steward met de reden, en wat hij nu doet of waar hij te werven is.
+function Suggestion({ c, steward, none }) {
+  if (!c) return <Typography variant="body2" color="text.secondary">{none || T.dash}</Typography>;
+  const sub = subOf(c);
   return (
-    <Box sx={{
-      px: 2, py: 2, borderTop: first ? 0 : 1, borderColor: 'divider', display: 'grid', gap: { xs: 2, md: 3 },
-      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: withWhy ? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)' : 'minmax(0, 1fr) minmax(0, 1.3fr)' },
-    }}>
-      <Box>
-        <Typography variant="body1" component="h3" id={id} sx={(t) => ({ fontWeight: 600, overflowWrap: 'anywhere', borderRadius: '2px', '&:focus': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 4 } })}>{f.name}</Typography>
-        {f.type || f.culture ? <Typography variant="caption" color="text.secondary" component="div">{[f.type, f.culture].filter(Boolean).join(' · ')}</Typography> : null}
-        <Box sx={{ mt: 1.5 }}>
-          <Typography variant="caption" color="text.secondary" component="div">{C().loyalty}</Typography>
-          <Metric value={f.loyalty} danger={danger} warn={warn} change={f.loyaltyChange} label={n(f.loyalty)} />
-        </Box>
-        <Box sx={{ mt: 1.5 }}>
-          <Typography variant="caption" color="text.secondary" component="div">{C().governor}</Typography>
-          {f.governor ? (
-            <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-              {f.governor}
-              {f.governorSteward != null ? <Box component="span" sx={{ color: 'text.secondary', ...NUM }}>{' · ' + C().skillValue(steward, n(f.governorSteward))}</Box> : null}
-            </Typography>
-          ) : (
-            <Chip size="small" variant="outlined" label={T.fief.noGovernor} icon={<NoGovernorIcon sx={{ fontSize: 16 }} />} sx={{ color: 'text.secondary', mt: 0.25 }} />
-          )}
-        </Box>
+    <>
+      <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
+      <Typography variant="caption" component="div" sx={NUM}>{[c.value === null ? null : C().skillValue(steward, n(c.value)), reasonOf(c)].filter(Boolean).join(' · ')}</Typography>
+      {sub ? <Typography variant="caption" component="div" sx={{ color: toneColor(sub.tone, 'text.secondary'), overflowWrap: 'anywhere' }}>{sub.text}</Typography> : null}
+    </>
+  );
+}
+
+function GovernorCell({ f, steward, wide }) {
+  if (f.noGovernor) return <Chip size="small" variant="outlined" label={T.fief.noGovernor} icon={wide ? <NoGovernorIcon sx={{ fontSize: 16 }} /> : undefined} sx={{ color: 'text.secondary' }} />;
+  return (
+    <>
+      <Typography variant="body2" color={f.governor ? 'text.primary' : 'text.secondary'} sx={{ overflowWrap: 'anywhere' }}>{f.governor || T.dash}</Typography>
+      {f.governorSteward !== null ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{C().skillValue(steward, n(f.governorSteward))}</Typography> : null}
+    </>
+  );
+}
+
+const noneText = (f) => (f.noGovernor ? C().noClanCandidate : null);
+
+// Een klik ergens op de rij opent de opbouw van de loyaliteit. De knop met de naam is er voor het toetsenbord en
+// schermlezers, en is het doel van een melding (fiefAnchor); zijn klik borrelt op naar de rij.
+function FiefRow({ f, open, onToggle, steward, wanderers, wide, cols }) {
+  const id = useId();
+  const can = f.why.length > 0 || (wanderers && !wide);
+  const name = <Typography variant="body2" component="span" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{f.name}</Typography>;
+  const sub = [f.type, f.culture].filter(Boolean).join(' · ');
+  return (
+    <>
+      <TableRow hover onClick={can ? onToggle : undefined} sx={{ ...(can ? { cursor: 'pointer' } : {}), ...(open && can ? { '& > *': { borderBottom: 0 } } : {}), '&& > *': { verticalAlign: 'top' } }}>
+        <TableCell component="th" scope="row">
+          {can ? (
+            <ButtonBase id={fiefAnchor(f.index)} disableRipple aria-expanded={open} aria-controls={open ? id : undefined}
+              sx={(t) => ({ gap: 1, textAlign: 'left', borderRadius: 0.5, '@media (pointer: coarse)': { minHeight: 44 }, '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 } })}>
+              <ExpandIcon aria-hidden="true" sx={{ fontSize: 20, color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none' }} />
+              {name}
+            </ButtonBase>
+          ) : <Box id={fiefAnchor(f.index)} sx={{ pl: 3.5 }}>{name}</Box>}
+          {sub ? <Typography variant="caption" color="text.secondary" component="div" sx={{ pl: 3.5 }}>{sub}</Typography> : null}
+        </TableCell>
+        <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={tone(f.loyalty, 25, 50) === 'down'} warn={tone(f.loyalty, 25, 50) === 'warn'} /></TableCell>
+        <TableCell sx={{ overflowWrap: 'anywhere', ...NUM }}>{f.drain ? drainText(f.drain) : T.dash}</TableCell>
+        <TableCell><GovernorCell f={f} steward={steward} wide={wide} /></TableCell>
+        <TableCell><Suggestion c={f.clan} steward={steward} none={noneText(f)} /></TableCell>
+        {wanderers && wide ? <TableCell><Suggestion c={f.wanderer} steward={steward} /></TableCell> : null}
+      </TableRow>
+      {open && can ? (
+        <TableRow>
+          <TableCell id={id} colSpan={cols} sx={{ '&&&': { pl: 5.5, pb: 2, pt: 0 } }}>
+            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 340px))' }}>
+              {f.why.length ? <Box><Overline>{C().why}</Overline><WhyList rows={f.why} /></Box> : null}
+              {wanderers && !wide ? <Box><Overline>{C().bestWanderer}</Overline><Suggestion c={f.wanderer} steward={steward} /></Box> : null}
+            </Box>
+          </TableCell>
+        </TableRow>
+      ) : null}
+    </>
+  );
+}
+
+// Telefoon: één regel per leengoed, met de governor of het voorstel.
+function FiefLine({ f, open, onToggle, wanderers, first }) {
+  const id = useId();
+  const who = f.noGovernor ? [T.fief.noGovernor, f.clan ? C().tryThis(f.clan.name) : null].filter(Boolean).join(' · ') : f.governor || T.dash;
+  const about = [f.type, f.culture, f.loyaltyChange === null ? null : T.fief.perDay(signed(f.loyaltyChange, 1))].filter(Boolean).join(' · ');
+  return (
+    <Box sx={{ borderTop: first ? 0 : 1, borderColor: 'divider' }}>
+      <Box component="h3" sx={{ m: 0 }}>
+        <ButtonBase id={fiefAnchor(f.index)} onClick={onToggle} aria-expanded={open} aria-controls={open ? id : undefined}
+          sx={(t) => ({ width: '100%', minHeight: 56, px: 2, py: 1, gap: 1, textAlign: 'left', '&.Mui-focusVisible, &[data-arrived]:focus': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 } })}>
+          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+            <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 600, overflowWrap: 'anywhere' }}>{f.name}</Typography>
+            <Typography component="span" variant="caption" sx={{ display: 'block', color: f.noGovernor ? 'warning.main' : 'text.secondary', overflowWrap: 'anywhere' }}>{who}</Typography>
+          </Box>
+          <LoyaltyNow value={f.loyalty} change={f.loyaltyChange} />
+          <ExpandIcon aria-hidden="true" sx={{ fontSize: 20, color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none' }} />
+        </ButtonBase>
       </Box>
-      {withWhy ? (
-        <Box>
-          <Overline level="h4">{C().why}</Overline>
-          {f.why.length ? <WhyList rows={f.why} /> : <Empty />}
+      {open ? (
+        <Box id={id} sx={{ px: 2, pb: 2 }}>
+          {about ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, mb: 1 }}>{about}</Typography> : null}
+          {f.clan || f.noGovernor ? (
+            <>
+              <Overline level="h4">{C().bestClan}</Overline>
+              {f.clan ? <CandidateRow c={f.clan} first tags={[reasonTag(f.clan)]} /> : <Empty>{noneText(f)}</Empty>}
+            </>
+          ) : null}
+          {wanderers && f.wanderer ? (
+            <>
+              <Overline level="h4">{C().bestWanderer}</Overline>
+              <CandidateRow c={f.wanderer} first tags={[reasonTag(f.wanderer)]} />
+            </>
+          ) : null}
+          {f.why.length ? <><Overline level="h4">{C().why}</Overline><WhyList rows={f.why} /></> : null}
         </Box>
       ) : null}
-      <Box>
-        <Overline level="h4">{C().bestClan}</Overline>
-        {f.clanBest ? <CandidateRow c={f.clanBest} first tags={tagsOf(f.clanBest)} /> : <Empty>{C().noClanCandidate(steward)}</Empty>}
-        {wanderers ? (
-          <>
-            <Overline level="h4">{C().bestWanderer}</Overline>
-            {f.wandererBest ? <CandidateRow c={f.wandererBest} first tags={tagsOf(f.wandererBest)} /> : <Empty>{C().noWandererCandidate(steward)}</Empty>}
-          </>
-        ) : null}
-      </Box>
     </Box>
   );
 }
 
-function GovernorsCard({ snap, wanderers }) {
+function GovernorsCard({ snap, wanderers, mobile }) {
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const fiefs = governorView(snap);
   const steward = skillLabel(snap, 'Steward');
-  const withWhy = fiefs.some((f) => f.why.length);
-  const anyCulture = fiefs.some((f) => f.cultureId);
+  // Wat open staat, op de vaste sleutel van een leengoed: een verversing verandert er niets aan. Op de telefoon begint
+  // alleen het ergste probleem open; de tabel begint dicht.
+  const [open, setOpen] = useState(() => (mobile && fiefs.length && fiefs[0].rank < 2 ? { [fiefs[0].key]: true } : {}));
+  const toggle = (key) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  // Alles met een probleem staat in beeld, dus het doel van een melding ook.
+  const first = Math.max(8, fiefs.filter((f) => f.rank < 2).length);
+  const cols = wanderers && wide ? 6 : 5;
+  let body;
+  if (!fiefs.length) body = <Box sx={{ px: 2, pb: 2 }}><Empty>{C().noFiefs}</Empty></Box>;
+  else if (mobile) {
+    body = (
+      <ShowAll items={fiefs} first={first} label={C().governors}>
+        {(f, i) => <FiefLine key={f.key} f={f} open={Boolean(open[f.key])} onToggle={() => toggle(f.key)} wanderers={wanderers} first={i === 0} />}
+      </ShowAll>
+    );
+  } else {
+    body = (
+      <Table size="small" aria-labelledby="card-governors" sx={{ ...DENSE, tableLayout: 'fixed' }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>{C().fief}</TableCell>
+            <TableCell sx={{ width: '15%' }}>{C().loyalty}</TableCell>
+            <TableCell sx={{ width: '14%' }}>{C().drain}</TableCell>
+            <TableCell sx={{ width: '17%' }}>{C().governor}</TableCell>
+            <TableCell sx={{ width: wide ? '20%' : '26%' }}>{C().bestClan}</TableCell>
+            {wanderers && wide ? <TableCell sx={{ width: '17%' }}>{C().bestWanderer}</TableCell> : null}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          <ShowAll items={fiefs} first={first} label={C().governors} colSpan={cols}>
+            {(f) => <FiefRow key={f.key} f={f} open={Boolean(open[f.key])} onToggle={() => toggle(f.key)} steward={steward} wanderers={wanderers} wide={wide} cols={cols} />}
+          </ShowAll>
+        </TableBody>
+      </Table>
+    );
+  }
   return (
     <SectionCard title={C().governors} subheader={C().governorsSub} noPad titleId="card-governors">
-      {fiefs.length ? fiefs.map((f, i) => <FiefBlock key={i} f={f} id={fiefAnchor(i)} steward={steward} withWhy={withWhy} wanderers={wanderers} first={i === 0} />) : (
-        <Box sx={{ px: 2, pb: 2 }}><Empty>{C().noFiefs}</Empty></Box>
-      )}
-      {fiefs.length && anyCulture ? (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>{C().cultureNote}</Typography>
+      {body}
+      {fiefs.length ? (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          <Box component="span" sx={{ display: 'block', maxWidth: '110ch' }}>{C().rule}</Box>
+        </Typography>
       ) : null}
     </SectionCard>
   );
@@ -163,26 +273,36 @@ function RoleCard({ r, wanderers }) {
   );
 }
 
-export default function Companions() {
+export default function Companions({ mobile }) {
   const { snap } = useApp();
   const wanderers = hasWanderers(snap);
   const roles = roleView(snap);
+  const [role, setRole] = useState(roles[0].key);
   return (
     <Stack spacing={2} useFlexGap>
-      <GovernorsCard snap={snap} wanderers={wanderers} />
+      <GovernorsCard key={mobile ? 'phone' : 'wide'} snap={snap} wanderers={wanderers} mobile={mobile} />
       <Box component="section" aria-labelledby="roles-title">
         <Box sx={{ mt: 1, mb: 1.5 }}>
           <Typography component="h2" id="roles-title" sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.3 })}>{C().roles}</Typography>
           <Typography variant="body2" color="text.secondary">{wanderers ? C().rolesSub : C().rolesSubClan}</Typography>
           {wanderers ? null : <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{C().noWanderersData}</Typography>}
         </Box>
-        <Grid container spacing={2} alignItems="stretch">
-          {roles.map((r) => (
-            <Grid item xs={12} md={6} lg={4} key={r.key}>
-              <RoleCard r={r} wanderers={wanderers} />
-            </Grid>
-          ))}
-        </Grid>
+        {mobile ? (
+          <Stack spacing={1.5} sx={TOUCH}>
+            <TextField select size="small" fullWidth label={C().chooseRole} value={role} onChange={(e) => setRole(e.target.value)}>
+              {roles.map((r) => <MenuItem key={r.key} value={r.key} sx={{ minHeight: 44 }}>{C().role[r.key]}</MenuItem>)}
+            </TextField>
+            <RoleCard r={roles.find((r) => r.key === role)} wanderers={wanderers} />
+          </Stack>
+        ) : (
+          <Grid container spacing={2} alignItems="stretch">
+            {roles.map((r) => (
+              <Grid item xs={12} md={6} lg={4} key={r.key}>
+                <RoleCard r={r} wanderers={wanderers} />
+              </Grid>
+            ))}
+          </Grid>
+        )}
       </Box>
     </Stack>
   );

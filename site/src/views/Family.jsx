@@ -12,6 +12,7 @@ import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n } from '../format.js';
 import { eventText } from '../model.js';
 import { traitText } from '../traits.js';
+import { marriageView } from '../extras.js';
 
 export default function Family() {
   const { snap, sessions, sessionData } = useApp();
@@ -21,7 +22,8 @@ export default function Family() {
   // Cultuur en karaktertrekken staan alleen bij de held zelf in de upload.
   const hero = obj(snap.hero);
   const traits = traitText(hero.traits);
-  const about = [str(hero.culture) ? T.clan.culture(hero.culture) : null, traits ? T.traits.hero(traits) : null].filter(Boolean);
+  const marriage = marriageView(snap);
+  const about = [marriage && marriage.married ? T.family.marriedTo(marriage.spouse) : null, str(hero.culture) ? T.clan.culture(hero.culture) : null, traits ? T.traits.hero(traits) : null].filter(Boolean);
   const line = (m, i) => ({
     key: i,
     main: txt(m.name),

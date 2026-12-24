@@ -1,4 +1,5 @@
-// Kaart "Marriage" (snapshot.marriage): getrouwd de partner, anders de lords die je kunt trouwen als tabel.
+// Kaart "Marriage" (snapshot.marriage): de lords die je kunt trouwen als tabel. Ben je getrouwd, dan geen kaart: je
+// partner staat op Family.
 // Breedtes zoals de relatietabel: vanaf lg alle kolommen, van sm tot lg clan en rijk samen en de trekken
 // onder de naam, op de telefoon kaarten. Alleen tekst uit de data.
 import Box from '@mui/material/Box';
@@ -11,7 +12,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, Empty, KV, NUM, toneColor } from './bits.jsx';
+import { SectionCard, Empty, NUM, toneColor } from './bits.jsx';
 import ShowAll from './ShowAll.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
@@ -92,16 +93,9 @@ export default function MarriageCard() {
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const v = marriageView(snap);
-  if (!v) return null;
+  if (!v || v.married) return null;
   const limits = relLimits(snap);
 
-  if (v.married) {
-    return (
-      <SectionCard title={T.marriage.heading} subheader={T.marriage.marriedNote} titleId="card-marriage">
-        <KV rows={[[T.marriage.partner, v.spouse || T.marriage.married]]} />
-      </SectionCard>
-    );
-  }
   const list = v.candidates;
   const sub = list.length ? T.marriage.sub(list.length, n(list.length)) : null;
   let body;

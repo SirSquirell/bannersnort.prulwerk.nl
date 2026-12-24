@@ -78,7 +78,7 @@ function candidate(x, map, ids, focus, source) {
   const second = k[1] ? map.get(k[1]) : null;
   return {
     name: str(x.name) || T.dash,
-    value: first.value,
+    value: first ? first.value : null,
     second: second ? second.value : null,
     focus: focus ? focus.get(k[0]) : undefined,
     you: source === 'clan' && yes(x.isMain),
@@ -142,43 +142,128 @@ export function roleView(snap) {
   }));
 }
 
-// Regels uit de tooltip voor loyaliteit: negatieve eerst (de ergste bovenaan), dan de positieve.
+/* ---------------------------------------------------------------- governors */
+
+// Grenzen van het spel en de site; ook de waarschuwingen in model.js gebruiken ze.
+export const LOYALTY_REBEL = 25;
+export const LOYALTY_LOW = 50;
+
+// Een leengoed zit in de problemen als het onder LOYALTY_REBEL staat, of onder LOYALTY_LOW en daalt.
+export const inTrouble = (f) => isNum(f.loyalty) && f.loyalty < LOYALTY_LOW
+  && (f.loyalty < LOYALTY_REBEL || (isNum(f.loyaltyChange) && f.loyaltyChange < 0));
+
+// De posten van de loyaliteit (explain.loyalty, bij een oudere upload loyaltyWhy): negatieve eerst met de
+// ergste bovenaan, dan de positieve.
 export function loyaltyWhy(f) {
-  const list = arr(f.loyaltyWhy).filter((r) => str(r.name) && isNum(r.value));
+  const good = (v) => arr(v).filter((r) => str(r.name) && plot(r.value));
+  const full = good(obj(f.explain).loyalty);
+  const list = full.length ? full : good(f.loyaltyWhy);
   const neg = list.filter((r) => r.value < 0).sort((a, b) => a.value - b.value);
   const rest = list.filter((r) => r.value >= 0).sort((a, b) => b.value - a.value);
   return [...neg, ...rest].map((r) => ({ name: r.name, value: r.value }));
 }
 
-// Per eigen leengoed: loyaliteit, huidige governor en de beste kandidaat op Steward, uit de clan en
-// uit de wanderers. Uit de clan: geen kinderen, niet gevangen, niet al governor van een ander
-// leengoed, en niet de hoofdheld (het spel laat de speler geen governor zijn).
-// Cultuur: alleen een markering. Het effect van de cultuur van de governor op de loyaliteit staat
-// niet in de data, dus rangschikken we er niet op.
+const STEWARD = norm('Steward');
+const stewardOf = (p) => (p.map.has(STEWARD) ? p.map.get(STEWARD).value : null);
+export const sameCulture = (x, f) => Boolean(str(x.cultureId)) && x.cultureId === f.cultureId;
+// Een oude mod stuurt het veld `governor` niet: dan is onbekend of er iemand zit.
+const noGovernor = (f) => 'governor' in f && !str(f.governor);
+const byLoyalty = (a, b) => (isNum(b.loyalty) - isNum(a.loyalty)) || (isNum(a.loyalty) ? a.loyalty - b.loyalty : 0);
+
+// De beste kandidaat uit de pool voor dit leengoed. Onder LOYALTY_LOW gaat de cultuur van het leengoed voor;
+// daarna wie niets leidt voor wie een party of karavaan leidt; daarna de hoogste Steward. Zonder bekende Steward
+// telt iemand alleen mee op cultuur.
+function pickGovernor(pool, f) {
+  const low = isNum(f.loyalty) && f.loyalty < LOYALTY_LOW;
+  const list = pool
+    .map((p) => ({ p, culture: low && sameCulture(p.x, f), free: !yes(p.x.leadsParty), steward: stewardOf(p) }))
+    .filter((c) => c.culture || c.steward !== null)
+    .sort((a, b) => b.culture - a.culture || b.free - a.free || (b.steward ?? -1) - (a.steward ?? -1));
+  if (!list.length) return null;
+  const [c] = list;
+  return { p: c.p, why: c.culture ? 'culture' : c.free ? 'free' : 'left' };
+}
+
+// Alleen een duidelijk betere, vrije kandidaat vervangt een governor: wel de cultuur van het leengoed waar de
+// governor die niet heeft, of bij gelijke stand minstens CLEARLY Steward meer. Weten we te weinig, dan niet.
+const CLEARLY = 50;
+function clearlyBetter(p, gov, f) {
+  if (!gov || yes(p.x.leadsParty)) return false;
+  const mine = sameCulture(p.x, f);
+  if (mine !== sameCulture(gov.x, f)) return mine && Boolean(str(gov.x.cultureId));
+  const a = stewardOf(p);
+  const b = stewardOf(gov);
+  return a !== null && b !== null && a - b >= CLEARLY;
+}
+
+// Eén voorstel per leengoed, en iedereen hooguit één keer: Map van leengoed naar { clan, wanderer }. De tab
+// Companions en het advies op Now, Realm en in de briefing lezen allebei deze uitkomst.
+// Volgorde: eerst de leengoederen zonder governor, de laagste loyaliteit voorop; daarna die met een governor die in de
+// problemen zitten, alleen met een duidelijk betere kandidaat. Uit de clan niet: de speler zelf (het spel staat dat
+// niet toe), kinderen, gevangenen, doden en wie al ergens governor is.
+export function governorPlan(snap) {
+  const fiefs = arr(snap.fiefs);
+  const all = clanPool(snap, () => true);
+  // Een oude mod zet governorOf niet bij het lid; dan telt de naam bij het leengoed.
+  const linked = new Set(all.filter((p) => str(p.x.governorOf)).map((p) => p.x.name));
+  const named = new Set(fiefs.map((f) => str(f.governor)).filter((nm) => nm && !linked.has(nm)));
+  let clan = all.filter(({ x }) => !yes(x.isMain) && !yes(x.prisoner) && !str(x.governorOf) && !named.has(x.name) && x.state !== 'Dead');
+  // Wanderers zonder bekende Steward tellen niet mee: je betaalt voor ze.
+  let wanderers = wandererPool(snap).filter((p) => stewardOf(p) !== null);
+  const plan = new Map();
+  const give = (f, ok) => {
+    const c = pickGovernor(clan.filter(ok), f);
+    const w = pickGovernor(wanderers.filter(ok), f);
+    if (c) clan = clan.filter((p) => p !== c.p);
+    if (w) wanderers = wanderers.filter((p) => p !== w.p);
+    const shape = (r) => (r ? { ...candidate(r.p.x, r.p.map, ['Steward'], r.p.focus, r.p.source), why: r.why } : null);
+    plan.set(f, { clan: shape(c), wanderer: shape(w) });
+  };
+  fiefs.filter(noGovernor).sort(byLoyalty).forEach((f) => give(f, () => true));
+  fiefs.filter((f) => str(f.governor) && inTrouble(f)).sort(byLoyalty).forEach((f) => {
+    const gov = governorOf(f, all);
+    give(f, (p) => clearlyBetter(p, gov, f));
+  });
+  return plan;
+}
+
+// De governor als clanlid. Bij dubbele namen gaat wie volgens zijn eigen governorOf hier zit voor.
+function governorOf(f, all) {
+  const here = all.filter((p) => p.x.name === f.governor);
+  return here.find((p) => str(p.x.governorOf) && p.x.governorOf === f.name) || here[0] || null;
+}
+
+// Per eigen leengoed alles voor de tab Companions, probleemgevallen eerst: in de problemen, dan zonder governor, dan de
+// rest, steeds de laagste loyaliteit voorop. `index` is de plek in de upload (voor fiefAnchor in model.js), `key`
+// blijft gelijk na een verversing, ook als de volgorde verandert.
 export function governorView(snap) {
-  const ids = ['Steward'];
-  const wand = rank(wandererPool(snap), ids, 1);
-  const members = arr(snap.members);
-  return arr(snap.fiefs).map((f) => {
-    const name = str(f.name);
-    const gov = str(f.governor);
-    const free = clanPool(snap, (m) => !yes(m.isMain) && !yes(m.prisoner) && (!str(m.governorOf) || (name && m.governorOf === name)));
-    const same = (c) => Boolean(c && c.cultureId && str(f.cultureId) && c.cultureId === f.cultureId);
-    const tag = (c) => (c ? { ...c, sameCulture: same(c), current: Boolean(gov && c.name === gov) || Boolean(name && c.governorOf === name) } : null);
-    const govMember = gov ? members.find((m) => m.name === gov) : null;
-    const govSkill = govMember ? memberSkills(govMember, snap).get(norm('Steward')) : null;
+  const plan = governorPlan(snap);
+  const all = clanPool(snap, () => true);
+  const seen = new Map();
+  return arr(snap.fiefs).map((f, index) => {
+    const name = str(f.name) || T.dash;
+    const nr = seen.get(name) || 0;
+    seen.set(name, nr + 1);
+    const gov = str(f.governor) ? governorOf(f, all) : null;
+    const why = loyaltyWhy(f);
+    const open = noGovernor(f);
     return {
-      name: name || T.dash,
+      index,
+      key: `${name}#${nr}`,
+      name,
       type: f.type === 'town' ? T.fief.town : f.type === 'castle' ? T.fief.castle : null,
       culture: str(f.culture),
-      cultureId: str(f.cultureId),
       loyalty: isNum(f.loyalty) ? f.loyalty : null,
       loyaltyChange: isNum(f.loyaltyChange) ? f.loyaltyChange : null,
-      governor: gov,
-      governorSteward: govSkill ? govSkill.value : null,
-      why: loyaltyWhy(f),
-      clanBest: tag(rank(free, ids, 1)[0] || null),
-      wandererBest: tag(wand[0] || null),
+      governor: str(f.governor),
+      governorSteward: gov ? stewardOf(gov) : null,
+      noGovernor: open,
+      rank: inTrouble(f) ? 0 : open ? 1 : 2,
+      why,
+      drain: why.length && why[0].value < 0 ? why[0] : null,
+      clan: null,
+      wanderer: null,
+      ...plan.get(f),
     };
-  });
+  }).sort((a, b) => a.rank - b.rank || byLoyalty(a, b));
 }

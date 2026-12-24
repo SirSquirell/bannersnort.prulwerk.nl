@@ -139,7 +139,7 @@ function TownRow({ t, phone, cols }) {
         <TableCell component="th" scope="row">
           <Stack direction="row" alignItems="center" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
             <ButtonBase disableRipple aria-expanded={open} aria-controls={open ? id : undefined}
-              sx={(th) => ({ gap: 1, textAlign: 'left', borderRadius: 0.5, '&.Mui-focusVisible': { outline: `2px solid ${th.palette.primary.main}`, outlineOffset: 2 } })}>
+              sx={(th) => ({ gap: 1, textAlign: 'left', borderRadius: 0.5, '@media (pointer: coarse)': { minHeight: 44, minWidth: 44 }, '&.Mui-focusVisible': { outline: `2px solid ${th.palette.primary.main}`, outlineOffset: 2 } })}>
               <ExpandIcon aria-hidden="true" sx={{ fontSize: 20, color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none' }} />
               <Typography variant="body2" component="span" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{t.town}</Typography>
             </ButtonBase>

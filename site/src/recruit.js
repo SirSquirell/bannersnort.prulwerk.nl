@@ -61,6 +61,14 @@ export function whereText(c) {
   return at ? `${at}, ${R.notMet}` : R.notMetOnly;
 }
 
+// "Ingalther of dey Cortain". Zit de clannaam al in de naam van de leider ("Phelenos of the Eleftheroi"), dan alleen de
+// naam. Hele woorden, zodat een korte clannaam uit een mod niet toevallig in een naam past.
+const plain = (v) => ` ${v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+export function leaderOf(leader, clan) {
+  if (!str(leader)) return clan;
+  return plain(leader).includes(plain(clan)) ? leader : T.recruit.leaderOf(leader, clan);
+}
+
 // null als de kaart er niet hoort: geen vorst, geen world-blok (oude mod) of geen eigen rijk te vinden.
 export function recruitTargets(snap) {
   const s = obj(snap);

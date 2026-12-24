@@ -107,6 +107,8 @@ export function buildTheme(kit, mode = 'dark', opts = {}) {
         styleOverrides: {
           html: { colorScheme: mode },
           body: { fontVariantNumeric: 'normal' },
+          // Waar een melding of advies je heen brengt (navigate.js).
+          '[data-arrived]:focus': { outline: `2px solid ${T.primary}`, outlineOffset: 2 },
           // Minder beweging als de bezoeker daarom vraagt. De laadcirkel blijft draaien: dat is status.
           '@media (prefers-reduced-motion: reduce)': {
             '*, *::before, *::after': {

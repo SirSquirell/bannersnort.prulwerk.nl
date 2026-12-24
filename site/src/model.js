@@ -3,7 +3,7 @@
 import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
-import { loyaltyWhy } from './companions.js';
+import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, loyaltyWhy, governorPlan, sameCulture } from './companions.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
 
@@ -177,8 +177,6 @@ export function warStatusView(snap) {
 //     als het tempo de opstandsgrens binnen LOYALTY_DAYS dagen haalt; een trage drift telt niet;
 //   - goud: op binnen een week bij een negatief saldo, of minder dan een week kosten zonder bekend saldo;
 //   - oorlog: twee of meer vijanden samen sterker dan je rijk, anders elke vijand boven 1,25 keer.
-export const LOYALTY_REBEL = 25;
-export const LOYALTY_LOW = 50;
 export const LOYALTY_DAYS = 30;
 export const WEEK = 7;
 
@@ -240,7 +238,7 @@ export function alerts(snap) {
   return out;
 }
 
-// Het leengoed op de tab Companions (governorView houdt dezelfde volgorde aan). Een nummer, nooit een naam uit de data.
+// Het leengoed op de tab Companions (governorView geeft de plek in de upload als `index`). Een nummer, nooit een naam uit de data.
 export const fiefAnchor = (i) => `governor-fief-${i}`;
 const governorPlace = (i) => ({ page: 'companions', focus: fiefAnchor(i) });
 
@@ -517,12 +515,6 @@ export function recruitInfo(x) {
 
 /* ---------------------------------------------------------------- advies */
 
-// De posten van de loyaliteit van een leengoed: uit explain.loyalty, bij een oudere upload uit loyaltyWhy.
-function loyaltyLines(f) {
-  const ex = explainView(f).find((e) => e.key === 'loyalty');
-  return ex ? ex.lines : loyaltyWhy(f);
-}
-
 // De grootste negatieve post; null als er geen is.
 function worstPost(lines) {
   let worst = null;
@@ -530,13 +522,14 @@ function worstPost(lines) {
   return worst;
 }
 
-// Een clanlid met de cultuur van het leengoed dat governor kan worden: volwassen, vrij, niet de speler en
-// nog geen governor. null zonder cultuur-id of zonder zo iemand.
-function governorOfCulture(snap, f) {
-  const cid = str(f.cultureId);
-  if (!cid) return null;
-  const m = arr(snap.members).find((x) => str(x.name) && x.cultureId === cid && !yes(x.isMain) && !yes(x.isChild) && !yes(x.prisoner) && !str(x.governorOf));
-  return m ? m.name : null;
+// Bij de post over cultuur: wie governor moet worden (governorPlan, dezelfde naam als op Companions) en waarom. Zonder
+// zo iemand alleen de cultuur waar je naar zoekt, tenzij de governor die al heeft.
+function cultureTip(snap, f) {
+  const A = T.advice;
+  const c = obj(governorPlan(snap).get(f)).clan;
+  if (c) return A.tipGovernor(c.name, T.companions.reason[c.why]);
+  const gov = arr(snap.members).find((x) => str(x.name) && x.name === f.governor);
+  return gov && sameCulture(gov, f) ? A.tipCultureDone : A.tipCulture(str(f.culture));
 }
 
 // Korte tip bij een post, op trefwoord in de naam (de namen komen uit het spel, in de taal van de speler;
@@ -544,7 +537,7 @@ function governorOfCulture(snap, f) {
 function loyaltyTip(post, f, snap) {
   const k = post.name.toLowerCase();
   const A = T.advice;
-  if (/cultur/.test(k)) return A.tipCulture(str(f.culture), str(f.culture) ? governorOfCulture(snap, f) : null);
+  if (/cultur/.test(k)) return cultureTip(snap, f);
   if (/polic/.test(k)) return A.tipPolicy;
   if (/secur/.test(k)) return A.tipSecurity;
   if (/food|starv|hunger/.test(k)) return A.tipFood;
@@ -557,11 +550,11 @@ function loyaltyTip(post, f, snap) {
 // naam komt uit het spel, dus in een andere taal valt hij niet weg (dan staat er een drift, geen fout).
 function plusElsewhere(snap, f) {
   if (!str(f.type)) return null;
-  const own = new Set(loyaltyLines(f).map((r) => r.name.toLowerCase()));
+  const own = new Set(loyaltyWhy(f).map((r) => r.name.toLowerCase()));
   let best = null;
   arr(snap.fiefs).forEach((o) => {
     if (o === f || !str(o.name) || o.type !== f.type) return;
-    loyaltyLines(o).forEach((r) => {
+    loyaltyWhy(o).forEach((r) => {
       if (r.value > 0 && !/drift/i.test(r.name) && !own.has(r.name.toLowerCase()) && (!best || r.value > best.value)) best = { fief: o.name, name: r.name, value: r.value };
     });
   });
@@ -572,10 +565,10 @@ function plusElsewhere(snap, f) {
 // grootste negatieve post, een tip en wat een ander leengoed van hetzelfde type wel heeft.
 export function loyaltyAdvice(snap) {
   const list = arr(snap.fiefs)
-    .filter((f) => str(f.name) && isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && (f.loyalty < LOYALTY_REBEL || (isNum(f.loyaltyChange) && f.loyaltyChange < 0)))
+    .filter((f) => str(f.name) && inTrouble(f))
     .sort((a, b) => a.loyalty - b.loyalty);
   for (const f of list) {
-    const post = worstPost(loyaltyLines(f));
+    const post = worstPost(loyaltyWhy(f));
     if (post) {
       const plus = plusElsewhere(snap, f);
       const elsewhere = plus ? T.advice.elsewhere(plus.fief, signed(plus.value, 1), plus.name, f.name) : null;

@@ -3,6 +3,8 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Chip from '@mui/material/Chip';
+import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
 import Card from '@mui/material/Card';
 import CardHeader from '@mui/material/CardHeader';
 import CardContent from '@mui/material/CardContent';
@@ -10,13 +12,21 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import LineChart, { seriesStyle } from '../components/LineChart.jsx';
 import LoadMore from '../components/LoadMore.jsx';
-import { Empty, NUM } from '../components/bits.jsx';
+import { Empty, NUM, TOUCH } from '../components/bits.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { obj, arr, n, plot } from '../format.js';
 import { METRICS, historyPoints, extraKeys, fiefNames } from '../model.js';
 
-function Picker({ label, items, value, onChange }) {
+// Een paar regels chips op een breed scherm; op de telefoon één keuzelijst.
+function Picker({ label, items, value, onChange, mobile }) {
+  if (mobile) {
+    return (
+      <TextField select size="small" fullWidth label={label} value={value} onChange={(e) => onChange(e.target.value)} sx={TOUCH}>
+        {items.map((it) => <MenuItem key={it.id} value={it.id} sx={{ minHeight: 44, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{it.label}</MenuItem>)}
+      </TextField>
+    );
+  }
   return (
     <Box role="group" aria-label={label} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
       {items.map((it) => {
@@ -64,7 +74,7 @@ function ChartCard({ title, points, series }) {
   );
 }
 
-export default function History() {
+export default function History({ mobile }) {
   const { sessions, sessionData } = useApp();
   const [metric, setMetric] = useState('gold');
   const [fief, setFief] = useState(null);
@@ -86,7 +96,7 @@ export default function History() {
       const get = (field) => (p) => { const x = arr(p.fiefStats).find((s) => s.name === f); return x ? x[field] : undefined; };
       body = (
         <Stack spacing={2}>
-          <Picker label={T.history.chooseFief} items={names.map((nm) => ({ id: nm, label: nm }))} value={f} onChange={setFief} />
+          <Picker mobile={mobile} label={T.history.chooseFief} items={names.map((nm) => ({ id: nm, label: nm }))} value={f} onChange={setFief} />
           <ChartCard title={T.history.fiefChart(f, T.history.series.prosperity)} points={points} series={[{ label: T.history.series.prosperity, get: get('prosperity') }]} />
           <ChartCard title={T.history.fiefChart(f, T.history.series.loyalty)} points={points} series={[{ label: T.history.series.loyalty, get: get('loyalty') }]} />
         </Stack>
@@ -100,7 +110,7 @@ export default function History() {
 
   return (
     <Stack spacing={2}>
-      <Picker label={T.history.chooseChart} items={metrics} value={m.id} onChange={setMetric} />
+      <Picker mobile={mobile} label={T.history.chooseChart} items={metrics} value={m.id} onChange={setMetric} />
       {body}
       <LoadMore what={T.sessions.whatPoints} />
     </Stack>

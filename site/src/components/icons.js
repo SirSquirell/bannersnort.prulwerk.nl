@@ -47,4 +47,5 @@ export {
   OpenInNew as OpenInNewIcon,
   ContentCopy as CopyIcon,
   SwapVert as ReverseIcon,
+  FilterList as FilterIcon,
 } from '@mui/icons-material';

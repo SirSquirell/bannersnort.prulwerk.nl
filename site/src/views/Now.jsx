@@ -1,7 +1,7 @@
 // Tab Now: de sfeerband en daaronder vier onderdelen (zie Sections.jsx). Overview: meldingen met de volgende
 // stappen, kerncijfers, leengoederen, oorlogen, notabelen waar je bent, quests en clan; Money: financiën,
 // werkplaatsen en karavanen; People: de clanleden; Party: party en vloot.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Grid from '@mui/material/Grid';
@@ -30,17 +30,20 @@ import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
+import LoyaltyNow from '../components/LoyaltyNow.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
-import { SectionCard, KV, Row, Line, Lines, Delta, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, SR_ONLY, toneColor } from '../components/bits.jsx';
+import { SectionCard, KV, Row, Line, Lines, Delta, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, toneColor } from '../components/bits.jsx';
 import {
-  GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon, GoIcon, UpIcon, DownIcon,
+  GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon, GoIcon,
 } from '../components/icons.js';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot, short } from '../format.js';
 import { alerts, alertRows, nextSteps, tierInfo, where, memberRole, memberWhere, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
 import { NOW_PARTS, canOpen } from '../parts.js';
+import { openPart } from '../navigate.js';
 import { mentorsView } from '../extras.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
@@ -125,7 +128,17 @@ export default function Now({ mobile }) {
   const heroName = str(hero.name);
   const sub = [kingdomLine(snap), heroName ? `${heroName}${isNum(hero.level) ? ', ' + T.clan.level(n(hero.level)) : ''}` : null].filter(Boolean).join(' · ');
   const P = T.now.parts;
-  const onGo = (go) => (go.dialog ? setDetail({ kind: go.dialog, item: go.item }) : open(go));
+  const adults = arr(snap.members).filter((m) => !yes(m.isChild));
+  // Vanaf 1400 pixels staan de details van een lid naast de lijst in People; daaronder in een dialoog.
+  const wide = useMediaQuery(WIDE_UP, { noSsr: true });
+  const [member, setMember] = useState(null);
+  const onGo = (go) => {
+    if (go.dialog === 'member' && wide) {
+      setMember(go.item);
+      openPart('now', 'people', MEMBER_ID);
+    } else if (go.dialog) setDetail({ kind: go.dialog, item: go.item });
+    else open(go);
+  };
   const shown = (kind, list) => (detail?.kind === kind ? latestOf(arr(list), detail.item) : null);
   const part = (key, content) => (NOW_PARTS[key](snap) ? { key, label: P[key], content } : null);
 
@@ -136,11 +149,13 @@ export default function Now({ mobile }) {
       <Sections id="now" label={P.label} sections={[
         part('overview', <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />),
         part('money', <MoneyPart snap={snap} data={data} />),
-        part('people', <MembersCard members={arr(snap.members).filter((m) => !yes(m.isChild))} onOpen={(m) => setDetail({ kind: 'member', item: m })} />),
+        part('people', wide
+          ? <MembersPane snap={snap} members={adults} picked={member && latestOf(arr(snap.members), member)} onPick={setMember} />
+          : <MembersCard members={adults} onOpen={(m) => setDetail({ kind: 'member', item: m })} />),
         part('party', <PartyPart snap={snap} />),
       ]} />
 
-      <MemberDialog open={detail?.kind === 'member'} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
+      <MemberDialog open={detail?.kind === 'member' && !wide} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
       <FiefDialog open={detail?.kind === 'fief'} f={shown('fief', snap.fiefs)} onClose={() => setDetail(null)} />
     </Stack>
   );
@@ -401,52 +416,110 @@ function CaravansCard({ cv }) {
 
 /* ---------------------------------------------------------------- leden */
 
-function MembersCard({ members, onOpen }) {
+const membersSub = (members) => {
   const companions = members.filter((m) => yes(m.isCompanion)).length;
+  return plural(members.length, 'member') + (companions ? ' · ' + plural(companions, 'companion') : '');
+};
+
+// Wat er van een lid in de lijst staat: naam, rol, plek en gezondheid.
+function MemberBits({ m }) {
+  const hp = isNum(m.hp) && isNum(m.maxHp) && m.maxHp > 0 ? pct(Math.round((m.hp / m.maxHp) * 100)) : null;
+  const down = yes(m.prisoner) || m.hp === 0;
   return (
-    <SectionCard title={T.member.heading} subheader={plural(members.length, 'member') + (companions ? ' · ' + plural(companions, 'companion') : '')} noPad titleId="card-members">
+    <>
+      <ListItemAvatar sx={{ minWidth: 52 }}>
+        <Avatar sx={{
+          width: 36, height: 36, fontSize: '0.875rem', fontWeight: 500,
+          bgcolor: yes(m.isMain) ? 'primary.main' : 'tint.bg',
+          color: yes(m.isMain) ? 'primary.contrastText' : 'tint.on',
+        }} aria-hidden="true">{initials(txt(m.name, ''))}</Avatar>
+      </ListItemAvatar>
+      <ListItemText
+        primary={txt(m.name)}
+        secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span></>}
+        primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
+        secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' } }} />
+      {hp != null ? (
+        <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
+          {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
+          <Tooltip title={T.member.hpTitle}>
+            <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
+              sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
+              <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
+              <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
+            </Stack>
+          </Tooltip>
+          <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
+        </Box>
+      ) : null}
+    </>
+  );
+}
+
+function MembersCard({ members, onOpen }) {
+  return (
+    <SectionCard title={T.member.heading} subheader={membersSub(members)} noPad titleId="card-members">
       <List disablePadding sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } }}>
-        {members.map((m, i) => {
-          const hp = isNum(m.hp) && isNum(m.maxHp) && m.maxHp > 0 ? pct(Math.round((m.hp / m.maxHp) * 100)) : null;
-          const down = yes(m.prisoner) || m.hp === 0;
-          return (
-            <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))}
-              sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', borderRadius: 0, '&:last-of-type': { borderRadius: 0 } }}>
-              <ListItemAvatar sx={{ minWidth: 52 }}>
-                <Avatar sx={{
-                  width: 36, height: 36, fontSize: '0.875rem', fontWeight: 500,
-                  bgcolor: yes(m.isMain) ? 'primary.main' : 'tint.bg',
-                  color: yes(m.isMain) ? 'primary.contrastText' : 'tint.on',
-                }} aria-hidden="true">{initials(txt(m.name, ''))}</Avatar>
-              </ListItemAvatar>
-              <ListItemText
-                primary={txt(m.name)}
-                secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span></>}
-                primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
-                secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4 } }} />
-              {hp != null ? (
-                <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
-                  {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
-                  <Tooltip title={T.member.hpTitle}>
-                    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
-                      sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
-                      <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
-                      <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
-                    </Stack>
-                  </Tooltip>
-                  <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
-                </Box>
-              ) : null}
-            </ListItemButton>
-          );
-        })}
+        {members.map((m, i) => (
+          <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))}
+            sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', borderRadius: 0, '&:last-of-type': { borderRadius: 0 } }}>
+            <MemberBits m={m} />
+          </ListItemButton>
+        ))}
       </List>
     </SectionCard>
   );
 }
 
+// Breed scherm: de lijst links, de details van het gekozen lid rechts in beeld. Eén tabstop voor de lijst; pijltjes,
+// Home en End kiezen een ander lid. `picked` kan iemand zijn die niet in de lijst staat (een gevangen kind).
+const MEMBER_ID = 'member-detail';
+function MembersPane({ snap, members, picked, onPick }) {
+  const listRef = useRef(null);
+  const m = picked || members[0];
+  const at = members.indexOf(m);
+  const onKeyDown = (e) => {
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: members.length - 1 }[e.key];
+    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const i = Math.max(0, Math.min(members.length - 1, to));
+    onPick(members[i]);
+    listRef.current.children[i].focus();
+  };
+  return (
+    <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
+      <SectionCard title={T.member.heading} subheader={membersSub(members)} noPad titleId="card-members">
+        <List ref={listRef} disablePadding role="listbox" aria-label={T.member.list} onKeyDown={onKeyDown}>
+          {members.map((x, i) => (
+            <ListItemButton key={i} component="li" role="option" aria-selected={x === m} selected={x === m} tabIndex={i === Math.max(0, at) ? 0 : -1} disableRipple
+              onClick={() => onPick(x)}
+              sx={(t) => ({
+                px: 2, py: 0.75, borderTop: i ? 1 : 0, borderColor: 'divider', borderRadius: 0, transition: 'none', '& .MuiListItemText-root': { my: 0 }, scrollMarginTop: 'calc(var(--bars, 0px) + 8px)', scrollMarginBottom: 8,
+                '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 },
+              })}>
+              <MemberBits m={x} />
+            </ListItemButton>
+          ))}
+        </List>
+      </SectionCard>
+      {/* Blijft staan terwijl je door de lijst scrolt; is hij hoger dan het scherm, dan scrolt hij zelf. */}
+      <Box sx={{ position: 'sticky', top: 'calc(var(--bars, 0px) + 16px)', '@media (max-height: 640px)': { position: 'static' } }}>
+        <SectionCard title={txt(m.name)} subheader={memberRole(m)} titleId={MEMBER_ID}
+          sx={{ maxHeight: 'calc(100vh - var(--bars, 0px) - 32px)', overflowY: 'auto', '@media (max-height: 640px)': { maxHeight: 'none' } }}>
+          <Box sx={{ display: 'grid', gap: 2 }}><MemberDetail m={m} snap={snap} columns /></Box>
+        </SectionCard>
+      </Box>
+    </Box>
+  );
+}
+
 function MemberDialog({ open, m, snap, onClose }) {
   if (!m) return <DetailDialog open={false} onClose={onClose} title="" />;
+  return <DetailDialog open={open} onClose={onClose} title={txt(m.name)} sub={memberRole(m)}><MemberDetail m={m} snap={snap} /></DetailDialog>;
+}
+
+// columns: de skills in twee kolommen, voor het paneel op een breed scherm.
+function MemberDetail({ m, snap, columns }) {
   let skills = arr(m.skills);
   const heroSkills = yes(m.isMain) ? arr(obj(snap.hero).skills) : [];
   if (heroSkills.length > skills.length) skills = heroSkills;
@@ -457,31 +530,35 @@ function MemberDialog({ open, m, snap, onClose }) {
   const top = Math.max(300, skills.length ? skills[0].value : 0);
   const status = yes(m.prisoner) ? T.member.prisoner : txt(m.settlement, txt(m.party, T.member.travelling));
   return (
-    <DetailDialog open={open} onClose={onClose} title={txt(m.name)} sub={memberRole(m)}>
-      <KV rows={[
+    <>
+      <Box sx={columns ? { columnCount: 2, columnGap: 4, '& > div > *': { breakInside: 'avoid' } } : undefined}><KV rows={[
         [T.member.level, n(m.level)],
         isNum(m.age) ? [T.member.age, n(m.age)] : null,
         isNum(m.hp) ? [T.member.health, n(m.hp) + (isNum(m.maxHp) ? ' / ' + n(m.maxHp) : ''), isNum(m.maxHp) && m.hp < m.maxHp * 0.5 ? 'warn' : null] : null,
         [T.member.where, status, yes(m.prisoner) ? 'down' : null],
-      ]} />
+      ]} /></Box>
       <Box>
         <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>
           {T.member.skills}{hasFocus ? ' · ' + T.member.withFocus : ''}
         </Typography>
-        {skills.length ? skills.map((s, i) => {
-          const name = txt(s.name);
-          return (
-            <Stack key={i} direction="row" alignItems="center" spacing={1.5} sx={{ py: 1, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-              <Typography variant="body2" sx={{ width: { xs: 96, sm: 128 }, flexShrink: 0, overflowWrap: 'anywhere' }}>{name}</Typography>
-              <LinearProgress variant="determinate" value={pct((s.value / top) * 100)} sx={{ flex: 1 }} aria-label={name} />
-              <Typography variant="body2" sx={{ ...NUM, width: 36, textAlign: 'right', fontWeight: 500 }}>{n(s.value)}</Typography>
-              {hasFocus ? <FocusBlocks value={focus.get(name) || 0} /> : null}
-            </Stack>
-          );
-        }) : <Empty />}
+        {skills.length ? (
+          <Box sx={columns ? { columnCount: 2, columnGap: 4 } : undefined}>
+            {skills.map((s, i) => {
+              const name = txt(s.name);
+              return (
+                <Stack key={i} direction="row" alignItems="center" spacing={1.5} sx={{ py: columns ? 0.75 : 1, borderTop: i || columns ? 1 : 0, borderColor: 'divider', breakInside: 'avoid' }}>
+                  <Typography variant="body2" sx={{ width: { xs: 96, sm: columns ? 96 : 128 }, flexShrink: 0, overflowWrap: 'anywhere' }}>{name}</Typography>
+                  <LinearProgress variant="determinate" value={pct((s.value / top) * 100)} sx={{ flex: 1 }} aria-label={name} />
+                  <Typography variant="body2" sx={{ ...NUM, width: 36, textAlign: 'right', fontWeight: 500 }}>{n(s.value)}</Typography>
+                  {hasFocus ? <FocusBlocks value={focus.get(name) || 0} /> : null}
+                </Stack>
+              );
+            })}
+          </Box>
+        ) : <Empty />}
         {hasFocus ? null : <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>{T.member.focusNoData}</Typography>}
       </Box>
-    </DetailDialog>
+    </>
   );
 }
 
@@ -509,20 +586,6 @@ function FiefName({ f, onOpen }) {
   );
 }
 
-// Loyaliteit in kleur, met een pijl voor de richting. Geen pijl als de tabel op een breed scherm 0 per dag toont.
-function LoyaltyNow({ f }) {
-  const c = plot(f.loyaltyChange) && Math.abs(f.loyaltyChange) >= 0.05 ? f.loyaltyChange : 0;
-  const Icon = c > 0 ? UpIcon : DownIcon;
-  return (
-    <Stack direction="row" component="span" alignItems="center" sx={{ color: toneColor(tone(f.loyalty, 25, 50)) }}>
-      <Box component="span" sx={SR_ONLY}>{T.fief.loyalty}</Box>
-      <Typography component="span" variant="body1" sx={{ ...NUM, fontWeight: 500 }}>{n(f.loyalty)}</Typography>
-      {/* Het vak blijft staan, zodat de getallen onder elkaar staan. */}
-      <Box component="span" sx={{ width: 16, ml: 0.25, display: 'inline-flex' }}>{c ? <Icon sx={{ fontSize: 16 }} titleAccess={c > 0 ? T.fief.rising : T.fief.falling} /> : null}</Box>
-    </Stack>
-  );
-}
-
 // Telefoon: één rij per leengoed, als knop naar de details. De rest (veiligheid, welvaart, voedsel) staat daar.
 function FiefLine({ f, onOpen }) {
   const none = 'governor' in f && !str(f.governor);
@@ -536,7 +599,7 @@ function FiefLine({ f, onOpen }) {
         <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
         <Typography component="span" variant="caption" sx={{ display: 'block', color: none ? 'warning.main' : 'text.secondary', overflowWrap: 'anywhere' }}>{none ? T.fief.noGovernor : txt(f.governor)}</Typography>
       </Box>
-      <LoyaltyNow f={f} />
+      <LoyaltyNow value={f.loyalty} change={f.loyaltyChange} />
       <GoIcon sx={{ fontSize: 20, color: 'text.secondary' }} aria-hidden="true" />
     </ButtonBase>
   );

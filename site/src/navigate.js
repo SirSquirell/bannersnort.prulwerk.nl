@@ -25,8 +25,8 @@ export function takeArrival(id, key) {
   return a;
 }
 
-// Zet de focus op de kop met deze id en schuif hem onder de plakkende balken. Zonder kop: bovenaan de pagina,
-// met de focus op `fallback` of anders de inhoud.
+// Zet de focus op de kop met deze id en schuif hem onder de plakkende balken. Is het een ingeklapte rij, dan klapt hij
+// open. Zonder kop: bovenaan de pagina, met de focus op `fallback` of anders de inhoud.
 export function arriveAt(id, fallback) {
   const target = id ? document.getElementById(id) : null;
   const el = target || fallback || document.querySelector('main');
@@ -34,6 +34,10 @@ export function arriveAt(id, fallback) {
   if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
   if (!target) { window.scrollTo(0, 0); return; }
+  // Na een muisklik toont de browser zelf geen rand bij deze focus; data-arrived (theme/build.js) wel.
+  target.dataset.arrived = '';
+  target.addEventListener('blur', () => { delete target.dataset.arrived; }, { once: true });
+  if (target.getAttribute('aria-expanded') === 'false') target.click();
   const bars = [...document.querySelectorAll('header, [data-sticky]')]
     .reduce((sum, x) => sum + (getComputedStyle(x).position === 'sticky' ? x.offsetHeight : 0), 0);
   window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bars - 16);

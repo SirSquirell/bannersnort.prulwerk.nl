@@ -94,6 +94,12 @@ en per speler `config.json` op hun eigen pc.
 - **Briefing ingekort** (22 december): de echte upload gaat van 170.450 naar 97.873 tekens met alle heren
   en clans erin (`site/src/briefingClans.js`, `briefingJson.js`). Boven `MAX` (120.000) kort `STEPS` in
   `site/src/briefing.js` in vaste volgorde in en meldt de briefing wat weg is; zie `docs/plan.md`.
+- **Desktop en telefoon als twee ontwerpen** (22 en 24 december, wens Mathijs: "vooral hoe doe je goed desktop en
+  mobile design"): desktop is een tweede scherm naast het spel (vergelijken, plannen), telefoon is één vraag per keer.
+  Vanaf 1400 px hoofdkolom plus zijkolom (`WIDE_UP`, `COLUMNS`, `SIDE` in `bits.jsx`); op de telefoon Now, Realm, Trade en
+  Plans in de onderbalk, rijen die uitklappen en filters in een lade. Meldingen en adviezen zijn aan te tikken
+  (`navigate.js`, `go` in `model.js`) en de pagina ververst zichzelf elke 2 minuten zolang hij in beeld is (`refresh.js`).
+  Eén voorstel voor een governor per fief, overal dezelfde naam: `governorPlan` in `companions.js`. Zie `docs/plan.md`.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

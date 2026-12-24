@@ -400,7 +400,8 @@ uit `world.wanderers`), en per rol de top 3 uit de clan en de top 3 wanderers. C
 Aannames per speler:
 - skills matchen op `id`; een oude mod zonder `id` werkt alleen als het spel Engels is, anders lege staat;
 - de hoofdheld kan geen governor zijn en staat dus niet bij de kandidaten per fief, wel bij de rollen;
-- "same culture" is alleen een markering: het effect van cultuur op loyaliteit staat niet in de data;
+- "same culture" gaat sinds 24 december onder loyaliteit 50 vóór Steward (zie "ronde 2"); hoeveel loyaliteit het
+  oplevert staat niet in de data en beloven we dus niet;
 - een onbekende skill of cultuur uit een mod wordt als tekst getoond of genegeerd;
 - wanderers: de 60 met het hoogste level. Een sterke Steward met een laag level kan buiten de lijst vallen.
 
@@ -773,9 +774,45 @@ waar moet ik heen. Ronde 1 is Now, Realm Overview, de schil en de navigatie.
 - Lange namen breken af in tabellen en worden in de sfeerband afgekapt.
 - Verdwijnt een lid of leengoed uit een nieuwe upload terwijl zijn dialoog open is, dan blijft de oude stand staan.
 
-**Ronde 2, nog niet gebouwd:** Companions, War status, filters bij Relations en een lijst met het detail ernaast.
-Ook de kleine knoppen op de telefoon horen daarbij: Plans, History, "Load older sessions" en de namen op Trade zijn
-lager dan 44 px.
+## Desktop en telefoon als twee ontwerpen, ronde 2 (24 december)
+
+Dezelfde gedachte op Companions, Realm War, Clans en People, en Now People. De telefoon krijgt extra aandacht.
+
+**Governor per leengoed** (`governorPlan` in `site/src/companions.js`, één functie voor Now, Realm, Plans, de briefing
+en Companions, dus overal dezelfde naam)
+
+1. Fiefs zonder governor eerst, daarbinnen laagste loyaliteit eerst; daarna fiefs met een governor die in de problemen
+   zitten (loyaliteit onder 25, of onder 50 en dalend: dezelfde grens als de melding op Now).
+2. Iedereen wordt hooguit één keer voorgesteld, ook een wanderer. Nooit de speler zelf, een kind, een gevangene of
+   iemand die al een fief bestuurt.
+3. Onder loyaliteit 50 gaat de cultuur van het fief voor. Daarna gaan vrije mensen voor op wie een party of karavaan
+   leidt, en dan telt Steward. De reden staat erbij: "same culture", "best free Steward" of "best Steward available".
+4. Een fief met governor krijgt alleen een voorstel als het in de problemen zit en de kandidaat duidelijk beter is:
+   vrij en minstens 50 Steward meer, of van de cultuur van het fief terwijl de governor dat niet is.
+5. De site noemt geen loyaliteitswinst: die staat niet in de data.
+
+**Overige keuzes**
+
+- **Companions:** desktop een tabel met uitklapbare rijen, telefoon één regel per fief met alleen het slechtste
+  probleemfief open. Een melding klapt het fief open en zet de focus erop. Rollen: op de telefoon één tegelijk.
+- **War:** telefoon per oorlog een blok met jij / zij. Vredes met tribute zijn een eigen kaart. Lege kaarten vallen weg.
+- **Clans:** de tour staat voorop, vanaf 1400 px in de zijkolom. Op de telefoon staat de controle van het spel er alleen
+  als een leider niet kan overstappen; op desktop als kolom.
+- **People:** telefoon zoekveld plus filterlade van onderen. Filters werken meteen; zoeken en sorteren tellen niet mee
+  in het aantal. Kopiëren alleen vanaf 600 px. Getrouwd: geen kaart Marriage; "Married to ..." staat op Family.
+- **Now People:** vanaf 1400 px lijst met details ernaast, daaronder de dialoog.
+- **Onderdelen:** de schuifpijltjes van MUI zijn weg. Past de schakelaar niet, dan vervaagt de rand met een pijltje en
+  schuift het gekozen onderdeel in beeld.
+
+**Aannames per speler**
+
+- Geen skills in de upload: dan alleen een voorstel op cultuur, of geen voorstel. Geen `governor` (oude mod): onbekend,
+  dus een streepje en geen voorstel. Geen cultuur bij fief of lid: alleen Steward telt.
+- Minder kandidaten dan fiefs: het fief met de laagste loyaliteit krijgt er een, de rest zegt dat er niemand vrij is.
+- Dubbele namen (mods): `governorOf` bij het lid bepaalt wie bezet is. Ontbreekt dat veld (oude mod), dan telt iedereen
+  met de naam van de governor als bezet.
+- Tussen 600 en 1400 px kan de tabel Relations binnen zijn eigen kader horizontaal schuiven.
+- Het partyadvies ("Free to lead one") kijkt niet naar het voorstel voor een fief en kan dus dezelfde persoon noemen.
 
 ## Briefing ingekort (22 december)
 

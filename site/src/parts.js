@@ -21,11 +21,12 @@ export const REALM_PARTS = {
   overview: () => true,
   war: (snap) => {
     const ws = warStatusView(snap);
-    return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).hasPairs || has(snap.prisonerHeroes)
-      || Boolean(captivesView(snap)) || Boolean(warTargets(snap));
+    const cv = captivesView(snap);
+    return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).others.length > 0
+      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap));
   },
   clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),
-  people: (snap) => has(snap.relations) || Boolean(marriageView(snap)) || Boolean(issuesView(snap)),
+  people: (snap) => has(snap.relations) || obj(marriageView(snap)).married === false || Boolean(issuesView(snap)),
   policies: (snap) => {
     const pv = policyView(snap);
     if (pv) return pv.role !== 'none' || pv.active.length > 0;

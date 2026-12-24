@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import { SectionCard, Lines, SR_ONLY } from '../components/bits.jsx';
+import { SectionCard, Lines, SR_ONLY, TOUCH } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ErrorIcon, OpenInNewIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
@@ -68,7 +68,7 @@ export default function Plans() {
   return (
     <Grid container spacing={2} alignItems="flex-start">
       <Grid item xs={12} md={6}>
-        <SectionCard title={T.plans.heading} subheader={T.plans.sub} titleId="card-notes">
+        <SectionCard title={T.plans.heading} subheader={T.plans.sub} titleId="card-notes" sx={TOUCH}>
           <TextField
             multiline minRows={10} fullWidth value={text} onChange={(e) => setText(e.target.value)}
             placeholder={T.plans.placeholder} inputProps={{ maxLength: 20000, 'aria-label': T.plans.label }}
