@@ -34,12 +34,12 @@ namespace BannerSnort
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
         /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
-        /// clans; via TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
+        /// clans, places; via TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
         // Laatst gelezen waarden van velden die de kaart raken (sleutel: veldnaam, bij een fief, een
-        // stad in trade of de plek van een clan met de StringId van de nederzetting erachter), plus de
+        // stad in trade, de plek van een clan of een plek in places met de StringId van de nederzetting erachter), plus de
         // toernooiprijs die de speler in een arena zag ("prize:" + townId, zie Tournaments). Alleen in het geheugen,
         // alleen op de game-thread.
         private static readonly Dictionary<string, JToken> Remembered = new Dictionary<string, JToken>();
@@ -495,6 +495,15 @@ namespace BannerSnort
             {
                 Log.ErrorOnce("field " + what, e);
             }
+        }
+
+        /// <summary>
+        /// x en y van een nederzetting: de poort, anders Settlement.Position. Eén sleutel per
+        /// nederzetting voor world.trade, world.clans en world.places samen.
+        /// </summary>
+        private static void TryPlacePos(JObject o, Settlement place, string what)
+        {
+            TryPos(o, "position:" + Id(place.StringId), what, () => Pos(place.GatePosition) ?? Pos(place.Position));
         }
 
         /// <summary>
@@ -1611,6 +1620,7 @@ namespace BannerSnort
             Try(o, "tournaments", () => Tournaments());
             Try(o, "issues", () => Issues());
             Try(o, "towns", () => Towns());
+            Try(o, "places", () => Places());
             Try(o, "workshopSlots", () => WorkshopSlots());
             return o;
         }
@@ -1816,6 +1826,77 @@ namespace BannerSnort
                 });
             }
             return arr;
+        }
+
+        private const int MaxPlaces = 250;
+        private static bool _placeCapLogged;
+
+        /// <summary>
+        /// Alle steden en kastelen met plek en eigenaar, voor de kaart op de site (sinds 0.8.0):
+        /// [{ id, name, type: "town" | "castle", x, y, kingdomId?, clan?, mine? }]. Alleen wat de
+        /// encyclopedie en de kaart iedereen tonen: geen dorpen, schuilplaatsen, garnizoen of sterkte.
+        /// 1.5.7 (nagekeken in de referentiebestanden): Settlement.All → MBReadOnlyList&lt;Settlement&gt;;
+        /// Settlement.IsTown en IsCastle → bool; Settlement.OwnerClan → Clan; Clan.Kingdom → Kingdom.
+        /// id en kingdomId via Id (kleine letters): de dienst laat alleen [a-z0-9_]{1,40} door, en
+        /// steden heten town_EN1. kingdomId komt uit OwnerClan.Kingdom, precies zoals in WorldClans,
+        /// niet uit Settlement.MapFaction: die is een IFaction en hoeft geen rijk te zijn.
+        /// x en y via TryPlacePos, dus dezelfde onthouden positie als trade en clans; per upload alleen
+        /// een paar getters per plek, een aparte cache is niet nodig. Zonder positie gaat de plek niet
+        /// mee. Voor het eerste uur speeltijd is er nog geen enkele positie; dan ontbreekt het hele
+        /// blok (geen lege lijst).
+        /// Boven MaxPlaces (mods met een grotere kaart) eerst de eigen plekken, dan steden, dan kastelen.
+        /// Grootte: rond 115 B per plek, bij 140 plekken rond 16 kB, bij 250 rond 29 kB (met namen van
+        /// 80 tekens en ids van 40 hooguit 84 kB). Wordt de
+        /// upload groter dan TrackerBehavior.MaxPayloadBytes (480 kB), dan haalt Trim dit blok als
+        /// eerste weg. Zit in world, dus alleen in de nieuwste sessie.
+        /// </summary>
+        private static JArray Places()
+        {
+            var own = new List<Settlement>();
+            var towns = new List<Settlement>();
+            var castles = new List<Settlement>();
+            foreach (var s in Settlement.All.ToList())
+            {
+                try
+                {
+                    if (s == null || s.StringId == null || !(s.IsTown || s.IsCastle)) continue;
+                    if (IsMine(s)) own.Add(s); else if (s.IsTown) towns.Add(s); else castles.Add(s);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("place filter", e);
+                }
+            }
+            var total = own.Count + towns.Count + castles.Count;
+            if (total > MaxPlaces && !_placeCapLogged)
+            {
+                _placeCapLogged = true;
+                Log.Info("world: " + total + " towns and castles, only " + MaxPlaces + " are sent (own first, then towns)");
+            }
+            var arr = new JArray();
+            foreach (var s0 in own.Concat(towns).Concat(castles).Take(MaxPlaces))
+            {
+                var place = s0;
+                TryAdd(arr, "place", () =>
+                {
+                    var o = new JObject { ["id"] = Id(place.StringId) };
+                    TryC(o, "name", () => PlaceName(place));
+                    o["type"] = place.IsTown ? "town" : "castle";
+                    TryPlacePos(o, place, "place position");
+                    if (o["x"] == null || o["y"] == null) return null;
+                    TryC(o, "kingdomId", () => place.OwnerClan == null || place.OwnerClan.Kingdom == null ? null : Id(place.OwnerClan.Kingdom.StringId));
+                    TryC(o, "clan", () => place.OwnerClan == null ? null : S(place.OwnerClan.Name));
+                    TryC(o, "mine", () => IsMine(place));
+                    return o;
+                });
+            }
+            return arr.Count == 0 ? null : arr;
+        }
+
+        /// <summary>Of de nederzetting van de clan van de speler is. Aanroepen binnen Try/TryC.</summary>
+        private static bool IsMine(Settlement s)
+        {
+            return s.OwnerClan != null && s.OwnerClan == Clan.PlayerClan;
         }
 
         private const int MaxTowns = 60;
@@ -2069,7 +2150,7 @@ namespace BannerSnort
                     if (goods.Count == 0) return null;
                     var t = new JObject { ["id"] = townId };
                     Try(t, "name", () => S(place.Name));
-                    TryPos(t, "position:" + townId, "trade town position", () => Pos(place.GatePosition) ?? Pos(place.Position));
+                    TryPlacePos(t, place, "trade town position");
                     if (mine != null)
                         TryC(t, "hostile", () => place.MapFaction != null && FactionManager.IsAtWarAgainstFaction(place.MapFaction, mine));
                     t["goods"] = goods;
@@ -2196,7 +2277,7 @@ namespace BannerSnort
             {
                 var place = LastSeenSettlement(c.Leader) ?? SeatOf(c);
                 if (place == null || place.StringId == null) return;
-                TryPos(o, "position:" + Id(place.StringId), "world clan position", () => Pos(place.GatePosition) ?? Pos(place.Position));
+                TryPlacePos(o, place, "world clan position");
             }
             catch (Exception e)
             {

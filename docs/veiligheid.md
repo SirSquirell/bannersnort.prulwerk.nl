@@ -118,6 +118,13 @@ snapshot. Per speler met één campagne: de nieuwste sessie tot ±400 kB, plus 3
 extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 135 spelers; zonder
 het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 512 kB) blijft
 de 20 MB per pagina hierboven.
+Kaartplekken (`world.places`, 24 december, berekend en niet gemeten): hooguit 250, ±130 B per plek
+met gewone namen, dus ±32 kB per upload; met alle teksten op lengte (ASCII) ±84 kB. Een echte upload
+gaat van ±345 naar ±377 kB uitgepakt (slechtste geval ±429 kB), onder `MAX_RAW` (512 kB) en onder
+de grens van 480 kB in de mod; de ruimte die daar overblijft wordt kleiner (±100 kB). Rekentijd naar
+schatting +0,4 ms per upload. Geen extra geschreven of gelezen rijen. Het blok zit in `world`, dus
+alleen de nieuwste sessie van elke campagne bewaart het (±32 kB opslag per campagne), en
+`/v1/state` wordt evenveel groter.
 Het portret voegt hooguit 80 kB per pagina toe. Komt een van
 beide in zicht, dan zijn de knoppen: langere tijd tussen uploads (de dienst kan `minInterval`
 teruggeven), minder sessies bewaren, eerder opruimen.

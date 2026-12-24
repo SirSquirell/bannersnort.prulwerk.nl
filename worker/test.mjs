@@ -720,6 +720,61 @@ st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: 'tekst' } } }
 assert.ok(!('trade' in st.data.snapshot.world), 'trade in verkeerde vorm weg');
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { trade: { items: 'x', towns: { a: 1 } } } } });
 assert.deepEqual(st.data.snapshot.world.trade, {}, 'items en towns in verkeerde vorm weg');
+// world.places (kaart): alleen bekende velden, verplichte velden, hooguit 250
+{
+  const town = { id: 'town_en1', name: 'Pravend', type: 'town', x: 410.46, y: -20.04, kingdomId: 'vlandia', clan: 'dey Meroc', mine: true };
+  const castle = { id: 'castle_b1', name: 'Uthelaim', type: 'castle', x: 0, y: 0 };
+  const places = async (v) => (await ingestAt({ snapshot: { key: { day: 2 }, world: { places: v } } })).data.snapshot.world;
+
+  assert.deepEqual((await places([{ ...town, extra: '<script>', goods: [1] }, castle])).places,
+    [{ ...town, x: 410.5, y: -20 }, castle], 'goede plekken door, afgerond op 1 decimaal, onbekende velden weg');
+
+  // oude mod: geen blok, dan ook geen blok
+  st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [{ id: 'a' }] } } });
+  assert.deepEqual(st.data.snapshot.world, { clans: [{ id: 'a' }] }, 'zonder places blijft het blok ontbreken');
+  for (const bad of ['tekst', 5, { a: town }, null]) {
+    assert.ok(!('places' in await places(bad)), `places ${JSON.stringify(bad)} weggelaten`);
+  }
+
+  const base = { ...castle, id: 'x' };
+  const without = (f) => { const o = { ...base }; delete o[f]; return o; };
+  const broken = [
+    ...['id', 'name', 'type', 'x', 'y'].map(without),
+    { ...base, id: 'town_EN1' }, { ...base, id: 5 }, { ...base, name: '' }, { ...base, name: ['a'] },
+    { ...base, type: 'village' }, { ...base, type: 'Town' }, { ...base, type: 1 },
+    ...['x', 'y'].flatMap((f) => [NaN, Infinity, -Infinity, '12', null, 1e308].map((v) => ({ ...base, [f]: v }))),
+    'raar', null, 5, [town],
+  ];
+  assert.deepEqual((await places([...broken, castle])).places, [castle], 'kapotte plekken vallen weg, de goede blijft');
+
+  assert.deepEqual((await places([
+    { ...castle, name: 'n'.repeat(81), clan: 'c'.repeat(81), kingdomId: 'Bad Id', mine: false },
+    { ...castle, clan: 7, mine: 'ja' },
+  ])).places, [
+    { id: 'castle_b1', name: 'n'.repeat(80), type: 'castle', x: 0, y: 0, clan: 'c'.repeat(80) },
+    { id: 'castle_b1', name: 'Uthelaim', type: 'castle', x: 0, y: 0 },
+  ], 'tekst afgekapt op 80; fout kingdomId, clan of mine laat alleen dat veld vallen');
+
+  const full = (await places(many(300, (i) => ({ ...castle, id: `p${i}` })))).places;
+  assert.deepEqual([full.length, full.at(-1).id], [250, 'p249'], 'hooguit 250 plekken');
+
+  // __proto__ als eigen sleutel: als tekst in de body, want een objectliteraal zet het prototype
+  forgetThrottle();
+  const raw = JSON.stringify(upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'),
+    snapshot: { key: { day: 2 }, world: { places: 'PLEK' } } }))
+    .replace('"PLEK"', `[{"__proto__":${JSON.stringify(town)}},{"id":"a","name":"A","type":"town","x":1,"y":2,"__proto__":{"mine":true,"clan":"P"}}]`)
+    .replace('"world":{', '"world":{"__proto__":{"places":[]},');
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: raw });
+  assert.equal(r.status, 200);
+  const want = [{ id: 'a', name: 'A', type: 'town', x: 1, y: 2 }];
+  r = await call('GET', '/v1/state', { auth: token3 });
+  assert.deepEqual(r.data.data.snapshot.world, { places: want }, '__proto__ telt niet mee; blok komt terug via /v1/state');
+  assert.equal({}.mine, undefined, 'Object.prototype niet vervuild');
+  r = await call('POST', '/v1/share', { auth: token3 });
+  r = await call('GET', `/v1/shared/${r.data.token}/state`);
+  assert.deepEqual(r.data.data.snapshot.world.places, want, 'places via de deelroute');
+  r = await call('DELETE', '/v1/share', { auth: token3 });
+}
 // handelsroute: party.capacity/weight/x/y/cargo en trade gewicht, coördinaten, hostile
 st = await ingestAt({ snapshot: { key: { day: 2 }, party: { troops: 30, roster: [{ name: 'a' }], capacity: 812.6, weight: 143.26, x: 410.46, y: -20.04,
   cargo: [{ item: 'grain', name: 'Grain', count: 40, weight: 1.2345, extra: 1 }, { item: 'Bad Id', name: 'x', count: 1 },

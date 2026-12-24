@@ -570,6 +570,20 @@ function cleanWorldClans(list) {
   });
 }
 
+// Plekken voor de kaart (world.places): hooguit 250. Zonder id, naam, type of eindige x en y valt een plek weg.
+// Grootte per upload: ~130 B per plek met gewone namen (250: ~32 kB); in het slechtste geval (ASCII, alle
+// teksten op lengte) ~330 B, samen ~80 kB. Blijft binnen MAX_RAW, zelfde rij: geen extra geschreven rijen.
+const MAX_PLACES = 250;
+const F_PLACE = { id: ID, name: 80, type: ['town', 'castle'], x: NUM, y: NUM, kingdomId: ID, clan: 80, mine: [true] };
+
+// Eerst afronden, dan toetsen: een enorm getal wordt bij het afronden oneindig.
+function cleanPlaces(list) {
+  return pickList(list, MAX_PLACES, F_PLACE)?.map((p) => {
+    for (const f of ['x', 'y']) if (p[f] !== undefined) p[f] = roundTo(p[f], 1);
+    return p;
+  }).filter((p) => p.id && p.name && p.type && finite(p.x) && finite(p.y));
+}
+
 function cleanWorld(w) {
   if (!isObj(w)) return undefined;
   const kingdoms = Array.isArray(w.kingdoms)
@@ -578,6 +592,7 @@ function cleanWorld(w) {
   return defined({
     kingdoms,
     clans: cleanWorldClans(w.clans),
+    places: cleanPlaces(w.places),
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
     wanderers: cleanWanderers(w.wanderers),
     trade: cleanTrade(w.trade),

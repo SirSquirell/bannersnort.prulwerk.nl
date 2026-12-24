@@ -43,6 +43,7 @@ namespace BannerSnort
         /// </summary>
         private static readonly string[] DropFirst =
         {
+            "snapshot.world.places", // de site werkt zonder; alleen de kaart valt weg
             "snapshot.world.towns",
             "snapshot.world.issues",
             "snapshot.world.tournaments",

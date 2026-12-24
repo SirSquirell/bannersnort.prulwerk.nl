@@ -6,7 +6,7 @@
     <AssemblyName>BannerSnort</AssemblyName>
     <RootNamespace>BannerSnort</RootNamespace>
     <!-- Gelijk houden met SubModule.ModVersion in src/SubModule.cs. -->
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <!-- De gameversie waartegen gebouwd wordt. Moet bestaan als versie van het NuGet-pakket
          Bannerlord.ReferenceAssemblies.Core. Na een game-update: hier ophogen en opnieuw bouwen. -->
     <GameVersion>1.5.7.125802</GameVersion>
