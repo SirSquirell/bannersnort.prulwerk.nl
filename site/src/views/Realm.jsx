@@ -62,15 +62,16 @@ const ROLE_LABEL = { ruler: T.realm.ruler, vassal: T.realm.vassal, mercenary: T.
 
 // Vijf onderdelen, steeds één in beeld (22 december: alles onder elkaar was bijna twintig schermen).
 // Een onderdeel waar deze speler niets te zien heeft (geen rijk, oude mod) staat niet in de schakelaar.
+// visitor: een kijker ziet de stand, niet de lijsten waarmee de speler kiest wat hij doet (advies, oorlogsdoelen, clans werven).
 export default function Realm({ mobile }) {
-  const { snap } = useApp();
+  const { snap, visitor } = useApp();
   const P = T.realm.parts;
-  const part = (key, content) => (REALM_PARTS[key](snap) ? { key, label: P[key], content } : null);
+  const part = (key, content) => (REALM_PARTS[key](snap, visitor) ? { key, label: P[key], content } : null);
   return (
     <Sections id="realm" label={P.label} sections={[
-      part('overview', <OverviewPart snap={snap} mobile={mobile} />),
-      part('war', <WarPart snap={snap} />),
-      part('clans', <ClansPart snap={snap} />),
+      part('overview', <OverviewPart snap={snap} mobile={mobile} visitor={visitor} />),
+      part('war', <WarPart snap={snap} visitor={visitor} />),
+      part('clans', <ClansPart snap={snap} visitor={visitor} />),
       part('people', <PeoplePart snap={snap} rel={obj(snap.relations)} />),
       part('policies', <PoliciesCard snap={snap} />),
     ]} />
@@ -79,13 +80,13 @@ export default function Realm({ mobile }) {
 
 // Overview: links wat je moet lezen en vergelijken, in de zijkolom (COLUMNS) naam en waarde. De volgorde in de
 // code is die op de telefoon; in de zijkolom staat het koninkrijk bovenaan (niets daarin is met het toetsenbord te kiezen).
-function OverviewPart({ snap, mobile }) {
+function OverviewPart({ snap, mobile, visitor }) {
   const wi = warInfo(snap);
   const k = wi.kingdom;
   const kname = wi.kname; // tekst of null; een object als naam telt als geen koninkrijk
   const decisions = strs(snap.decisions);
   const role = playerRole(snap);
-  const tips = advice(snap);
+  const tips = visitor ? [] : advice(snap);
   return (
     <Box sx={COLUMNS}>
       <Stack spacing={2}>
@@ -180,7 +181,7 @@ function TributeCard({ snap }) {
 // Grid, en schuift het raster 16 pixels naar rechts. Twee kolommen pas vanaf lg (1200 breed): daaronder
 // staat links de navigatie en blijft er maar 650-940 pixels over.
 // Wat leeg is (niemand gevangen, geen andere oorlogen), staat er niet.
-function WarPart({ snap }) {
+function WarPart({ snap, visitor }) {
   const v = warStatusView(snap) || { wars: [], peaces: [] };
   const { others } = warInfo(snap);
   const prisoners = arr(snap.prisonerHeroes);
@@ -188,7 +189,8 @@ function WarPart({ snap }) {
   const scene = useMemo(() => warScene(snap), [snap]);
   const { map } = scene;
   const active = scene.sieges.length > 0 || Boolean(scene.armies && scene.armies.length);
-  const main = v.wars.length > 0 || Boolean(map) || active || Boolean(warTargets(snap));
+  const targets = !visitor && Boolean(warTargets(snap));
+  const main = v.wars.length > 0 || Boolean(map) || active || targets;
   const side = v.peaces.length > 0 || others.length > 0 || prisoners.length > 0 || Boolean(captives && captives.total);
   return (
     <Box sx={main && side ? COLUMNS : undefined}>
@@ -197,7 +199,7 @@ function WarPart({ snap }) {
           {v.wars.length ? <WarStatusCard wars={v.wars} /> : null}
           {active ? <ArmiesCard snap={snap} scene={scene} /> : null}
           {map ? <WarMapCard scene={scene} /> : null}
-          <WarTargets snap={snap} />
+          {targets ? <WarTargets snap={snap} /> : null}
         </Stack>
       ) : null}
       {side ? (
@@ -222,8 +224,8 @@ function WarPart({ snap }) {
 
 // Voor een vorst eerst zijn eigen clans (Your vassals), dan wie hij erbij kan halen: de tour en de clans, op een breed scherm
 // met de tour ernaast in de zijkolom. Een vazal of huurling krijgt Kingdom politics, vanaf lg naast de clans per rijk.
-function ClansPart({ snap }) {
-  const tour = useMemo(() => recruitTour(snap), [snap]);
+function ClansPart({ snap, visitor }) {
+  const tour = useMemo(() => (visitor ? null : recruitTour(snap)), [snap, visitor]);
   const vassals = useMemo(() => vassalView(snap), [snap]);
   const ruler = playerRole(snap) === 'ruler';
   const politics = useMemo(() => !ruler && Boolean(kingdomPolitics(snap)), [snap, ruler]);
@@ -234,7 +236,7 @@ function ClansPart({ snap }) {
         <Box sx={tour ? { ...COLUMNS, alignItems: 'start' } : undefined}>
           {tour ? <Box sx={{ [WIDE_UP]: { gridColumn: 2, gridRow: 1 } }}><RecruitTour t={tour} snap={snap} /></Box> : null}
           <Stack spacing={2} useFlexGap sx={{ minWidth: 0 }}>
-            <RecruitCard snap={snap} />
+            {visitor ? null : <RecruitCard snap={snap} />}
             <ClansCard snap={snap} skipOwn={Boolean(vassals)} />
           </Stack>
         </Box>
@@ -709,6 +711,7 @@ function CopyButton({ done, label, ...props }) {
 }
 
 function RelationsTable({ snap }) {
+  const { visitor } = useApp();
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
@@ -881,7 +884,7 @@ function RelationsTable({ snap }) {
       {/* Kopiëren alleen op een breder scherm: op de telefoon plak je geen tabel. */}
       <Stack direction="row" spacing={1} useFlexGap sx={{ px: 2, pb: phone ? 1 : 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography variant="caption" color="text.secondary" role="status" sx={{ ...NUM, mr: 'auto' }}>{T.rel.sub(n(shown.length), n(lords.length))}</Typography>
-        {phone ? null : (
+        {phone || visitor ? null : (
           <>
             <Box role="status" sx={SR_ONLY}>{copied}</Box>
             {filtering && shown.length ? <CopyButton onClick={() => copy(shown, 'filtered')} done={done?.which === 'filtered'} label={T.rel.copyFiltered} /> : null}

@@ -28,9 +28,10 @@ import Ornament from './Ornament.jsx';
 import { NUM, displaySx, clampLines, TierProgress, toneColor } from './bits.jsx';
 import {
   NowIcon, RealmIcon, ClanIcon, TradeIcon, PlansIcon, ChronicleIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
-  ExpandIcon, CheckIcon, CampaignIcon, GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon,
+  ShareIcon, ExpandIcon, CheckIcon, CampaignIcon, GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon,
 } from './icons.js';
 import { DEMO_OLD, DEMO_BAD, DEMO_RULER } from '../api.js';
+import { DEMO_LINK } from '../share.js';
 import { T } from '../text.js';
 import { isNum, obj, txt, str, n, plural, realDate, ago } from '../format.js';
 import { tone, goldInfo } from '../model.js';
@@ -47,6 +48,8 @@ export const NAV = [
 // een speler tijdens het spelen vraagt; terugkijken staat onder More. Clan ook: de meldingen op Now springen er al heen.
 const PRIMARY_TABS = ['now', 'realm', 'trade', 'plans'];
 const MORE_TABS = ['clan', 'chronicle'];
+// Wat iemand met een deellink ziet (Visitor.jsx); dat past precies in de onderbalk, zonder More.
+const VISITOR_TABS = ['now', 'realm', 'clan', 'trade'];
 const DRAWER = 256;
 
 export function ModeToggle({ mode, setMode }) {
@@ -166,7 +169,8 @@ function KeyFigures({ snap }) {
   );
 }
 
-export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete }) {
+// visitor en day: voor een kijker, die van de laatste upload alleen de dag krijgt.
+export function NavDrawer({ page, go, snap, lastUploadAt, onShare, onSignOut, onDelete, visitor, day }) {
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
   return (
@@ -185,7 +189,7 @@ export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete })
       </Box>
       <Divider />
       <List sx={{ px: 1.5, py: 1.5 }}>
-        {NAV.map(({ key: k, Icon }) => (
+        {NAV.filter((x) => !visitor || VISITOR_TABS.includes(x.key)).map(({ key: k, Icon }) => (
           <ListItemButton key={k} selected={page === k} onClick={() => go(k)} aria-current={page === k ? 'page' : undefined} sx={{ mb: 0.5, py: 1 }}>
             <ListItemIcon sx={{ minWidth: 40, color: 'text.secondary' }}><Icon /></ListItemIcon>
             <ListItemText primary={T.nav[k]} primaryTypographyProps={{ variant: 'body2', fontWeight: 500 }} />
@@ -195,10 +199,13 @@ export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete })
       {page !== 'now' ? <KeyFigures snap={snap} /> : null}
       <Box sx={{ mt: 'auto', px: 2.5, py: 2, borderTop: 1, borderColor: 'divider' }}>
         <Typography variant="caption" color="text.secondary" component="div">{T.lastUpload}</Typography>
-        <Typography variant="body2" sx={NUM}>{realDate(lastUploadAt)}</Typography>
+        <Typography variant="body2" sx={NUM}>{visitor ? day || T.dash : realDate(lastUploadAt)}</Typography>
         <GameDay snap={snap} />
-        {onSignOut || onDelete ? (
+        {onShare || onSignOut || onDelete ? (
           <Stack alignItems="flex-start" spacing={0.25} sx={{ mt: 1.5, ml: -1 }}>
+            {onShare ? (
+              <Button onClick={onShare} size="small" color="inherit" aria-haspopup="dialog" startIcon={<ShareIcon sx={{ fontSize: 18 }} />} sx={{ color: 'text.secondary' }}>{T.share.menu}</Button>
+            ) : null}
             {onSignOut ? (
               <Button onClick={onSignOut} size="small" color="inherit" startIcon={<LogoutIcon sx={{ fontSize: 18 }} />} sx={{ color: 'text.secondary' }}>{T.logOut}</Button>
             ) : null}
@@ -250,20 +257,20 @@ export function TopBar({ mobile, page, mode, setMode, lastUploadAt, tier, sub, c
 
 /* ---------------------------------------------------------------- onderbalk */
 
-export function PhoneNav({ page, go, snap, lastUploadAt, onSignOut, onDelete, campaigns, current, onPick, labelOf }) {
+export function PhoneNav({ page, go, snap, lastUploadAt, onShare, onSignOut, onDelete, campaigns = [], current, onPick, labelOf, visitor }) {
   const [anchor, setAnchor] = useState(null);
-  const inMore = MORE_TABS.includes(page);
+  const inMore = !visitor && MORE_TABS.includes(page);
   const label = { minWidth: 0, px: 0, '& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected': { fontSize: '0.75rem', mt: 0.5 } };
   const close = () => setAnchor(null);
   return (
     <Paper component="nav" aria-label={T.nav.sections} elevation={0} sx={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1100, borderTop: 1, borderColor: 'divider', borderRadius: 0, pb: 'env(safe-area-inset-bottom)', pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
       <BottomNavigation showLabels value={inMore ? 'more' : page} sx={{ height: 64, bgcolor: 'background.paper' }}
         onChange={(ev, v) => { if (v === 'more') setAnchor(ev.currentTarget); else go(v); }}>
-        {PRIMARY_TABS.map((k) => {
+        {(visitor ? VISITOR_TABS : PRIMARY_TABS).map((k) => {
           const { Icon } = NAV.find((x) => x.key === k);
           return <BottomNavigationAction key={k} value={k} label={T.nav[k]} sx={label} aria-current={page === k ? 'page' : undefined} icon={<Icon sx={{ fontSize: 22 }} />} />;
         })}
-        <BottomNavigationAction value="more" label={T.nav.more} sx={label} aria-haspopup="menu" icon={<MoreIcon sx={{ fontSize: 22 }} />} />
+        {visitor ? null : <BottomNavigationAction value="more" label={T.nav.more} sx={label} aria-haspopup="menu" icon={<MoreIcon sx={{ fontSize: 22 }} />} />}
       </BottomNavigation>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -288,7 +295,12 @@ export function PhoneNav({ page, go, snap, lastUploadAt, onSignOut, onDelete, ca
         {campaigns.length > 1 ? <Divider /> : null}
         {campaigns.length > 1 ? <ListSubheader sx={{ bgcolor: 'background.paper', lineHeight: '36px' }}>{T.campaign.label}</ListSubheader> : null}
         {campaigns.length > 1 ? CampaignItems({ campaigns, current, labelOf, onPick: (k) => { close(); onPick(k); } }) : null}
-        {onSignOut || onDelete ? <Divider /> : null}
+        {onShare || onSignOut || onDelete ? <Divider /> : null}
+        {onShare ? (
+          <MenuItem onClick={() => { close(); onShare(); }} aria-haspopup="dialog" sx={{ gap: 1.5, py: 1.25 }}>
+            <ShareIcon sx={{ color: 'text.secondary' }} />{T.share.menu}
+          </MenuItem>
+        ) : null}
         {onSignOut ? (
           <MenuItem onClick={() => { close(); onSignOut(); }} sx={{ gap: 1.5, py: 1.25 }}>
             <LogoutIcon sx={{ color: 'text.secondary' }} />{T.logOut}
@@ -325,21 +337,22 @@ export function Notice({ notice, onClose, mobile }) {
 
 const demoLink = { fontWeight: 500, whiteSpace: 'nowrap' };
 
-export function DemoNote() {
-  const variant = DEMO_OLD || DEMO_BAD || DEMO_RULER;
+export function DemoNote({ visitor }) {
+  const variant = visitor || DEMO_OLD || DEMO_BAD || DEMO_RULER;
   return (
     <Alert severity="info" role="note" sx={{ mb: 3 }}
       action={(
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 2 }} alignItems="flex-end" sx={{ alignSelf: 'center', mr: 1 }}>
-          {variant ? <Link href="?demo=1" color="inherit" sx={demoLink}>{T.demo.showFull}</Link> : (
+          {visitor ? null : variant ? <Link href="?demo=1" color="inherit" sx={demoLink}>{T.demo.showFull}</Link> : (
             <>
               <Link href="?demo=ruler" color="inherit" sx={demoLink}>{T.demo.showRuler}</Link>
               <Link href="?demo=old" color="inherit" sx={demoLink}>{T.demo.showOld}</Link>
+              <Link href={DEMO_LINK} color="inherit" sx={demoLink}>{T.demo.showVisitor}</Link>
             </>
           )}
         </Stack>
       )}>
-      {DEMO_BAD ? T.demo.noteBad : DEMO_OLD ? T.demo.noteOld : DEMO_RULER ? T.demo.noteRuler : T.demo.note}
+      {visitor ? T.demo.noteVisitor : DEMO_BAD ? T.demo.noteBad : DEMO_OLD ? T.demo.noteOld : DEMO_RULER ? T.demo.noteRuler : T.demo.note}
     </Alert>
   );
 }

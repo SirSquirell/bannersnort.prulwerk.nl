@@ -15,6 +15,7 @@ import { warTargets } from './wartargets.js';
 import { vassalView } from './vassals.js';
 import { fiefDoctor, doctorLine, besieger } from './doctor.js';
 import { siegesView, armiesView } from './armies.js';
+import { workshopsView, causeText, tillText } from './workshops.js';
 import { costsView } from './money.js';
 import { peopleView } from './people.js';
 import { flat, tok, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
@@ -186,6 +187,15 @@ function moneySection(snap) {
     others.length > PAID ? item(B().wagesMore(others.length - PAID, num(others.slice(PAID).reduce((t, r) => t + r.wage, 0)))) : null,
   ].filter(Boolean);
   return `## ${B().money}\n${B().moneyNote}\n\n${lines.join('\n')}`;
+}
+
+// Per werkplaats wat hij uitbetaalt, of waarom niet (workshops.js). Een voorstel om om te zetten staat al bij het advies.
+function workshopSection(snap) {
+  const v = workshopsView(snap);
+  if (!v) return null;
+  const lines = v.rows.map((r) => item(B().workshopLine(r.type || '?', r.town || '?',
+    r.profit === 0 ? B().workshopNothing(tillText(r)) : B().workshopPays(r.profit === null ? '?' : num(r.profit), r.perDay === null ? '?' : num(r.perDay)), r.cause ? causeText(r) : null)));
+  return `## ${B().workshops}\n${B().workshopsNote}\n\n${lines.join('\n')}`;
 }
 
 // Wie iets te verdelen heeft, in één regel. null als niemand iets heeft.
@@ -445,6 +455,7 @@ function prepare(s, extra) {
     advice: `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     finance: interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
     money: moneySection(s),
+    workshops: workshopSection(s),
     unspent: unspentSection(s),
     politics: politicsSection(s),
     vassals: vassalsSection(s),
@@ -508,6 +519,7 @@ function prepare(s, extra) {
       });
     }
   }
+  if (sections.workshops) delete cleaned.workshops;
   if (sections.marriage) delete cleaned.marriage;
   if (sections.captives) delete cleaned.captives;
   if (sections.mentors) delete cleaned.storyHeroes;
@@ -519,6 +531,7 @@ function prepare(s, extra) {
   dropWorld(cleaned, [
     'trade',
     'places', // alleen voor de kaart op de site, duizenden tekens
+    'workshopTypes', // alleen om omzetten door te rekenen; het voorstel staat bij het advies
     ...(groups ? ['clans'] : []),
     ...(sections.tournaments ? ['tournaments'] : []),
     ...(sections.issues ? ['issues'] : []),
@@ -548,7 +561,7 @@ function prepare(s, extra) {
 }
 
 // Secties die het vangnet als laatste redmiddel in deze volgorde weglaat.
-const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'unspent', 'towns', 'policies', 'armies', 'notables', 'money', 'fiefs'];
+const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'unspent', 'towns', 'policies', 'armies', 'notables', 'workshops', 'money', 'fiefs'];
 const CORE = ['key', 'hero', 'clan', 'kingdom', 'wars', 'members', 'fiefs'];
 const NAMES = [40, 24];
 

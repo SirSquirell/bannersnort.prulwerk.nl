@@ -82,7 +82,7 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is é�
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
 | Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
-| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. Zolang de site geen deellinks toont, is het beeld alleen als base64 in JSON op het adres van de dienst te zien. Op de site wordt het een rondje van 56 of 88 px. Resterend: blokkeren van één pagina moet er zijn vóór de site deellinks toont (zie de lijst hieronder). Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
+| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. De site toont deellinks sinds 28 december: het beeld wordt daar een rondje van 56 of 88 px op ons domein. Nu afgedekt door `MAX_PAGES = "1"`: een vreemde kan geen pagina maken. Blokkeren van één pagina is een harde voorwaarde om die grens op te hogen (zie de lijst hieronder). Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
 | Kapotte of ontbrekende snapshot achter een deellink | D1 controleert met `json_valid` en `json_type` voor het uitknippen; het antwoord is dan `{"empty": true}`, geen 500 |
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
@@ -322,9 +322,11 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
 - [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
-- [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren. Moet er zijn vóór de
-      site deellinks toont: via een deellink kan iemand een zelfgekozen portret laten zien.
-      Tot de release afgedekt door `MAX_PAGES` (zie onder): vreemden kunnen geen pagina aanmaken.
+- [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren. **Harde voorwaarde om
+      `MAX_PAGES` op te hogen:** de site toont sinds 28 december deellinks, en daarmee kan iemand een zelfgekozen
+      portret op ons domein laten zien. Tot dan afgedekt door `MAX_PAGES` (zie onder).
+- [ ] Lengte van de clan- en heldnaam en het aantal `wars` in de dienst begrenzen: een naam van 400.000 tekens laat
+      het tabblad van wie de deellink opent 8 seconden hangen (gemeten op 28 december).
 - [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
       aanvaller kan nu met ongeveer 11 eigen pagina's de database vullen, en met ongeveer 10 de
       schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want

@@ -104,7 +104,7 @@ en per speler `config.json` op hun eigen pc.
   en Trade > Your route; werkt op uploads vanaf mod 0.7.0. De kaart "Towns and castles" op Realm > War heeft
   `world.places` nodig (mod `a0.8.0`: elke stad en elk kasteel met plek, rijk en eigenaar; dienst uitgerold op 24
   december). Gezien in het spel op 28 december (0.8.1): 133 plekken, `mine` klopt. Nog nakijken: in `bannersnort.log` geen `field places`, `place filter`, `element place` of
-  `field place position`. Vóór deellinks in de site komen: een grens op x en y in de dienst (nu kan 1e300 erdoor).
+  `field place position`.
 - **Roadmap** (28 december): `docs/roadmap.md` vervangt de backlog in `docs/plan.md`.
 - **Lichte uploads** (28 december, mod `a0.8.1` en dienst uitgerold): een upload kostte in productie 14 tot 87 ms CPU, het
   gratis plan staat 10 ms toe. De mod stuurt `world`, `policyInfo`, `captives`, `relations.lords` en `relations.notables`
@@ -131,6 +131,13 @@ en per speler `config.json` op hun eigen pc.
 - **Site bij 0.9.0** (28 december): beleg van een eigen leengoed bovenaan Attention (werkt ook op oudere uploads), kaart "Where your
   gold goes" (`money.js`), legers en belegeringen op Realm > War (`armies.js`). Alleen met testdata gezien. Vaste keuze: geen
   advies om een garnizoen te verkleinen en geen uitspraak over wie een beleg wint, want dat staat niet in de data.
+- **Mod `a0.9.1`** (release 28 december, nog niet in het spel gedraaid; dienst uitgerold): per eigen werkplaats waarom hij stilstaat
+  (`rebellious`, `inputsInMarket`, `toWarehouse`, `idleDays`, startkapitaal) en in `world.workshopTypes` wat omzetten kost en per soort de
+  grondstoffen en producten. Nog nakijken: zie `docs/plan.md`, sectie "Mod 0.9.1, werkplaatsen".
+- **Deellink en werkplaatsadvies in de site** (28 december): "Share my clan" (`ShareDialog.jsx`, `share.js`) en de kijkersweergave
+  `Visitor.jsx` op `#share=<token>`; de deelroute geeft alleen de laatste stand. Een nieuw onderdeel dat de speler raad geeft of iets bewaart,
+  hoort niet bij een kijker: gebruik `visitor` uit `useApp()`. Elk nieuw modveld is via de link openbaar, dus kijk dat na. Werkplaatsen:
+  `workshops.js`, één berekening voor kaart, advies en briefing; geen omzetadvies in een opstandige stad.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 
@@ -179,8 +186,7 @@ Niet getest:
   geldt alleen voor een nieuw bestand. Er is nog niemand met zo'n bestand, want de mod is nooit
   gestart. Heb je hem toch lokaal gestart, zet dan het adres in je `config.json` of haal die
   regel weg.
-- Het portret via een deellink is alleen in de dienst getest: de site heeft nog geen weergave voor
-  deellinks.
+- Het portret via een deellink is alleen met nagebootste antwoorden getest.
 
 Alle tekst die een speler ziet (site, spel, events, log) is Engels. Docs, commentaar en overleg
 blijven Nederlands.

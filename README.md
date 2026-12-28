@@ -31,6 +31,7 @@ Het is nog in opbouw. De mod is nog niet in het spel getest.
 
 Voorbeeld zonder inloggen: open de site met `?demo=1` erachter (`?demo=old` toont een upload van
 een oudere mod, `?demo=bad` een upload vol verkeerde types die niets mag laten omvallen).
+De knop "Show as a visitor" in het voorbeeld toont wat iemand met een deellink ziet.
 
 ## Bouwen en testen
 

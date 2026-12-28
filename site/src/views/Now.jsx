@@ -41,6 +41,7 @@ import { alerts, alertRows, nextSteps, tierInfo, where, tone, warInfo, enemyInfo
 import { NOW_PARTS, canOpen } from '../parts.js';
 import { mentorsView } from '../extras.js';
 import { fiefDoctor, villageState } from '../doctor.js';
+import WorkshopsCard from '../components/Workshops.jsx';
 import CostsCard, { fiefMoneyRows } from '../components/Costs.jsx';
 import { peopleView } from '../people.js';
 import { costsView } from '../money.js';
@@ -115,7 +116,7 @@ function Alerts({ list, snap, mobile, onGo }) {
 }
 
 export default function Now({ mobile }) {
-  const { snap, data, portrait, open } = useApp();
+  const { snap, data, portrait, open, visitor } = useApp();
   const c = obj(snap.clan);
   const hero = obj(snap.hero);
   const [detail, setDetail] = useState(null);
@@ -133,8 +134,8 @@ export default function Now({ mobile }) {
       <Sections id="now" label={P.label} sections={[
         part('overview', (
           <Stack spacing={1.5}>
-            <WelcomeBack mobile={mobile} />
-            <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />
+            {visitor ? null : <WelcomeBack mobile={mobile} />}
+            <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} visitor={visitor} />
           </Stack>
         )),
         part('money', <MoneyPart snap={snap} data={data} mobile={mobile} onGo={onGo} />),
@@ -149,7 +150,7 @@ export default function Now({ mobile }) {
 
 // De volgorde hier is die op de telefoon en van het toetsenbord. Vanaf 1400 pixels (COLUMNS) staan de kerncijfers over
 // de volle breedte bovenaan; daar zit niets in om naartoe te tabben, dus de volgorde van het toetsenbord blijft kloppen.
-function OverviewPart({ snap, data, mobile, onGo }) {
+function OverviewPart({ snap, data, mobile, onGo, visitor }) {
   const rows = alertRows(alerts(snap));
   // Notabelen in de nederzetting waar de speler nu is, met hun rekruten (mod a0.4.0).
   const here = arr(obj(snap.relations).localNotables).filter((x) => str(x.name));
@@ -165,7 +166,8 @@ function OverviewPart({ snap, data, mobile, onGo }) {
     <Box sx={{ ...COLUMNS, [WIDE_UP]: { ...COLUMNS[WIDE_UP], gridTemplateRows: 'auto auto 1fr' } }}>
       <Stack spacing={1.5} sx={{ [WIDE_UP]: { gridColumn: 1, gridRow: 2 } }}>
         <Alerts list={rows} snap={snap} mobile={mobile} onGo={onGo} />
-        <NextSteps tips={nextSteps(snap, rows)} />
+        {/* Raad van de site is voor de speler zelf; een kijker ziet de stand. */}
+        <NextSteps tips={visitor ? [] : nextSteps(snap, rows)} />
       </Stack>
       <Box sx={{ [WIDE_UP]: { gridColumn: '1 / -1', gridRow: 1 } }}><Kpis snap={snap} data={data} mobile={mobile} /></Box>
       {fiefs.length ? (
@@ -205,7 +207,7 @@ function MoneyPart({ snap, data, mobile, onGo }) {
         <Grid item xs={12} lg={6}>
           <Stack spacing={2}>
             {costs ? <CostsCard snap={snap} mobile={mobile} onOpen={(f) => onGo({ dialog: 'fief', item: f })} /> : null}
-            {ws.length ? <WorkshopsCard ws={ws} /> : null}
+            {ws.length ? <WorkshopsCard snap={snap} /> : null}
             {cv.length ? <CaravansCard cv={cv} /> : null}
           </Stack>
         </Grid>
@@ -387,17 +389,6 @@ function FinanceCard({ snap, data }) {
       ) : isNum(p.wage) ? (
         <Box sx={{ mt: 1 }}><KV rows={[[T.finance.wagesOnly, signed(-p.wage)]]} /></Box>
       ) : null}
-    </SectionCard>
-  );
-}
-
-function WorkshopsCard({ ws }) {
-  return (
-    <SectionCard title={T.finance.workshops} subheader={`${plural(ws.length, 'workshop')} · ${T.finance.workshopsNote}`} titleId="card-workshops">
-      <Lines items={ws.map((w, i) => ({
-        key: i, main: txt(w.type), sub: T.finance.workshopIn(txt(w.town)), right: n(w.profit),
-        rightSub: isNum(w.profit) ? T.finance.perDayApprox(n(Math.round(w.profit / 5))) : null,
-      }))} />
     </SectionCard>
   );
 }

@@ -8,6 +8,7 @@ import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice, doctorSteps, raidedV
 import { siegesView } from './armies.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
+import { workshopsView } from './workshops.js';
 
 // Renown waarop een clantier begint (spelregel, niet uit de upload).
 export const TIER_RENOWN = [0, 50, 150, 350, 900, 2350, 4900];
@@ -302,7 +303,10 @@ const SAME_NAMES = 3;
 export const NEXT_STEPS = 3;
 export function nextSteps(snap, rows) {
   const seen = new Set(rows.flatMap((r) => r.fiefs));
-  return advice(snap).filter((t) => !t.fief || !seen.has(t.fief)).slice(0, NEXT_STEPS);
+  const tips = advice(snap).filter((t) => !t.fief || !seen.has(t.fief));
+  // Een werkplaats omzetten staat er altijd bij: daar vroeg de speler om, en op Now is het verder niet te zien.
+  const late = tips.slice(NEXT_STEPS).find((t) => t.always);
+  return late ? [...tips.slice(0, NEXT_STEPS - 1), late] : tips.slice(0, NEXT_STEPS);
 }
 
 /* ---------------------------------------------------------------- gevechten */
@@ -657,6 +661,16 @@ export function advice(snap) {
 
   // 5. Meer parties als je ze kunt betalen.
   push(partyAdvice(snap));
+
+  // 5b. Een werkplaats die niets oplevert en met een ander bedrijf wel zou verdienen (workshops.js).
+  const shops = workshopsView(snap);
+  if (shops && shops.convert) {
+    const x = shops.convert;
+    out.push({
+      text: T.advice.convert(x.from, x.town, x.to, n(x.then), n(x.now), n(x.cost), plural(x.days, 'day')), plan: todo().convert(x.town, x.from, x.to),
+      basis: T.advice.basisConvert, go: { page: 'now', part: 'money', focus: 'card-workshops' }, always: true,
+    });
+  }
 
   // 6. Het slechtste actieve beleid intrekken.
   const pv = policyView(snap);

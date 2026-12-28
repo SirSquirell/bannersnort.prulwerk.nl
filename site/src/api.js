@@ -106,7 +106,28 @@ export const getNotes = () => api('/v1/notes', { timeout: NOTES_TIMEOUT });
 export const putNotes = (notes) => api('/v1/notes', { method: 'PUT', body: { notes }, timeout: NOTES_TIMEOUT });
 // Wist de pagina met alle sessies en notities. In de demo wordt dit nooit aangeroepen.
 export const deletePage = () => api('/v1/page', { method: 'DELETE' });
+// Deellink van de eigen pagina: { enabled, createdAt? }; maken geeft { token } en stopt de vorige.
+export const getShare = () => api('/v1/share');
+export const createShare = () => api('/v1/share', { method: 'POST' });
+export const endShare = () => api('/v1/share', { method: 'DELETE' });
 export const login = (page, password) => api('/v1/login', { method: 'POST', noAuth: true, body: { page, password } });
+
+// De stand achter een deellink. Bewust niet via api(): het inlogtoken van de kijker gaat nooit mee, en een 401 of 404 hier logt
+// hem niet uit. Zonder eigen headers is er geen preflight, dus een bezoek kost één verzoek. token is al op vorm gecontroleerd (share.js).
+export async function getShared(token) {
+  if (DEMO) return demoShared();
+  let res;
+  try {
+    res = await fetch(`${API}/v1/shared/${token}/state`, { credentials: 'omit' });
+  } catch {
+    throw new ApiError(0, errorText(0));
+  }
+  if (!res.ok) {
+    const wait = waitText(res.headers.get('Retry-After'));
+    throw new ApiError(res.status, res.status === 429 ? T.shared.busy(wait) : errorText(res.status), wait);
+  }
+  try { return obj(await res.json()); } catch { throw new ApiError(500, errorText(500)); }
+}
 
 /* ---------------------------------------------------------------- demo */
 
@@ -135,6 +156,13 @@ function asRuler(d) {
   arr(world.kingdoms).forEach((k) => { if (k.id === kid) Object.assign(k, { rulerName: hero, rulingClan: clan.name }); });
   arr(world.clans).forEach((c) => { if (c.kingdomId === kid) c.leaderRelationWithRuler = yes(c.isPlayer) ? null : c.leaderRelation; });
   arr(obj(snap.relations).lords).forEach((l) => { if (l.kingdomId === kid) Object.assign(l, { isRuler: false, relationWithRuler: l.relation }); });
+}
+
+// Zoals de dienst het aan een kijker geeft: alleen de stand, en van de upload alleen de dag.
+const DAY = 86400;
+async function demoShared() {
+  const r = await demoApi('/v1/state', {});
+  return r.empty ? r : { lastUploadAt: Math.floor(r.lastUploadAt / DAY) * DAY, data: { snapshot: r.data.snapshot } };
 }
 
 async function demoApi(path, opts) {
@@ -173,6 +201,12 @@ async function demoApi(path, opts) {
   if (p === '/v1/chronicle') {
     const own = list.filter((s) => typeof s.id === 'string' && campaignKey(s.campaignId) === qs.get('campaign'));
     return { sessions: own.map((s) => { const { events, series } = obj(obj(dataOf(s.id)).session); return { ...s, events, series }; }) };
+  }
+  if (p === '/v1/share') {
+    if (opts.method === 'POST') d.share = { token: `demo${Date.now()}`.padEnd(43, '-'), createdAt: Math.floor(Date.now() / 1000) };
+    if (opts.method === 'DELETE') d.share = null;
+    if (opts.method === 'POST') return { token: d.share.token };
+    return d.share ? { enabled: true, createdAt: d.share.createdAt } : { enabled: false };
   }
   if (p === '/v1/notes') {
     if (opts && opts.method === 'PUT') d.notes = opts.body.notes;

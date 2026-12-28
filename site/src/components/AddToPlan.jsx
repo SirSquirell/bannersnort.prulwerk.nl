@@ -7,10 +7,10 @@ import { AddPlanIcon, OnPlanIcon } from './icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 
-// plan: { text, detail }, zie plan.js; zonder plan geen knop.
+// plan: { text, detail }, zie plan.js; zonder plan geen knop, en een kijker (Visitor.jsx) heeft geen planlijst.
 export default function AddToPlan({ plan, sx }) {
   const { plans } = useApp();
-  if (!plan) return null;
+  if (!plan || !plans) return null;
   const on = plans.has(plan);
   const label = on ? T.plans.onPlan : T.plans.add;
   return (

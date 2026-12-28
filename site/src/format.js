@@ -75,6 +75,12 @@ export function shortDate(unix) {
   return new Date(unix * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+// Een tijdstip dat de dienst op een hele dag (UTC) afrondt: in elke tijdzone dezelfde dag. null zonder tijdstip.
+export function wholeDay(unix) {
+  if (!isNum(unix) || !unix) return null;
+  return new Date(unix * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 // Speelduur is een schatting: van de eerste tot de laatste upload, pauzes tellen mee.
 export function about(sec) {
   if (!isNum(sec) || sec <= 0) return null;

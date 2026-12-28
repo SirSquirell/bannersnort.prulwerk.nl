@@ -3,19 +3,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import CircularProgress from '@mui/material/CircularProgress';
 import Fade from '@mui/material/Fade';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { AppCtx } from './context.js';
 import {
   DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, deletePage, portraitUrl,
 } from './api.js';
-import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/index.js';
-import { loadDisplayFont } from './theme/fonts.js';
+import { KITS, pickLook } from './theme/index.js';
+import { GENERIC, OVERRIDE, useSiteTheme } from './useSiteTheme.js';
+import { forgetShare } from './share.js';
 import { T } from './text.js';
 import { obj, arr, txt, n, shortDate } from './format.js';
 import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
@@ -26,7 +22,8 @@ import { planItems, onPlan, addPlan, tickPlan, clearPlans, saveText, mergeText, 
 import { openPart, arriveAt } from './navigate.js';
 import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer, Notice } from './components/Shell.jsx';
 import DeletePageDialog from './components/DeletePageDialog.jsx';
-import { displaySx } from './components/bits.jsx';
+import ShareDialog from './components/ShareDialog.jsx';
+import { DelayedSpinner, MessagePage } from './components/FullPage.jsx';
 import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
 import { RetryIcon } from './components/icons.js';
 import Login from './views/Login.jsx';
@@ -36,28 +33,6 @@ import Clan from './views/Clan.jsx';
 import Trade from './views/Trade.jsx';
 import Plans from './views/Plans.jsx';
 import Chronicle from './views/Chronicle.jsx';
-
-const params = new URLSearchParams(window.location.search);
-const GENERIC = { kit: KITS.generic, key: 'generic', via: 'generic' };
-
-// Alleen in de demo: ?look=<sleutel>, ?seed=RRGGBB (&seed2=RRGGBB) en ?mode=light|dark.
-function demoLook() {
-  if (!DEMO) return null;
-  const look = params.get('look');
-  if (look && Object.hasOwn(KITS, look)) return { kit: KITS[look], key: look, via: 'param' };
-  const hex = (v) => safeHex('#' + String(v || '').replace(/^#/, ''));
-  const seed = hex(params.get('seed'));
-  if (seed) return { kit: kitFromColors(seed, hex(params.get('seed2'))), key: 'unknown', via: 'param' };
-  return null;
-}
-const OVERRIDE = demoLook();
-
-function initialMode() {
-  const q = params.get('mode');
-  if (DEMO && (q === 'light' || q === 'dark')) return q;
-  const saved = store.get('bs.mode');
-  return saved === 'light' || saved === 'dark' ? saved : 'dark';
-}
 
 const campaignStoreKey = () => 'bs.campaign.' + (DEMO ? 'demo' : store.get('bs.page') || 'page');
 
@@ -74,32 +49,12 @@ const sessionList = (r) => arr(r.sessions).filter((s) => typeof s.id === 'string
 
 const TABS = { now: Now, realm: Realm, clan: Clan, trade: Trade, plans: Plans, chronicle: Chronicle };
 
-// Laadscherm dat pas na 250 ms iets toont: een snelle lading geeft dan geen flits.
-function DelayedSpinner() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setShow(true), 250);
-    return () => clearTimeout(t);
-  }, []);
-  return (
-    <Stack alignItems="center" justifyContent="center" spacing={2} sx={{ minHeight: '100vh' }} role="status" aria-live="polite">
-      {show ? (
-        <>
-          <CircularProgress size={32} />
-          <Typography variant="body2" color="text.secondary">{T.loading}</Typography>
-        </>
-      ) : null}
-    </Stack>
-  );
-}
-
 export default function App() {
-  const [mode, setModeState] = useState(initialMode);
-  const setMode = (m) => { setModeState(m); store.set('bs.mode', m); };
   const [phase, setPhase] = useState(() => (DEMO || store.get('bs.token') ? 'loading' : 'login'));
   const [loginMessage, setLoginMessage] = useState('');
   const [loginNotice, setLoginNotice] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   // Telt elke (her)start; de vangnetten beginnen dan opnieuw.
   const [attempt, setAttempt] = useState(0);
   const [look, setLook] = useState(OVERRIDE || GENERIC);
@@ -216,6 +171,7 @@ export default function App() {
       setLoginMessage(T.home.expired);
       setLoginNotice('');
       setDeleteOpen(false);
+      setShareOpen(false);
       setLook(GENERIC);
       setPhase('login');
     });
@@ -290,9 +246,11 @@ export default function App() {
     draft.current = null;
     setNotice(null);
     store.del('bs.token');
+    forgetShare();
     setLoginMessage('');
     setLoginNotice(message);
     setDeleteOpen(false);
+    setShareOpen(false);
     setLook(GENERIC);
     setSessions([]);
     setSessionData({});
@@ -323,20 +281,7 @@ export default function App() {
 
   // Inloggen en lege of mislukte stand: altijd de algemene look.
   const activeKit = phase === 'login' || phase === 'empty' || phase === 'error' ? KITS.generic : look.kit;
-  // Vraagt het systeem om meer contrast, dan worden scheidingslijnen stevige lijnen (zie tokens.js).
-  const moreContrast = useMediaQuery('(prefers-contrast: more)', { noSsr: true });
-  const theme = useMemo(() => buildTheme(activeKit, mode, { moreContrast }), [activeKit, mode, moreContrast]);
-  const mobile = useMediaQuery(theme.breakpoints.down('md'), { noSsr: true });
-
-  useEffect(() => { loadDisplayFont(activeKit); }, [activeKit]);
-  useEffect(() => {
-    document.documentElement.lang = T.lang;
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
-    // Als app op het beginscherm kleurt dit de statusbalk: op de telefoon net als de kopbalk.
-    const bar = mode === 'dark' || (mobile && phase === 'ready') ? 'paper' : 'default';
-    meta.setAttribute('content', theme.palette.background[bar]);
-  }, [theme, mode, mobile, phase]);
+  const { theme, mode, setMode, mobile } = useSiteTheme(activeKit, { ready: phase === 'ready', keep: true });
 
   const snap = obj(obj(camp.data).snapshot);
   const clanName = txt(obj(snap.clan).name, '');
@@ -380,25 +325,17 @@ export default function App() {
   } else if (phase === 'loading') {
     content = <DelayedSpinner />;
   } else if (phase === 'empty' || phase === 'error') {
+    const failed = phase === 'error';
     content = (
-      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
-        <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, maxWidth: 480, border: 1, borderColor: 'divider' }}>
-          {DEMO ? <DemoNote /> : null}
-          <Typography component="h1" sx={displaySx({ fontSize: '1.5rem', mb: 1 })}>{phase === 'empty' ? T.empty.title : T.home.title}</Typography>
-          <Typography variant="body2" color={phase === 'error' ? 'error.main' : 'text.secondary'} role={phase === 'error' ? 'alert' : undefined}>
-            {phase === 'empty' ? T.empty.text : T.loadingFailed}
-          </Typography>
-          {phase === 'error' || !DEMO ? (
-            <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 3, flexWrap: 'wrap' }}>
-              {phase === 'error' ? (
-                <Button variant="contained" onClick={() => start()} startIcon={<RetryIcon />} disableElevation>{T.tryAgain}</Button>
-              ) : null}
-              {!DEMO ? <Button variant="outlined" color="inherit" onClick={() => signOut()} sx={{ borderColor: 'border.main' }}>{T.logOut}</Button> : null}
-              {!DEMO ? <Button color="inherit" onClick={() => setDeleteOpen(true)} aria-haspopup="dialog" sx={{ color: 'text.secondary' }}>{T.deletePage.menu}</Button> : null}
-            </Stack>
-          ) : null}
-        </Paper>
-      </Box>
+      <MessagePage title={failed ? T.home.title : T.empty.title} text={failed ? T.loadingFailed : T.empty.text} error={failed} note={DEMO ? <DemoNote /> : null}>
+        {failed || !DEMO ? (
+          <>
+            {failed ? <Button variant="contained" onClick={() => start()} startIcon={<RetryIcon />} disableElevation>{T.tryAgain}</Button> : null}
+            {!DEMO ? <Button variant="outlined" color="inherit" onClick={() => signOut()} sx={{ borderColor: 'border.main' }}>{T.logOut}</Button> : null}
+            {!DEMO ? <Button color="inherit" onClick={() => setDeleteOpen(true)} aria-haspopup="dialog" sx={{ color: 'text.secondary' }}>{T.deletePage.menu}</Button> : null}
+          </>
+        ) : null}
+      </MessagePage>
     );
   } else {
     const c = obj(snap.clan);
@@ -415,7 +352,7 @@ export default function App() {
     content = (
       <AppCtx.Provider value={ctx}>
         <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
-          {mobile ? null : <NavDrawer page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} />}
+          {mobile ? null : <NavDrawer page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onShare={() => setShareOpen(true)} onDelete={() => setDeleteOpen(true)} />}
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             <TopBar mobile={mobile} page={page} mode={mode} setMode={setMode} lastUploadAt={camp.lastUploadAt} tier={tier} sub={sub} campaignMenu={menu} />
             <Box
@@ -442,7 +379,7 @@ export default function App() {
             </Box>
           </Box>
         </Box>
-        {mobile ? <PhoneNav page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
+        {mobile ? <PhoneNav page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onShare={() => setShareOpen(true)} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
         <Notice notice={notice} onClose={() => setNotice(null)} mobile={mobile} />
       </AppCtx.Provider>
     );
@@ -456,6 +393,7 @@ export default function App() {
         {content}
       </ErrorBoundary>
       {phase !== 'login' ? <DeletePageDialog open={deleteOpen} demo={DEMO} onClose={() => setDeleteOpen(false)} onConfirm={removePage} /> : null}
+      {phase === 'ready' ? <ShareDialog open={shareOpen} mobile={mobile} clan={clanName} onClose={() => setShareOpen(false)} /> : null}
     </ThemeProvider>
   );
 }

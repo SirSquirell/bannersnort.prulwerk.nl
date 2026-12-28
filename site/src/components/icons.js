@@ -17,6 +17,7 @@ export {
   LightMode as LightIcon,
   DarkMode as DarkIcon,
   Logout as LogoutIcon,
+  Share as ShareIcon,
   ExpandMore as ExpandIcon,
   Check as CheckIcon,
   Close as CloseIcon,

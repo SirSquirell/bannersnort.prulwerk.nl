@@ -30,7 +30,7 @@ function FamilyCard({ title, titleId, members, lineOf, onOpen }) {
 }
 
 export default function Family({ onOpen }) {
-  const { snap, open } = useApp();
+  const { snap, open, visitor } = useApp();
   const all = arr(snap.members).filter((m) => !yes(m.isCompanion));
   const adults = all.filter((m) => !yes(m.isChild));
   const kids = all.filter((m) => yes(m.isChild));
@@ -58,7 +58,7 @@ export default function Family({ onOpen }) {
         {kids.length ? <FamilyCard title={T.family.children} titleId="card-children" members={kids} lineOf={lineOf} onOpen={onOpen} /> : null}
         {!all.length ? <SectionCard title={T.family.family} titleId="card-family"><Empty>{T.family.none}</Empty></SectionCard> : null}
       </Box>
-      <Box sx={TOUCH}><SmallButton onClick={() => open({ page: 'chronicle', part: 'family' })} endIcon={<GoIcon sx={{ fontSize: 18 }} />}>{T.family.timeline}</SmallButton></Box>
+      {visitor ? null : <Box sx={TOUCH}><SmallButton onClick={() => open({ page: 'chronicle', part: 'family' })} endIcon={<GoIcon sx={{ fontSize: 18 }} />}>{T.family.timeline}</SmallButton></Box>}
     </Stack>
   );
 }

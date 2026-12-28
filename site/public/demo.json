@@ -1444,18 +1444,9 @@
     }
    ],
    "workshops": [
-    {
-     "type": "Wool Weavery",
-     "town": "Vostrum",
-     "profit": 3120,
-     "capital": 14000
-    },
-    {
-     "type": "Smithy",
-     "town": "Lycaron",
-     "profit": 1890,
-     "capital": 15200
-    }
+    {"type": "Wool Weavery", "typeId": "wool_weavery", "town": "Vostrum", "profit": 3120, "capital": 13120, "initialCapital": 10000, "lowLimit": 5000, "expense": 100, "idleDays": 0.4, "rebellious": false, "inputsInMarket": true, "inputsFromWarehouse": false, "toWarehouse": 0},
+    {"type": "Smithy", "typeId": "smithy", "town": "Lycaron", "profit": 1890, "capital": 11890, "initialCapital": 10000, "lowLimit": 5000, "expense": 100, "idleDays": 0.8, "rebellious": false, "inputsInMarket": true, "inputsFromWarehouse": false, "toWarehouse": 0},
+    {"type": "Olive Press", "typeId": "olive_press", "town": "Ortysia", "profit": 0, "capital": 6150, "initialCapital": 10000, "lowLimit": 5000, "expense": 100, "idleDays": 5.2, "rebellious": false, "inputsInMarket": true, "inputsFromWarehouse": false, "toWarehouse": 0}
    ],
    "caravans": [
     {
@@ -1849,14 +1840,20 @@
      { "title": "Looters Troubling the Village", "giver": "Aenima", "settlement": "Ilvia", "settlementId": "town_es4", "relation": 3, "isLord": false },
      { "title": "A Gang Leader's Debt", "giver": "Black Ostric", "settlement": "Lycaron", "settlementId": "town_es1", "relation": -12, "isLord": false }
     ],
-    "workshopSlots": { "owned": 2, "max": 3 },
+    "workshopSlots": { "owned": 3, "max": 4 },
+    "workshopTypes": [
+     {"id": "olive_press", "name": "Olive Press", "cost": 2000, "lines": [{"speed": 4, "inputs": [{"category": "olives", "name": "Olives", "count": 2, "items": ["olives"]}], "outputs": [{"category": "oil", "name": "Oil", "count": 1, "items": ["oil"]}]}]},
+     {"id": "wine_press", "name": "Wine Press", "cost": 3000, "lines": [{"speed": 3, "inputs": [{"category": "grape", "name": "Grapes", "count": 2, "items": ["grape"]}], "outputs": [{"category": "wine", "name": "Wine", "count": 1, "items": ["wine"]}]}]},
+     {"id": "wool_weavery", "name": "Wool Weavery", "cost": 2500, "lines": [{"speed": 3, "inputs": [{"category": "wool", "name": "Wool", "count": 2, "items": ["wool"]}], "outputs": [{"category": "garment", "name": "Garments", "count": 1}]}]},
+     {"id": "smithy", "name": "Smithy", "cost": 4000, "lines": [{"speed": 2, "inputs": [{"category": "iron", "name": "Iron Ore", "count": 2, "items": ["iron"]}], "outputs": [{"category": "tools", "name": "Tools", "count": 1, "items": ["tools"]}]}, {"speed": 1, "inputs": [{"category": "iron", "name": "Iron Ore", "count": 3, "items": ["iron"]}], "outputs": [{"category": "melee", "name": "Weapons", "count": 1}]}]}
+    ],
     "towns": [
      { "town": "Lycaron", "townId": "town_es1", "villages": [{ "name": "Ebros", "produces": "Grain" }, { "name": "Khorlas", "produces": "Wool" }, { "name": "Dargo", "produces": "Olives" }],
        "workshops": [{ "type": "Smithy", "owner": "Adwa", "mine": true }, { "type": "Brewery", "owner": "Marthas the Brewer", "forSale": true, "price": 14200 }, { "type": "Pottery", "owner": "Tarkhan the Smith", "forSale": true, "price": 9800 }] },
      { "town": "Vostrum", "townId": "town_es2", "villages": [{ "name": "Sarnia", "produces": "Flax" }, { "name": "Oltros", "produces": "Grain" }],
        "workshops": [{ "type": "Wool Weavery", "owner": "Adwa", "mine": true }, { "type": "Tannery", "owner": "Hadrian the Tanner", "forSale": true }] },
      { "town": "Ortysia", "townId": "town_es3", "villages": [{ "name": "Pyrgos", "produces": "Olives" }, { "name": "Aelios", "produces": "Grapes" }],
-       "workshops": [{ "type": "Olive Press", "owner": "Silvanus", "forSale": true }, { "type": "Wine Press", "owner": "Pallos", "forSale": true }] },
+       "workshops": [{ "type": "Olive Press", "owner": "Adwa", "mine": true }, { "type": "Wine Press", "owner": "Pallos", "forSale": true }] },
      { "town": "Ilvia", "townId": "town_es4", "villages": [{ "name": "Cerdan", "produces": "Iron Ore" }, { "name": "Tarsia", "produces": "Wool" }],
        "workshops": [{ "type": "Silversmith", "owner": "Cato Fenn", "forSale": true }] },
      { "town": "Harrowmere", "townId": "town_v1", "villages": [{ "name": "Brennick", "produces": "Wool" }, { "name": "Holt Ferry", "produces": "Iron Ore" }, { "name": "Marsh End", "produces": "Grain" }],

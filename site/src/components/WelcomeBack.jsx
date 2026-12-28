@@ -20,10 +20,11 @@ import { welcomeBack } from '../welcome.js';
 // Weggetikte sessies. Ook hier in het geheugen: in een privévenster onthoudt localStorage niets.
 const KEY = 'bs.welcome';
 const KEEP = 10;
-const hidden = new Set((store.get(KEY) || '').split('\n').filter(Boolean));
+let hiddenSet = null; // pas lezen als de kaart er staat: een kijker (Visitor.jsx) laadt dit bestand ook
+const hidden = () => { hiddenSet ??= new Set((store.get(KEY) || '').split('\n').filter(Boolean)); return hiddenSet; };
 function hide(id) {
-  hidden.add(id);
-  store.set(KEY, [...hidden].slice(-KEEP).join('\n'));
+  hidden().add(id);
+  store.set(KEY, [...hidden()].slice(-KEEP).join('\n'));
 }
 
 const focusRing = (t) => ({ '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 } });
@@ -44,7 +45,7 @@ export default function WelcomeBack({ mobile }) {
   const [, redraw] = useState(0);
   const [open, setOpen] = useState(false);
   const w = welcomeBack(data, lastUploadAt, plans.open);
-  if (!w || hidden.has(w.id)) return null;
+  if (!w || hidden().has(w.id)) return null;
   const W = T.welcome;
   const sub = W.sub(ago(lastUploadAt), w.dates);
   const close = () => { hide(w.id); redraw((x) => x + 1); arriveAt(); };

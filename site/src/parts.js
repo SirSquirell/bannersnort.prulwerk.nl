@@ -20,11 +20,12 @@ export const NOW_PARTS = {
 
 export const REALM_PARTS = {
   overview: () => true,
-  war: (snap) => {
+  // Een kijker krijgt de oorlogsdoelen niet te zien (Realm.jsx).
+  war: (snap, visitor) => {
     const ws = warStatusView(snap);
     const cv = captivesView(snap);
     return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).others.length > 0
-      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap)) || Boolean(warMap(snap))
+      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || (!visitor && Boolean(warTargets(snap))) || Boolean(warMap(snap))
       || siegesView(snap).length > 0 || Boolean((armiesView(snap) || []).length);
   },
   clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),

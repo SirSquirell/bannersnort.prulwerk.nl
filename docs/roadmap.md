@@ -14,6 +14,7 @@ het na het spelen teruglezen? Zo niet, dan komt het er niet in.
 - **Ronde 5**, alle zes de punten. Hoe het gebouwd is staat in `plan.md`.
 - **Ronde 6**, tabs Clan en Chronicle met de route `/v1/chronicle`.
 - **Ronde 7**, mod 0.9.0 met dienst en site. Uitgebracht, nog niet in het spel gezien.
+- **Werkplaatsen**, mod 0.9.1 met dienst en site: waarom een werkplaats niets oplevert en of omzetten loont. Nog niet in het spel gezien.
 
 ## Ronde 5: beter maken wat er is (klaar)
 
@@ -57,8 +58,7 @@ Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 
 1. Eerste keer goed: uitleg op de startpagina, wat je ziet vóór je eerste upload, de vraag in het spel ook
    in het Nederlands, privacytekst voor de Workshop.
-2. Deellink in de site ("bekijk mijn clan"). De dienst kan het al. Dit is de beste reclame voor de mod, dus
-   het hoort bij de release en niet erna.
+2. Deellink in de site: klaar op 28 december.
 3. Misbruik: meldpunt, een pagina kunnen blokkeren, tokens intrekken bij uitloggen.
 4. Grenzen: opslag in D1, zip-bom meten, rekentijd opnieuw meten met 0.8.1.
 5. Regels van TaleWorlds en Steam nakijken.
@@ -66,7 +66,7 @@ Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 
 ## Wat alleen Mathijs kan
 
-- Een sessie spelen met 0.9.0 en `bannersnort.log` sturen.
+- Een sessie spelen met 0.9.1 en `bannersnort.log` sturen.
 - Enforce HTTPS in GitHub (Settings, Pages).
 - Het portret in het spel testen.
 

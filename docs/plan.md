@@ -1232,3 +1232,56 @@ clanscherm (verwacht 0 tot 1), `cost` tegen het venster Manage, `items` bij Smit
 of `workshop items` in `bannersnort.log`.
 
 **Bewust niet:** hoe vol het magazijn is, voorraad en dagverandering per werkplaats, en de snelheid met perks. Kan later uit dezelfde bron.
+
+## Ronde 8, deellink (28 december)
+
+Een speler kan zijn clan laten zien met een link, zonder wachtwoord en alleen om te lezen. Gebouwd op `/v1/share` en `/v1/shared/<token>/…`.
+
+**Wat er staat**
+- **Voor de speler:** "Share my clan" bij Log out (desktop: zijbalk, telefoon: More), `components/ShareDialog.jsx`. Eerst uitleg wat een
+  bezoeker wel en niet ziet, daarna pas aanzetten. Dan kopiëren, delen via de telefoon, een nieuwe link of uitzetten, de laatste twee met
+  bevestiging.
+- **Voor de bezoeker:** `Visitor.jsx`, een eigen beginpunt naast `App`: Now, Realm, Clan en Trade in de look van die clan, met een balk "read
+  only" en de dag van de laatste upload. Geen notities, plannen, Chronicle, briefing of campagnekeuze, en geen losse adviezen
+  (Next steps, Recruiting tour, War targets, Clans to invite, omzetten van een werkplaats).
+- **De link:** `#share=<token>`. Wat na het hekje staat, gaat niet mee in een verzoek of referrer.
+
+**Keuzes**
+- De dienst geeft een bestaande link niet terug. De site onthoudt hem in deze browser (`bs.share`), tot uitloggen, uitzetten of verwijderen.
+  Op een ander apparaat staat dat delen aan is, met de keuze voor een nieuwe link.
+- Eén kaal verzoek per bezoek: geen eigen headers, geen login, geen verversing en geen nieuwe poging uit zichzelf. Dat spaart de dienst en de login
+  van een kijker die zelf speler is gaat nooit mee.
+- Verandert de link in dezelfde tab, dan laadt de pagina opnieuw. Zo blijft er niets van de ene clan in het geheugen bij de andere.
+- De voorkeur voor licht of donker van de kijker wordt niet gelezen of bewaard; een bezoek begint donker.
+- Alleen de dag van de upload, in UTC: de dienst geeft een bezoeker geen tijdstip.
+- Attention, Fief doctor en het voorstel voor een governor blijven zichtbaar: dat zijn feiten met uitleg op de kaart zelf.
+
+**Aannames per speler**
+- De link toont de campagne die het laatst is geüpload, niet de campagne die de speler op dat moment bekijkt.
+- Zonder portret komt de badge, zonder clannaam een algemene kop, en een onbekende cultuur krijgt de look uit de kleuren.
+- "You" en "your" slaan voor de bezoeker op de held van die clan; dat staat in de balk.
+
+**Nog niet gezien:** de echte dienst en een echte telefoon. Getest met nagebootste antwoorden. Later handig: `createdAt` in het antwoord op
+`POST /v1/share`, dat scheelt een verzoek.
+
+## Ronde 8, werkplaatsen op de site (28 december)
+
+`site/src/workshops.js` en `components/Workshops.jsx`, op Now > Money. Eén berekening voor kaart, advies en briefing.
+
+- **Pays nothing yet**, met de kas tegen het startkapitaal. Dat komt uit `initialCapital`; bij een oudere mod uit een eigen werkplaats met
+  winst (`capital - profit`). Is dat er niet, dan staat alleen de kas er.
+- **Eén oorzaak:** opstand, geen grondstof, productie naar het magazijn, en pas na 3 dagen stilstand "probably no profit". Oudere mod en loyalty
+  onder 25 in de eigen stad: mogelijke oorzaak.
+- **Omzetten:** hooguit één voorstel, alleen voor een werkplaats die niets betaalt in een stad die niet in opstand en niet vijandig is. De
+  marge moet 1,5 keer die van nu zijn en de kosten binnen 84 dagen (een speljaar) terug. Ontbreekt een prijs, de kosten, `expense` of het
+  huidige type, dan komt er niets. De beurs moet de kosten aankunnen.
+- **Voorzichtig rekenen:** het nieuwe type telt met zijn beste lijn, het huidige met al zijn lijnen met winst. Hoe het spel lijnen naast
+  elkaar laat lopen, is niet nagegaan.
+- Het voorstel staat altijd bij de drie Next steps, want daar vroeg Mathijs om.
+
+**Aannames per speler:** een stad hoort bij `world.towns`, `world.trade` en de leengoederen op naam. Een type uit een mod doet mee als het in
+`workshopTypes` staat. De site weet niet of een stad genoeg grondstof heeft voor het nieuwe type; dat staat bij de schatting.
+
+**Bewust niet:** of de kas vult of leegloopt. De stand per werkplaats van de vorige sessie staat niet in wat de site al ophaalt.
+
+**Nog niet gezien:** echte data van 0.9.1. Snelheden en kosten in de tests en de demo zijn verzonnen.
