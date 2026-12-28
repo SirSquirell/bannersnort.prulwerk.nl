@@ -557,12 +557,12 @@ const leaderText = (x) => (yes(x.isRuler) ? T.rel.ruler : yes(x.isClanLeader) ? 
 
 // Tekst die kan worden afgekapt: één regel met ellipsis, en alleen dan de volledige tekst als
 // tooltip (gemeten bij hover). Met het toetsenbord staat dezelfde tekst in de tooltip van de naam.
-function Clip({ text, caption, max }) {
+function Clip({ text, caption }) {
   const [over, setOver] = useState(false);
   return (
     <Tooltip title={over ? text : ''} placement="top-start" enterDelay={300} describeChild>
       <Typography variant={caption ? 'caption' : 'body2'} component="div" noWrap color={caption ? 'text.secondary' : undefined}
-        onMouseOver={(e) => setOver(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)} sx={{ maxWidth: max }}>
+        onMouseOver={(e) => setOver(e.currentTarget.scrollWidth > e.currentTarget.clientWidth)}>
         {text}
       </Typography>
     </Tooltip>
@@ -606,9 +606,13 @@ function LordSummary({ x, limits }) {
 // De naam is focusbaar, zodat de samenvatting ook met het toetsenbord komt. Op een aanraakscherm
 // komt de tooltip pas na lang drukken (standaard van MUI), dus tikken en scrollen hindert hij niet.
 const nameSx = (t) => ({
-  ...t.typography.body2, fontWeight: 500, overflowWrap: 'break-word', borderRadius: '2px', cursor: 'default',
+  ...t.typography.body2, fontWeight: 500, overflowWrap: 'anywhere', borderRadius: '2px', cursor: 'default',
   '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: 2 },
 });
+
+// Een kolom met Clip: een aandeel van de tabel, en hij geeft ruimte af als de andere kolommen die nodig hebben (maxWidth 0:
+// de tekst telt niet mee in de breedte van de tabel). Zo past de tabel vanaf 600 px altijd in zijn kader.
+const clipSx = (width) => ({ width, maxWidth: 0 });
 
 // Eén rij, gememoriseerd: bij typen in het zoekveld of een ander filter worden alleen nieuwe rijen
 // opgebouwd. Met 600 heren en drie tooltips per rij scheelt dat merkbaar.
@@ -617,7 +621,7 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen, bar 
     !wide && str(x.settlement) ? T.rel.seenShort(x.settlement) : null].filter(Boolean).join(' · ');
   return (
     <TableRow hover>
-      <TableCell component="th" scope="row" sx={{ minWidth: seen ? 140 : 150 }}>
+      <TableCell component="th" scope="row" sx={{ minWidth: seen ? 140 : 150, overflowWrap: 'anywhere' }}>
         <Tooltip title={<LordSummary x={x} limits={limits} />} placement="right-start" enterDelay={400} enterNextDelay={200} describeChild>
           <Box component="span" tabIndex={0} sx={nameSx}>{x.name}</Box>
         </Tooltip>
@@ -626,14 +630,14 @@ const LordRow = memo(function LordRow({ x, wide, limits, traits, age, seen, bar 
       {age ? <TableCell align="right" sx={NUM}>{isNum(x.age) ? n(x.age) : T.dash}</TableCell> : null}
       {wide ? (
         <>
-          <TableCell><Clip text={txt(x.clan)} max={{ lg: seen ? 108 : 170, xl: 260 }} /></TableCell>
-          <TableCell><Clip text={txt(x.kingdom, T.rel.noKingdom)} max={{ lg: seen ? 108 : 170, xl: 260 }} /></TableCell>
-          {seen ? <TableCell><Clip text={txt(x.settlement)} max={{ lg: 105, xl: 220 }} /></TableCell> : null}
+          <TableCell sx={clipSx(seen ? '11%' : '17%')}><Clip text={txt(x.clan)} /></TableCell>
+          <TableCell sx={clipSx(seen ? '14%' : '17%')}><Clip text={txt(x.kingdom, T.rel.noKingdom)} /></TableCell>
+          {seen ? <TableCell sx={clipSx('12%')}><Clip text={txt(x.settlement)} /></TableCell> : null}
         </>
       ) : (
-        <TableCell>
-          <Clip text={txt(x.clan)} max={{ xs: 150, md: 180 }} />
-          <Clip text={txt(x.kingdom, T.rel.noKingdom)} caption max={{ xs: 150, md: 180 }} />
+        <TableCell sx={clipSx('25%')}>
+          <Clip text={txt(x.clan)} />
+          <Clip text={txt(x.kingdom, T.rel.noKingdom)} caption />
         </TableCell>
       )}
       <TableCell align="right"><RelValue value={x.relation} limits={limits} bar={bar} /></TableCell>
@@ -825,8 +829,6 @@ function RelationsTable({ snap }) {
 
   const wideCols = anySeen ? [...WIDE.slice(0, 3), 'seen', ...WIDE.slice(3)] : WIDE;
   const base = wide ? (anyTraits ? [...wideCols, 'traits'] : wideCols) : MID;
-  // Met Last seen erbij krijgt de brede tabel smallere marges, zodat hij op 1366 niet horizontaal scrolt.
-  const tight = wide && anySeen;
   const roomy = useMediaQuery(WIDE_UP, { noSsr: true }); // het balkje bij de relatie past pas naast alle kolommen vanaf 1400
   const cols = anyAge ? [base[0], 'age', ...base.slice(1)] : base;
   const headLabel = (id) => (!wide && id === 'clan' ? T.rel.clanKingdom : COLS[id].short || COLS[id].label);
@@ -943,7 +945,7 @@ function RelationsTable({ snap }) {
         <TableContainer tabIndex={0} role="region" aria-label={T.rel.scrollLabel}
           sx={(t) => ({ maxHeight: 'min(70vh, 760px)', borderTop: 1, borderColor: 'divider', '&:focus-visible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 } })}>
           <Table stickyHeader size="small" aria-labelledby="card-relations"
-            sx={{ '& th, & td': { px: tight ? 1 : 1.5, py: 1 }, '& thead th': { bgcolor: 'background.paper', whiteSpace: wide && !tight ? 'nowrap' : 'normal' }, '& tbody tr:last-child > *': { borderBottom: 0 } }}>
+            sx={{ '& th, & td': { px: 1, py: 1 }, '& thead th': { bgcolor: 'background.paper', whiteSpace: 'normal' }, '& tbody tr:last-child > *': { borderBottom: 0 } }}>
             <TableHead>
               <TableRow>
                 {cols.map((id) => (COLS[id].nosort || few ? (

@@ -28,6 +28,22 @@ const allPlaces = (world) => unique(arr(world.places).map((p) => ({
   kingdomId: str(p.kingdomId), clan: str(p.clan), mine: yes(p.mine),
 })));
 
+// Laat plekken weg die absurd ver buiten de rest liggen (kapotte coördinaat): anders drukt één punt de hele kaart samen.
+// Ver is meer dan 20 keer de spreiding van de middelste helft. De ruimste van de twee assen telt voor allebei, zodat een
+// langgerekte kaart heel blijft. Met minder dan acht plekken zegt die spreiding te weinig; dan valt er niets weg.
+function withoutStrays(places) {
+  if (places.length < 8) return places;
+  const range = (axis) => {
+    const v = places.map((p) => p.at[axis]).sort((a, b) => a - b);
+    const q = Math.floor(v.length / 4);
+    return [v[q], v[v.length - 1 - q]];
+  };
+  const [x, y] = [range('x'), range('y')];
+  const far = 20 * Math.max(100, x[1] - x[0], y[1] - y[0]);
+  const near = (v, [lo, hi]) => v >= lo - far && v <= hi + far;
+  return places.filter((p) => near(p.at.x, x) && near(p.at.y, y));
+}
+
 // Alle bekende plekken als [{ id, name, type, at }], voor de stippen rond een route.
 export function knownPlaces(snap) {
   const world = obj(obj(snap).world);
@@ -64,7 +80,7 @@ export const KINDS = ['mine', 'own', 'war', 'other'];
 // een naam, false zonder rijk, of null voor een rijk dat de site niet kent. null als de eigenaar onbekend is.
 export function warMap(snap) {
   const s = obj(snap);
-  const all = allPlaces(obj(s.world));
+  const all = withoutStrays(allPlaces(obj(s.world)));
   if (!all.some((p) => p.kingdomId)) return null;
   const own = ownKingdom(s);
   const enemies = enemyIds(s, own.id);
