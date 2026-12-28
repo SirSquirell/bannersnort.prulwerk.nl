@@ -1160,3 +1160,37 @@ overblijft kost de dienst nog steeds meer dan 10 ms. Zonder uploaden schrijft de
 - Spel zonder War Sails: niets hiervan hangt aan schepen. Sandbox: niets hiervan hangt aan het verhaal.
 - Held gevangen: de rest van de clan gaat gewoon mee. Overleden leden staan niet in `members`.
 - Een mod met een eigen geldmodel dat andere posten toevoegt: die staan in `finance.lines`, niet per leengoed.
+
+## Ronde 7, site (28 december)
+
+De site toont de velden van mod 0.9.0. Alles is optioneel: zonder de velden komt er geen kaart, kolom of regel bij. Het beleg en de
+geplunderde dorpen werken ook op uploads van 0.8.1.
+
+- **Beleg van een eigen leengoed** staat altijd bovenaan Attention (`alerts` in `model.js`): wie belegert (vanaf 0.9.0), garnizoen, militie, dagen
+  voedsel, welke dorpen geplunderd worden en hoe ver de speler weg is. Aantikken opent Realm > War met die plek gekozen op de kaart; staat de
+  plek niet in `world.places`, dan opent het leengoed. Zolang het beleg duurt is het stap 1 in de Fief doctor en zwijgen de melding en het advies
+  over governor en bouwproject van dat leengoed. Dorpen van een leengoed zonder beleg die geplunderd worden, geven een eigen melding.
+- **Realm > War:** kaart "Sieges and armies" (`components/Armies.jsx`, `armies.js`) boven de landkaart. Op de landkaart een onderbroken ring om
+  een belegerde plek en een genummerd vaantje per leger. Vaantjes die elkaar raken worden er één; de lijn naar het doel verschijnt pas bij
+  aanwijzen of aantikken. Is er een leger of beleg, dan vallen de namen van niet betrokken rijken weg. Een leger zonder plek staat
+  alleen in de lijst.
+- **Now > Money:** kaart "Where your gold goes" (`components/Costs.jsx`, `money.js`): alle lonen, duurste eerst, met totaal, en per leengoed wat het
+  opbrengt en overhoudt. Een leengoed dat geld kost is rood. Dezelfde posten staan in het venster van het leengoed. Mist één post, dan
+  is de som onbekend en staat er een streepje. De regels van het spel blijven de waarheid voor het dagtotaal; dat staat erbij.
+- **Clan > People:** "points to spend" of "perks to choose" in de lijst, aantallen in het detail, met Add to plan. Op Now één regel met namen.
+- **Briefing:** drie korte secties (geld, punten, belegeringen en legers); de ruwe velden gaan dan uit de JSON. Ze vallen weg in de vaste
+  volgorde van `SPARE`: punten eerst, daarna legers, geld als een van de laatste.
+- **Startpagina:** de privacytekst noemt ook legers en belegeringen.
+
+**Keuzes**
+- Geen advies over kleinere garnizoenen: de site weet niet of er een leger in de buurt is, dus dat advies kan een leengoed kosten.
+- Geen uitspraak over wie een beleg wint: de sterkte van de belegeraar staat niet in de upload.
+- Punten zijn alleen een feit: de site weet niet of de speler ze bij iedereen zelf mag verdelen.
+
+**Aannames per speler**
+- Een beleg hoort bij een leengoed op naam (leengoederen hebben geen id). Heeft een mod twee plekken met dezelfde naam, dan kan dat misgaan.
+- "Less than a day away" is een rechte lijn bij de snelheid van dat moment. Zonder plek of snelheid valt de zin weg.
+- Een dorpsstatus die de site niet kent, wordt getoond zoals hij binnenkomt en telt niet als geplunderd.
+- Zonder rijk: geen legers, wel belegeringen van de eigen clan. Huurling: de legers van het rijk waarvoor hij vecht.
+
+**Nog niet gezien:** echte data van 0.9.0. Getest met de demo en een zelf aangevulde kopie van een echte upload.

@@ -13,6 +13,7 @@ het na het spelen teruglezen? Zo niet, dan komt het er niet in.
   87 ms, het gratis plan staat 10 ms toe. De mod stuurt de grote blokken nog eens per 10 minuten.
 - **Ronde 5**, alle zes de punten. Hoe het gebouwd is staat in `plan.md`.
 - **Ronde 6**, tabs Clan en Chronicle met de route `/v1/chronicle`.
+- **Ronde 7**, mod 0.9.0 met dienst en site. Uitgebracht, nog niet in het spel gezien.
 
 ## Ronde 5: beter maken wat er is (klaar)
 
@@ -42,7 +43,7 @@ Sessions, History en Family zijn samen drie dunne schermen; clanleden staan nu o
 - Elke sessie bewaart hooguit 400 events (grens van de mod) en de dienst 40 sessies. Wat daarbuiten valt is weg; de tijdlijn
   zegt dan waar hij begint.
 
-## Ronde 7: mod 0.9.0, nieuwe data
+## Ronde 7: mod 0.9.0, nieuwe data (gebouwd, nog te zien in het spel)
 
 Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 
@@ -65,7 +66,7 @@ Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 
 ## Wat alleen Mathijs kan
 
-- Een sessie spelen met 0.8.1 (opent de War-kaart en ronde 7).
+- Een sessie spelen met 0.9.0 en `bannersnort.log` sturen.
 - Enforce HTTPS in GitHub (Settings, Pages).
 - Het portret in het spel testen.
 

@@ -330,6 +330,7 @@
     [],
     {
      "name": {},
+     "unspentFocus": "3", "unspentAttributes": -1, "unspentPerks": 1e300,
      "isMain": true,
      "hp": 10,
      "maxHp": -1,
@@ -417,6 +418,8 @@
       "name": "x"
      },
      "building": 3,
+     "garrisonWage": "x",
+     "income": { "tax": -40, "tariffs": {}, "projects": 1e300 },
      "garrison": "x",
      "militia": {
       "x": 1
@@ -476,6 +479,9 @@
     3,
     null
    ],
+   "armies": [null, 5, "x", [], {"name": {}, "leader": 3}, {"name": "Broken Army", "leader": {}, "mine": "yes", "parties": "x", "men": -5, "objective": {}, "target": ["x"], "targetId": {}, "x": "1", "y": 2, "near": 5}, {"name": "Broken Army", "men": 1e300, "parties": 1e300, "objective": "Riding to Townia", "target": "Townia", "targetId": "constructor", "x": 1e300, "y": 0}, {"leader": "__proto__", "men": 3.7, "parties": 0, "x": 3, "y": 4}],
+   "sieges": [null, "x", {"settlement": {}, "mine": true}, {"settlement": "Townia", "settlementId": "constructor", "mine": "yes", "by": {}, "byFaction": 7}, {"settlement": "Townia", "attacking": true}, {"settlement": "__proto__", "mine": true, "by": [], "byFaction": "Real Foe"}],
+   "clanParties": [null, 4, {"name": {}, "troops": "x", "wage": 12}, {"name": "Negative", "troops": -3, "wage": -50}, {"name": "Huge", "troops": 1e300, "wage": 1e300}, {"name": "Fine", "wage": 7.5}],
    "caravans": [
     {
      "name": [],

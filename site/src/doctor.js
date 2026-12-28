@@ -14,6 +14,8 @@
 import { T } from './text.js';
 import { obj, arr, str, plot, yes, n, signed, perDay, plural, words } from './format.js';
 import { inTrouble, loyaltyWhy, governorPlan, noGovernor } from './companions.js';
+import { siegeOf } from './armies.js';
+import { where, dist, speedOf, travelDays } from './route.js';
 
 const MATCH = 0.02; // de posten zijn op 2 decimalen afgerond, de welvaart op 1
 const PER_FOOD = { garrison: 20, prosperity: 40 };
@@ -46,11 +48,18 @@ function eatersOf(f, lines) {
   });
 }
 
+// Toestand van een dorp in woorden; null als er niets aan de hand is. Een toestand die de site niet kent staat er zoals hij komt.
+export function villageState(v) {
+  if (!str(v.state) || v.state === 'Normal') return null;
+  return Object.hasOwn(T.fief.villageStates, v.state) ? T.fief.villageStates[v.state] : words(v.state);
+}
+export const raidedVillages = (f) => arr(f.villages).filter((v) => str(v.name) && v.state === 'BeingRaided').map((v) => v.name);
+
 // Wat elk dorp brengt. Een dorp zonder post brengt 0, maar alleen als een ander dorp wel op naam te vinden is.
 function villagesOf(f, lines) {
   const list = arr(f.villages).filter((v) => str(v.name)).map((v) => {
     const post = lines.find((r) => r.name === v.name);
-    return { name: v.name, value: post ? post.value : null, state: str(v.state) && v.state !== 'Normal' ? words(v.state) : null };
+    return { name: v.name, value: post ? post.value : null, state: villageState(v) };
   });
   return list.some((v) => v.value !== null) ? list.map((v) => ({ ...v, value: v.value ?? 0 })) : [];
 }
@@ -82,8 +91,9 @@ function everywhere(snap, post) {
   return all.some((o) => str(o.governor)) && all.some(noGovernor) ? 'both' : 'all';
 }
 
-// null als het leengoed niet in de problemen zit (inTrouble) en niet zonder voedsel. Anders { fief, loyalty, change, steps },
+// null als het leengoed niet belegerd wordt, niet in de problemen zit (inTrouble) en niet zonder voedsel. Anders { fief, loyalty, change, steps },
 // met de stappen in volgorde van aanpakken:
+//   - siege: { siege, facts }: gaat altijd voor;
 //   - food: { short, days, post, without, eaters, villages, building, f }; post is de honger in de loyaliteit;
 //   - drain: { post, without, all, elsewhere }: de grootste andere minpost;
 //   - governor: { who, why, leads }: het voorstel uit governorPlan, of who null als er niemand vrij is.
@@ -93,7 +103,8 @@ function everywhere(snap, post) {
 export function fiefDoctor(snap, f, plan) {
   const trouble = inTrouble(f);
   const food = foodShortage(f);
-  if (!trouble && !(food && food.days === 0)) return null;
+  const siege = siegeOf(snap, f);
+  if (!siege && !trouble && !(food && food.days === 0)) return null;
   const posts = loyaltyWhy(f);
   const change = plot(f.loyaltyChange) ? f.loyaltyChange : null;
   const adds = change !== null && Math.abs(posts.reduce((t, r) => t + r.value, 0) - change) <= SUMS;
@@ -113,7 +124,7 @@ export function fiefDoctor(snap, f, plan) {
     const lines = arr(obj(f.explain).food).filter((r) => str(r.name) && plot(r.value));
     const step = {
       key: 'food', short: food ? food.short : null, days: food ? food.days : null, left: food ? food.left : null, post: hunger, without: without(hunger),
-      eaters: food ? eatersOf(f, lines) : [], villages: food ? villagesOf(f, lines) : [], building: 'building' in f ? str(f.building) || '' : null,
+      eaters: food ? eatersOf(f, lines) : [], villages: food ? villagesOf(f, lines) : [], building: !siege && 'building' in f ? str(f.building) || '' : null, // tijdens een beleg geen tip over bouwen
     };
     const first = fixed || (hunger && (step.without > 0 || !drain || hunger.value <= drain.value));
     if (first) steps.unshift(step);
@@ -123,13 +134,40 @@ export function fiefDoctor(snap, f, plan) {
     const c = obj((plan || governorPlan(snap)).get(f)).clan;
     if (c || noGovernor(f)) steps.push({ key: 'governor', none: noGovernor(f), who: c ? c.name : null, why: c ? c.why : null, leads: Boolean(c && c.leads) });
   }
+  if (siege) steps.unshift({ key: 'siege', siege, facts: siegeFacts(snap, siege) });
   return steps.length ? { fief: str(f.name), type: f.type, loyalty: f.loyalty, change, steps } : null;
 }
 
 /* ---------------------------------------------------------------- in woorden */
 
 const D = () => T.doctor;
-const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} ${D().and} ${list[list.length - 1]}`);
+export const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} ${D().and} ${list[list.length - 1]}`);
+
+// Door wie: "Monchug of Khuzait", een van beide, of null (oude mod).
+export const besieger = (s) => (s.by && s.faction ? T.siege.byOf(s.by, s.faction) : s.by || s.faction);
+
+// Wat telt bij een beleg van je eigen leengoed, als losse zinnen (of null): { holds, raided, away }. holds is garnizoen, militie en
+// voedsel; away hoe ver je zelf bent. Hoe sterk de belegeraar is stuurt de mod niet, dus geen uitspraak over wie er wint.
+const LONG = 365; // dagen; daarboven is een getal onzin (kapotte coördinaat) of raakt het voedsel niet op
+export function siegeFacts(snap, s) {
+  const S = T.siege;
+  const f = obj(s.fief);
+  const p = obj(obj(snap).party);
+  const food = foodShortage(f);
+  const men = [plot(f.garrison) ? S.garrison(n(f.garrison)) : null, plot(f.militia) ? S.militia(n(f.militia)) : null].filter(Boolean);
+  let left = null;
+  if (food && food.days < LONG) left = food.days > 0 ? S.food(plural(food.left, 'day')) : S.noFood;
+  else if (plot(f.food) && plot(f.foodChange)) left = S.foodHolds;
+  const bits = [and(men), left].filter(Boolean);
+  const raided = raidedVillages(f);
+  const days = travelDays(dist(where(p), s.place && s.place.at), speedOf(p));
+  const inside = str(p.inSettlement) === s.name;
+  return {
+    holds: bits.length ? S.holds(bits) : null,
+    raided: raided.length ? S.raided(and(raided), raided.length) : null,
+    away: inside ? S.inside : days === null || days > LONG ? null : days < 1 ? S.near : S.away(plural(Math.round(days), 'day')),
+  };
+}
 
 const eaterText = (e) => (e.kind ? D().eater[e.kind](n(e.count), n(e.value, 1)) : D().eater.other(e.name, n(e.value, 1)));
 const foodTitle = (s) => (s.short === null ? D().hungry : s.days > 0 ? D().foodFor(plural(s.left, 'day'), n(s.short, 1)) : D().foodOut(n(s.short, 1)));
@@ -153,6 +191,7 @@ export function doctorSteps(d) {
   const P = T.plans.todo;
   const fief = d.fief || T.fief.fief;
   return d.steps.map((s) => {
+    if (s.key === 'siege') return { key: s.key, plan: P.relieve(fief), title: D().siege(besieger(s.siege)), effect: s.facts.holds, lines: [s.facts.raided, s.facts.away].filter(Boolean) };
     if (s.key === 'food') {
       return {
         key: s.key,

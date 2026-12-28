@@ -47,7 +47,7 @@ const drainText = (d) => `${d.name} ${signed(d.value, 1)}`;
 
 // De grootste minpost, of de honger als die eerst moet (doctor.js): dan staat erbij wat het zonder zou zijn.
 function DrainCell({ f }) {
-  const [first] = f.doctor ? f.doctor.steps : [];
+  const first = f.doctor ? f.doctor.steps.find((s) => s.key !== 'siege') : null;
   const hunger = first && first.key === 'food' && first.post ? first : null;
   const post = hunger ? hunger.post : f.drain;
   return (

@@ -5,6 +5,7 @@ import { warInfo, warStatusView, policyView } from './model.js';
 import { captivesView, marriageView, issuesView } from './extras.js';
 import { warTargets } from './wartargets.js';
 import { warMap } from './places.js';
+import { armiesView, siegesView } from './armies.js';
 
 const PARTY_KEYS = ['troops', 'healthy', 'wounded', 'prisoners', 'food', 'foodDays', 'morale', 'wage', 'speed'];
 
@@ -23,7 +24,8 @@ export const REALM_PARTS = {
     const ws = warStatusView(snap);
     const cv = captivesView(snap);
     return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).others.length > 0
-      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap)) || Boolean(warMap(snap));
+      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warTargets(snap)) || Boolean(warMap(snap))
+      || siegesView(snap).length > 0 || Boolean((armiesView(snap) || []).length);
   },
   clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),
   people: (snap) => has(snap.relations) || obj(marriageView(snap)).married === false || Boolean(issuesView(snap)),
@@ -44,7 +46,7 @@ export const CLAN_PARTS = {
 
 const PARTS = { now: NOW_PARTS, realm: REALM_PARTS, clan: CLAN_PARTS };
 
-// go: { page, part, focus } of { dialog, item }; focus is de id van een kop op die plek. De adviezen over
+// go: { page, part, focus, pick } of { dialog, item }; focus is de id van een kop op die plek, pick een plek op de kaart. De adviezen over
 // Trade bestaan alleen als het onderdeel er is, dus daar valt niets na te kijken.
 export function canOpen(snap, go) {
   if (!go) return false;

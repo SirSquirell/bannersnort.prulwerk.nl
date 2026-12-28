@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 const chosen = new Map(); // tab → onderdeel
 const listeners = new Set();
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
-let arrival = null; // { id, key, focus }: waar Sections nog heen moet zodra het onderdeel er staat
+let arrival = null; // { id, key, focus, pick }: waar Sections nog heen moet zodra het onderdeel er staat
 
 export const usePart = (id) => useSyncExternalStore(subscribe, () => chosen.get(id));
 export function choosePart(id, key) {
@@ -13,11 +13,13 @@ export function choosePart(id, key) {
   listeners.forEach((fn) => fn());
 }
 
-// Van buiten een onderdeel openen; focus is de id van een kop daarin, zonder focus gaat de focus naar de schakelaar.
-export function openPart(id, key, focus) {
-  arrival = { id, key, focus };
+// Van buiten een onderdeel openen; focus is de id van een kop daarin, zonder focus gaat de focus naar de schakelaar. pick is wat er
+// dan gekozen is (een plek op de kaart); de kaart leest het bij het openen.
+export function openPart(id, key, focus, pick) {
+  arrival = { id, key, focus, pick };
   choosePart(id, key);
 }
+export const arrivingPick = () => (arrival && arrival.pick) || null;
 export function takeArrival(id, key) {
   if (!arrival || arrival.id !== id || arrival.key !== key) return null;
   const a = arrival;

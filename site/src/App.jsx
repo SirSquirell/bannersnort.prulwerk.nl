@@ -310,11 +310,11 @@ export default function App() {
   };
 
   const go = (p) => { setPage(p); window.scrollTo(0, 0); };
-  // Naar de plek van een melding of advies: { page, part, focus }. Met een onderdeel regelt Sections de focus.
+  // Naar de plek van een melding of advies: { page, part, focus, pick }. Met een onderdeel regelt Sections de focus.
   const [arrival, setArrival] = useState(null);
   const open = (to) => {
     setPage(to.page);
-    if (to.part) openPart(to.page, to.part, to.focus);
+    if (to.part) openPart(to.page, to.part, to.focus, to.pick);
     else setArrival({ focus: to.focus });
   };
   useLayoutEffect(() => { if (arrival) arriveAt(arrival.focus); }, [arrival]);

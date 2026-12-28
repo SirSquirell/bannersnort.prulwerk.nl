@@ -13,7 +13,10 @@ import { recruitTargets, whereText } from './recruit.js';
 import { recruitTour } from './tour.js';
 import { warTargets } from './wartargets.js';
 import { vassalView } from './vassals.js';
-import { fiefDoctor, doctorLine } from './doctor.js';
+import { fiefDoctor, doctorLine, besieger } from './doctor.js';
+import { siegesView, armiesView } from './armies.js';
+import { costsView } from './money.js';
+import { peopleView } from './people.js';
 import { flat, tok, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
 import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView, mentorsView } from './extras.js';
 import { tradeView } from './trade.js';
@@ -154,6 +157,43 @@ function fiefSection(snap) {
     if (d) lines.push(item(B().fiefDoctor(f.name, doctorLine(d))));
   });
   return lines.length ? [`## ${B().fiefs}`, B().fiefsNote, lines.join('\n')].join('\n\n') : null;
+}
+
+// Belegeringen en legers van mijn rijk (armies.js). null zonder de velden van mod 0.9.0; een beleg dat alleen uit fiefs[].underSiege
+// blijkt staat al bij Attention.
+function armiesSection(snap) {
+  const armies = armiesView(snap);
+  const sieges = Array.isArray(snap.sieges) ? siegesView(snap) : [];
+  if (!sieges.length && !(armies && armies.length)) return null;
+  const lines = [
+    ...sieges.map((s) => item(B().siegeLine[s.kind](s.name, besieger(s)))),
+    ...(armies || []).map((a) => item(B().armyLine(a.name, a.mine, a.men === null ? null : num(a.men), a.parties === null ? null : num(a.parties), a.objective, a.near))),
+  ];
+  return `## ${B().armies}\n${B().armiesNote}\n\n${lines.join('\n')}`;
+}
+
+// Per leengoed wat er onder de streep overblijft, en de lonen van parties en karavanen (money.js). null zonder de velden.
+const PAID = 15;
+function moneySection(snap) {
+  const v = costsView(snap);
+  if (!v) return null;
+  const val = (x) => (x === null ? '?' : num(x));
+  const fiefs = v.rows.filter((r) => r.fief);
+  const others = v.rows.filter((r) => !r.fief && r.kind !== 'you');
+  const lines = [
+    ...fiefs.map((r) => item(B().fiefMoney(r.name || '?', val(r.income), ['tax', 'tariffs', 'projects', 'villages'].filter((k) => r.money[k] !== null).map((k) => `${k} ${num(r.money[k])}`).join(', '), val(r.wage), val(r.net)))),
+    ...others.slice(0, PAID).map((r) => item(B().wageLine[r.kind](r.name || '?', val(r.wage), r.men === null ? null : num(r.men)))),
+    others.length > PAID ? item(B().wagesMore(others.length - PAID, num(others.slice(PAID).reduce((t, r) => t + r.wage, 0)))) : null,
+  ].filter(Boolean);
+  return `## ${B().money}\n${B().moneyNote}\n\n${lines.join('\n')}`;
+}
+
+// Wie iets te verdelen heeft, in één regel. null als niemand iets heeft.
+function unspentSection(snap) {
+  const rows = peopleView(snap).filter((r) => r.unspent && str(r.m.name));
+  if (!rows.length) return null;
+  const bits = ({ focus, attributes, perks }) => [focus ? `${num(focus)} focus` : null, attributes ? `${num(attributes)} attribute` : null, perks ? `${num(perks)} ${perks === 1 ? 'perk' : 'perks'}` : null].filter(Boolean).join(', ');
+  return `## ${B().unspent}\n${item(rows.map((r) => `${tok(r.m.name)} ${bits(r.unspent)}`).join('; '))}`;
 }
 
 // Oorlogsstand (snapshot.warStatus): lopende oorlogen en vrede met lopende tribute, elk een regel.
@@ -358,6 +398,12 @@ function townsSection(v, cut) {
 // Steden met werkplaatsen die niet van mij zijn.
 const otherShops = (v) => (v ? v.rows.filter((t) => t.workshops.some((w) => !w.mine)) : []);
 
+// Een rij zonder deze velden; iets anders dan een object blijft zoals het is.
+function without(x, keys) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return x;
+  return Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k)));
+}
+
 // Haalt velden uit world, en world zelf als er niets overblijft.
 function dropWorld(cleaned, keys) {
   if (!cleaned.world) return;
@@ -398,6 +444,8 @@ function prepare(s, extra) {
     attention: `## ${B().attention}\n${al.length ? al.join('\n') : B().noAttention}`,
     advice: `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     finance: interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
+    money: moneySection(s),
+    unspent: unspentSection(s),
     politics: politicsSection(s),
     vassals: vassalsSection(s),
     policies: policiesSection(cleaned),
@@ -405,6 +453,7 @@ function prepare(s, extra) {
     tour: tourSection(s),
     targets: targetsSection(s),
     wars: warSection(s),
+    armies: armiesSection(s),
     fiefs: fiefSection(s),
     marriage: marriageSection(s),
     captives: captivesSection(s),
@@ -444,6 +493,20 @@ function prepare(s, extra) {
       // loyaltyWhy is dezelfde lijst als explain.loyalty; zonder die opbouw blijft hij staan.
       return loyaltyWhy && !arr(obj(explain).loyalty).length ? { ...rest, loyaltyWhy } : rest;
     });
+  }
+  // Legers, belegeringen, lonen en punten staan in hun eigen sectie; ook 0 punten en een lege lijst zeggen dan niets meer.
+  delete cleaned.armies;
+  delete cleaned.sieges;
+  if (Array.isArray(cleaned.members)) cleaned.members = cleaned.members.map((m) => without(m, ['unspentFocus', 'unspentAttributes', 'unspentPerks']));
+  if (sections.money) {
+    delete cleaned.clanParties;
+    if (Array.isArray(cleaned.caravans)) cleaned.caravans = cleaned.caravans.map((c) => without(c, ['wage']));
+    if (Array.isArray(cleaned.fiefs)) {
+      cleaned.fiefs = cleaned.fiefs.map((f) => {
+        const rest = without(f, ['income', 'garrisonWage']);
+        return Array.isArray(obj(rest).villages) ? { ...rest, villages: rest.villages.map((v) => without(v, ['income'])) } : rest;
+      });
+    }
   }
   if (sections.marriage) delete cleaned.marriage;
   if (sections.captives) delete cleaned.captives;
@@ -485,7 +548,7 @@ function prepare(s, extra) {
 }
 
 // Secties die het vangnet als laatste redmiddel in deze volgorde weglaat.
-const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'towns', 'policies', 'notables', 'fiefs'];
+const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'unspent', 'towns', 'policies', 'armies', 'notables', 'money', 'fiefs'];
 const CORE = ['key', 'hero', 'clan', 'kingdom', 'wars', 'members', 'fiefs'];
 const NAMES = [40, 24];
 

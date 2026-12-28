@@ -42,13 +42,13 @@ import { vassalView } from '../vassals.js';
 import { recruitTargets, whereText, leaderOf, ownKingdom, talkPlan } from '../recruit.js';
 import AddToPlan from '../components/AddToPlan.jsx';
 import { recruitTour } from '../tour.js';
-import { where } from '../route.js';
 import { warTargets } from '../wartargets.js';
 import FilterDrawer from '../components/FilterDrawer.jsx';
 import RecruitTour from '../components/RecruitTour.jsx';
 import WarTargets from '../components/WarTargets.jsx';
 import { WarMapCard } from '../components/PlaceMap.jsx';
-import { warMap } from '../places.js';
+import { warScene } from '../places.js';
+import ArmiesCard from '../components/Armies.jsx';
 import { traitText, traitList, traitsByName } from '../traits.js';
 import { issuesView, captivesView } from '../extras.js';
 import { REALM_PARTS } from '../parts.js';
@@ -185,15 +185,18 @@ function WarPart({ snap }) {
   const { others } = warInfo(snap);
   const prisoners = arr(snap.prisonerHeroes);
   const captives = captivesView(snap);
-  const map = useMemo(() => warMap(snap), [snap]);
-  const main = v.wars.length > 0 || Boolean(map) || Boolean(warTargets(snap));
+  const scene = useMemo(() => warScene(snap), [snap]);
+  const { map } = scene;
+  const active = scene.sieges.length > 0 || Boolean(scene.armies && scene.armies.length);
+  const main = v.wars.length > 0 || Boolean(map) || active || Boolean(warTargets(snap));
   const side = v.peaces.length > 0 || others.length > 0 || prisoners.length > 0 || Boolean(captives && captives.total);
   return (
     <Box sx={main && side ? COLUMNS : undefined}>
       {main ? (
         <Stack spacing={2}>
           {v.wars.length ? <WarStatusCard wars={v.wars} /> : null}
-          {map ? <WarMapCard map={map} here={where(obj(snap.party))} /> : null}
+          {active ? <ArmiesCard snap={snap} scene={scene} /> : null}
+          {map ? <WarMapCard scene={scene} /> : null}
           <WarTargets snap={snap} />
         </Stack>
       ) : null}

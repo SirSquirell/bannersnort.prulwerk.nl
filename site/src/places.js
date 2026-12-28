@@ -8,6 +8,8 @@ import { obj, arr, str, strs, yes } from './format.js';
 import { where } from './route.js';
 import { warInfo, warStatusView } from './model.js';
 import { ownKingdom } from './recruit.js';
+import { armiesView, siegesView } from './armies.js';
+import { extent } from './mapview.js';
 
 const TYPES = ['town', 'castle'];
 
@@ -93,4 +95,24 @@ export function warMap(snap) {
     return { key: p.id || p.name, name: p.name, type: p.type, at: p.at, clan: p.clan, kingdom: p.kingdomId ? names.get(p.kingdomId) || null : false, kind };
   });
   return { places, counts };
+}
+
+// Alles voor Realm > War: { map, ext, here, sieges, armies }. map is null als de kaart er niet is, armies null zonder dat blok. Een
+// leger dat op de kaart staat heeft een nummer (nr), hetzelfde als in de lijst; zonder plek, of buiten het gebied van de steden en
+// kastelen, is nr null. here is je eigen plek, onder dezelfde voorwaarde.
+export function warScene(snap) {
+  const s = obj(snap);
+  const map = warMap(s);
+  const ext = map ? extent(map.places.map((p) => p.at), 100) : null;
+  const on = (at) => Boolean(ext && at && Math.abs(at.x - ext.cx) <= ext.dx / 2 && Math.abs(at.y - ext.cy) <= ext.dy / 2);
+  const here = where(obj(s.party));
+  const armies = armiesView(s);
+  let nr = 0;
+  return {
+    map,
+    ext,
+    here: on(here) ? here : null,
+    sieges: siegesView(s),
+    armies: armies && armies.map((a) => ({ ...a, nr: on(a.at) ? (nr += 1) : null })),
+  };
 }

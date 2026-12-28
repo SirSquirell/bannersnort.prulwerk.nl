@@ -40,8 +40,10 @@ import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot, short } f
 import { alerts, alertRows, nextSteps, tierInfo, where, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
 import { NOW_PARTS, canOpen } from '../parts.js';
 import { mentorsView } from '../extras.js';
-import { fiefDoctor } from '../doctor.js';
+import { fiefDoctor, villageState } from '../doctor.js';
+import CostsCard, { fiefMoneyRows } from '../components/Costs.jsx';
 import { peopleView } from '../people.js';
+import { costsView } from '../money.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
 const below = (v, limit) => isNum(v) && v < limit;
@@ -54,7 +56,13 @@ function AlertRow({ a, onGo }) {
     severity: a.level === 'bad' ? 'error' : 'warning',
     icon: <Icon fontSize="inherit" titleAccess={a.level === 'bad' ? T.alert.urgent : T.alert.warning} />,
   };
-  const text = <Typography variant="body2" component="span" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{a.text}</Typography>;
+  // detail: de feiten bij een beleg, onder de melding.
+  const text = (
+    <>
+      <Typography variant="body2" component="span" sx={{ display: 'block', fontWeight: a.detail ? 700 : 500, overflowWrap: 'anywhere' }}>{a.text}</Typography>
+      {a.detail ? <Typography variant="body2" component="span" sx={{ display: 'block', ...NUM, overflowWrap: 'anywhere' }}>{a.detail}</Typography> : null}
+    </>
+  );
   if (!onGo) return <Alert role={null} {...props} sx={{ py: 0 }}>{text}</Alert>;
   return (
     <Alert component={ButtonBase} role={null} {...props} onClick={() => onGo(a.go)}
@@ -129,7 +137,7 @@ export default function Now({ mobile }) {
             <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />
           </Stack>
         )),
-        part('money', <MoneyPart snap={snap} data={data} />),
+        part('money', <MoneyPart snap={snap} data={data} mobile={mobile} onGo={onGo} />),
         part('party', <PartyPart snap={snap} />),
       ]} />
 
@@ -148,9 +156,9 @@ function OverviewPart({ snap, data, mobile, onGo }) {
   const wars = enemyInfo(snap);
   // Op de telefoon staan de oorlogen als één regel in de clankaart.
   const warCard = !mobile && wars.enemies.length > 0;
-  // Leengoederen met een melding eerst, dringend vooraan.
-  const rank = new Map(rows.flatMap((r) => r.fiefs.map((f) => [f, r.level === 'bad' ? 0 : 1])));
-  const rankOf = (f) => rank.get(f) ?? 2;
+  // Leengoederen met een melding eerst, in de volgorde van de meldingen.
+  const rank = new Map(rows.flatMap((r, i) => r.fiefs.map((f) => [f, i])));
+  const rankOf = (f) => rank.get(f) ?? rows.length;
   const fiefs = arr(snap.fiefs).slice().sort((a, b) => rankOf(a) - rankOf(b));
   return (
     // De rij van de leengoederen vangt het verschil in hoogte met de zijkolom op, zodat er geen gat boven valt.
@@ -186,15 +194,17 @@ function WarCard({ wars }) {
   );
 }
 
-function MoneyPart({ snap, data }) {
+function MoneyPart({ snap, data, mobile, onGo }) {
   const ws = arr(snap.workshops);
   const cv = arr(snap.caravans);
+  const costs = Boolean(costsView(snap));
   return (
     <Grid container spacing={2} alignItems="flex-start">
       <Grid item xs={12} lg={6}><FinanceCard snap={snap} data={data} /></Grid>
-      {ws.length || cv.length ? (
+      {costs || ws.length || cv.length ? (
         <Grid item xs={12} lg={6}>
           <Stack spacing={2}>
+            {costs ? <CostsCard snap={snap} mobile={mobile} onOpen={(f) => onGo({ dialog: 'fief', item: f })} /> : null}
             {ws.length ? <WorkshopsCard ws={ws} /> : null}
             {cv.length ? <CaravansCard cv={cv} /> : null}
           </Stack>
@@ -309,16 +319,18 @@ function ClanCard({ snap, withWars, onGo }) {
   const names = (list) => T.welcome.names(list.slice(0, 3).map((r) => txt(r.m.name)), list.length > 3 ? n(list.length - 3) : null);
   const hurt = people.filter((r) => r.hurt);
   const free = people.filter((r) => r.free);
+  const unspent = people.filter((r) => r.unspent);
   return (
     <SectionCard title={T.clan.heading} titleId="card-clan" sx={TOUCH}>
       {!tierInfo(snap) && isNum(renown) ? <Row label={T.clan.renown} value={n(renown)} /> : null}
       {isNum(c.parties) ? <Row label={T.clan.parties}><Limit value={c.parties} max={c.partyLimit} /></Row> : null}
       {isNum(c.companions) ? <Row label={T.clan.companions}><Limit value={c.companions} max={c.companionLimit} /></Row> : null}
       <Row label={T.clan.fiefs} value={n(fiefs.length)}
-        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} last={!withWars && !hurt.length && !free.length} />
-      {withWars ? <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last={!hurt.length && !free.length} /> : null}
-      {hurt.length ? <Row label={T.clan.hurt} value={names(hurt)} last={!free.length} /> : null}
-      {free.length ? <Row label={T.clan.free} value={names(free)} last /> : null}
+        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} last={!withWars && !hurt.length && !free.length && !unspent.length} />
+      {withWars ? <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last={!hurt.length && !free.length && !unspent.length} /> : null}
+      {hurt.length ? <Row label={T.clan.hurt} value={names(hurt)} last={!free.length && !unspent.length} /> : null}
+      {free.length ? <Row label={T.clan.free} value={names(free)} last={!unspent.length} /> : null}
+      {unspent.length ? <Row label={T.clan.unspent} value={names(unspent)} last /> : null}
       {canOpen(snap, members) ? <Box sx={{ pt: 1 }}><SmallButton fullWidth endIcon={<GoIcon aria-hidden="true" />} onClick={() => onGo(members)}>{T.clan.allMembers}</SmallButton></Box> : null}
     </SectionCard>
   );
@@ -421,6 +433,7 @@ function FiefName({ f, onOpen }) {
       })}>
       <Typography className="fief-name" variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
       {sub ? <Typography variant="caption" color="text.secondary" sx={NUM} component="div">{sub}</Typography> : null}
+      {yes(f.underSiege) ? <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 600 }} component="div">{T.map.siege}</Typography> : null}
     </ButtonBase>
   );
 }
@@ -436,7 +449,9 @@ function FiefLine({ f, onOpen }) {
     })}>
       <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
         <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{txt(f.name)}</Typography>
-        <Typography component="span" variant="caption" sx={{ display: 'block', color: none ? 'warning.main' : 'text.secondary', overflowWrap: 'anywhere' }}>{none ? T.fief.noGovernor : txt(f.governor)}</Typography>
+        <Typography component="span" variant="caption" sx={{ display: 'block', color: none ? 'warning.main' : 'text.secondary', overflowWrap: 'anywhere' }}>
+          {yes(f.underSiege) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>{`${T.map.siege} · `}</Box> : null}{none ? T.fief.noGovernor : txt(f.governor)}
+        </Typography>
       </Box>
       <LoyaltyNow value={f.loyalty} change={f.loyaltyChange} />
       <GoIcon sx={{ fontSize: 20, color: 'text.secondary' }} aria-hidden="true" />
@@ -490,6 +505,13 @@ export function FiefDialog({ open, f, snap, onClose }) {
   if (!f) return <DetailDialog open={false} onClose={onClose} title="" />;
   const perDay = (v) => (plot(v) ? T.fief.perDay(signed(v, 1)) : null);
   const vil = arr(f.villages);
+  const money = fiefMoneyRows(f);
+  const villages = vil.length ? (
+    <Box>
+      <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.fief.villages}</Typography>
+      <Lines items={vil.map((v, i) => ({ key: i, main: txt(v.name), sub: villageState(v), right: isNum(v.hearth) ? T.fief.hearth(n(v.hearth)) : '' }))} />
+    </Box>
+  ) : null;
   return (
     <DetailDialog open={open} onClose={onClose} title={txt(f.name)} sub={(fiefType(f) || T.fief.fief) + (f.underSiege === true ? ' · ' + T.fief.underSiege : '')}>
       <FiefDoctor d={fiefDoctor(snap, f)} />
@@ -506,14 +528,11 @@ export function FiefDialog({ open, f, snap, onClose }) {
           [T.fief.governor, txt(f.governor, T.fief.none), str(f.governor) ? null : 'warn'],
           [T.fief.building, txt(f.building, T.fief.nothing), str(f.building) ? null : 'warn'],
         ]} />
+        {money ? <KV title={T.costs.fiefHeading} rows={money} /> : null}
+        {money ? villages : null}
       </Box>
       <FiefExplain f={f} />
-      {vil.length ? (
-        <Box>
-          <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.fief.villages}</Typography>
-          <Lines items={vil.map((v, i) => ({ key: i, main: txt(v.name), sub: str(v.state) && v.state !== 'Normal' ? v.state : null, right: isNum(v.hearth) ? T.fief.hearth(n(v.hearth)) : '' }))} />
-        </Box>
-      ) : null}
+      {money ? null : villages}
     </DetailDialog>
   );
 }

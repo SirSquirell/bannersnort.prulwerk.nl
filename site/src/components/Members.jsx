@@ -10,13 +10,15 @@ import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { SectionCard, KV, FocusBlocks, Empty, NUM } from './bits.jsx';
+import { SectionCard, KV, Row, FocusBlocks, Empty, NUM } from './bits.jsx';
 import DetailDialog from './DetailDialog.jsx';
 import ShowAll from './ShowAll.jsx';
 import { HealthIcon } from './icons.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, yes, n, plural, pct } from '../format.js';
 import { memberRole, memberWhere } from '../model.js';
+import { unspentOf } from '../people.js';
+import AddToPlan from './AddToPlan.jsx';
 
 // Initialen uit een naam in elk schrift; namen komen uit het spel.
 function initials(name) {
@@ -32,8 +34,8 @@ const membersSub = (rows) => {
   return plural(rows.length, 'member') + (companions ? ' · ' + plural(companions, 'companion') : '');
 };
 
-// Wat er van een lid in de lijst staat: naam, rol, plek en gezondheid. free: geen party en geen leengoed.
-function MemberBits({ r: { m, hp, hurt, free } }) {
+// Wat er van een lid in de lijst staat: naam, rol, plek en gezondheid. free: geen party en geen leengoed; unspent: iets te verdelen.
+function MemberBits({ r: { m, hp, hurt, free, unspent } }) {
   const down = yes(m.prisoner) || m.hp === 0;
   return (
     <>
@@ -46,7 +48,7 @@ function MemberBits({ r: { m, hp, hurt, free } }) {
       </ListItemAvatar>
       <ListItemText
         primary={txt(m.name)}
-        secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span>{free ? <Box component="span" sx={{ color: 'warning.main' }}>{` · ${T.member.free}`}</Box> : null}</>}
+        secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span>{free ? <Box component="span" sx={{ color: 'warning.main' }}>{` · ${T.member.free}`}</Box> : null}{unspent ? <Box component="span" sx={{ color: 'primary.main', fontWeight: 500 }}>{` · ${unspent.focus || unspent.attributes ? T.member.hasPoints : T.member.hasPerks}`}</Box> : null}</>}
         primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
         secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' } }} />
       {hp != null ? (
@@ -133,6 +135,21 @@ export function MemberDialog({ open, m, snap, onClose }) {
   return <DetailDialog open={open} onClose={onClose} title={txt(m.name)} sub={memberRole(m)}><MemberDetail m={m} snap={snap} /></DetailDialog>;
 }
 
+// Wat er te verdelen is, met de aantallen. Niets bij een oude mod of een kind.
+function Unspent({ m }) {
+  const u = unspentOf(m);
+  if (!u) return null;
+  const bits = [u.focus ? T.member.focusN(u.focus, n(u.focus)) : null, u.attributes ? T.member.attributesN(u.attributes, n(u.attributes)) : null, u.perks ? T.member.perksN(u.perks, n(u.perks)) : null].filter(Boolean);
+  return (
+    <Row label={T.member.unspent} last>
+      <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5}>
+        <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, overflowWrap: 'anywhere', color: u.any ? 'text.primary' : 'text.secondary' }}>{bits.length ? bits.join(', ') : T.member.nothingUnspent}</Typography>
+        {u.any && m.state !== 'Dead' ? <AddToPlan plan={{ text: T.plans.todo.points(txt(m.name)) }} sx={{ my: -0.75 }} /> : null}
+      </Stack>
+    </Row>
+  );
+}
+
 // columns: de skills in twee kolommen, voor het paneel op een breed scherm.
 function MemberDetail({ m, snap, columns }) {
   let skills = arr(m.skills);
@@ -152,6 +169,7 @@ function MemberDetail({ m, snap, columns }) {
         isNum(m.hp) ? [T.member.health, n(m.hp) + (isNum(m.maxHp) ? ' / ' + n(m.maxHp) : ''), isNum(m.maxHp) && m.hp < m.maxHp * 0.5 ? 'warn' : null] : null,
         [T.member.where, status, yes(m.prisoner) ? 'down' : null],
       ]} /></Box>
+      <Unspent m={m} />
       <Box>
         <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>
           {T.member.skills}{hasFocus ? ' · ' + T.member.withFocus : ''}

@@ -4,7 +4,8 @@ import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
 import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, governorPlan } from './companions.js';
-import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice, doctorSteps } from './doctor.js';
+import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice, doctorSteps, raidedVillages, siegeFacts, besieger, and } from './doctor.js';
+import { siegesView } from './armies.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
 
@@ -185,6 +186,8 @@ export const WEEK = 7;
 //   - go: waar het antwoord staat (zie canOpen in parts.js). Een melding zonder `go` blijft tekst: van een quest
 //     of een leeg bouwplan weet de site niet meer dan wat de melding al zegt;
 //   - fief en part: het leengoed zelf en de korte vorm, voor de samengevoegde regel (alertRows);
+//   - siege: een eigen leengoed wordt belegerd: { title, facts }. Gaat boven alles, en staat er met de feiten bij;
+//   - told: iets wat bij een beleg al in de feiten staat;
 //   - same: een melding zonder getal, die voor elk leengoed hetzelfde zegt. Die gaan over leengoederen heen in één regel.
 export function alerts(snap) {
   const out = [];
@@ -205,21 +208,32 @@ export function alerts(snap) {
     add('warn', T.alert.goldLow(n(m.gold), n(m.cost)), money);
   }
 
+  const sieges = siegesView(snap).filter((s) => s.kind === 'mine');
+  sieges.forEach((s) => {
+    const title = T.siege.title(s.name, besieger(s));
+    const facts = Object.values(siegeFacts(snap, s)).filter(Boolean).join(' ');
+    // Naar de War-kaart als de plek daarop staat, anders het leengoed zelf.
+    const go = s.place ? { page: 'realm', part: 'war', focus: 'card-map', pick: s.place.key } : s.fief ? { dialog: 'fief', item: s.fief } : null;
+    add('bad', [title, facts].filter(Boolean).join(' '), { siege: { title, facts }, fief: s.fief, go });
+  });
+
   arr(snap.fiefs).forEach((f, i) => {
     const name = txt(f.name);
     const S = T.alert.part;
     const detail = (part) => ({ fief: f, part, go: { dialog: 'fief', item: f } });
     const governor = (part) => ({ fief: f, part, go: governorPlace(i) });
-    if (yes(f.underSiege)) add('bad', T.alert.siege(name), detail(S.siege));
+    const besieged = sieges.some((s) => s.fief === f);
     if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
     else if (isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && isNum(f.loyaltyChange) && f.loyaltyChange < 0
       && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
     const food = foodShortage(f);
-    if (food && food.days === 0) add('bad', T.alert.fiefStarving(name), detail(S.starving));
+    if (food && food.days === 0) add('bad', T.alert.fiefStarving(name), { ...detail(S.starving), told: true });
     else if (food && food.days < FOOD_SOON) {
       const left = plural(food.left, 'day');
-      add(food.days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, left), detail(S.food(left)));
+      add(food.days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, left), { ...detail(S.food(left)), told: true });
     }
+    const raided = besieged ? [] : raidedVillages(f);
+    if (raided.length) add('warn', T.alert.raid(name, and(raided), raided.length), detail(S.raid(and(raided))));
     if (isNum(f.security) && f.security < 30) add('warn', T.alert.security(name, n(f.security)), detail(S.security(n(f.security))));
     if ('governor' in f && !f.governor) add('warn', T.alert.governor(name), { ...governor(S.governor), same: 'governor' });
     if ('building' in f && !f.building) add('warn', T.alert.building(name), { fief: f, part: S.building, same: 'building' });
@@ -236,8 +250,8 @@ export function alerts(snap) {
       if (w.strength !== null && w.strength > ei.own * 1.25) add('warn', T.alert.stronger(txt(w.name), n(w.strength), n(ei.own)), wars);
     });
   }
-  out.sort((a, b) => (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1));
-  return out;
+  const rank = (a) => (a.siege ? 0 : a.level === 'bad' ? 1 : 2);
+  return out.sort((a, b) => rank(a) - rank(b));
 }
 
 // Het leengoed op Clan > Governors (governorView geeft de plek in de upload als `index`). Een nummer, nooit een naam uit de data.
@@ -247,7 +261,7 @@ const governorPlace = (i) => ({ page: 'clan', part: 'governors', focus: fiefAnch
 // De meldingen voor Now en Plans. Alles over één leengoed staat in één regel, op de plek en met het doel van de ernstigste.
 // Zeggen twee of meer leengoederen alleen hetzelfde (`same`: geen governor, niets in aanbouw), dan is dat samen één regel;
 // een leengoed met nog een andere melding houdt zijn eigen regel. De briefing gebruikt alerts en houdt dus alles.
-// fiefs: over welke leengoederen de regel gaat.
+// fiefs: over welke leengoederen de regel gaat; detail: de feiten bij een beleg, met wat er verder aan dat leengoed mankeert.
 export function alertRows(list) {
   const own = [];
   const byFief = new Map();
@@ -270,6 +284,10 @@ export function alertRows(list) {
   });
   return rows.map(({ list: l, fiefs }) => {
     const go = (l.find((a) => a.go) || {}).go || null;
+    if (l[0].siege) {
+      const also = l.slice(1).filter((a) => !a.told && !a.same).map((a) => a.part); // geen governor of bouwproject: dat wacht
+      return { level: 'bad', fiefs, text: l[0].siege.title, detail: [l[0].siege.facts, also.length ? T.siege.also(also.join(', ')) : null].filter(Boolean).join(' '), go };
+    }
     if (fiefs.length > 1) {
       const names = fiefs.slice(0, SAME_NAMES).map((f) => txt(f.name));
       // Hier is het antwoord de hele tabel, niet één leengoed.
@@ -489,7 +507,7 @@ export function recruitInfo(x) {
 export function loyaltyAdvice(snap) {
   const plan = governorPlan(snap);
   const list = arr(snap.fiefs)
-    .filter((f) => str(f.name) && inTrouble(f))
+    .filter((f) => str(f.name) && inTrouble(f) && !yes(f.underSiege)) // een beleg gaat voor, en dat is al een melding
     .sort((a, b) => a.loyalty - b.loyalty);
   for (const f of list) {
     const d = fiefDoctor(snap, f, plan);

@@ -806,17 +806,17 @@
     "bank": 22380
    },
    "finance": {
-    "dailyChange": 617,
-    "income": 2372,
-    "expenses": -1755,
+    "dailyChange": 247,
+    "income": 2272,
+    "expenses": -2025,
     "lines": [
      { "name": "Lycaron", "value": 860 },
-     { "name": "Usek Castle", "value": 140 },
+     { "name": "Usek Castle", "value": 40 },
      { "name": "Hongeros Castle", "value": 110 },
      { "name": "Village taxes", "value": 260 },
      { "name": "Wool Weavery in Vostrum", "value": 624 },
      { "name": "Smithy in Lycaron", "value": 378 },
-     { "name": "Party wages", "value": -1420 },
+     { "name": "Party wages", "value": -1690 },
      { "name": "Garrison wages", "value": -335 }
     ]
    },
@@ -939,6 +939,7 @@
    "members": [
     {
      "name": "Adwa",
+     "unspentFocus": 1, "unspentAttributes": 0, "unspentPerks": 0,
      "age": 31,
      "level": 24,
      "cultureId": "empire",
@@ -1029,6 +1030,7 @@
     },
     {
      "name": "Hasra the Swift",
+     "unspentFocus": 3, "unspentAttributes": 1, "unspentPerks": 2,
      "age": 28,
      "level": 17,
      "cultureId": "aserai",
@@ -1088,6 +1090,7 @@
     },
     {
      "name": "Odval Coalbiter",
+     "unspentFocus": 0, "unspentAttributes": 0, "unspentPerks": 1,
      "age": 44,
      "level": 19,
      "cultureId": "khuzait",
@@ -1142,6 +1145,7 @@
     },
     {
      "name": "Tessa of the Wastes",
+     "unspentFocus": 0, "unspentAttributes": 0, "unspentPerks": 0,
      "age": 25,
      "level": 14,
      "cultureId": "battania",
@@ -1184,6 +1188,7 @@
     },
     {
      "name": "Ira",
+     "unspentFocus": 2, "unspentAttributes": 0, "unspentPerks": 0,
      "age": 29,
      "level": 12,
      "cultureId": "empire",
@@ -1222,6 +1227,7 @@
     },
     {
      "name": "Elys",
+     "unspentFocus": 0, "unspentAttributes": 0, "unspentPerks": 0,
      "age": 26,
      "level": 9,
      "cultureId": "empire",
@@ -1305,6 +1311,8 @@
      "foodChange": -9.0,
      "militia": 310.0,
      "garrison": 184,
+     "garrisonWage": 190,
+     "income": { "tax": 560, "tariffs": 270, "projects": 30 },
      "governor": "Odval Coalbiter",
      "building": "Fairgrounds",
      "underSiege": false,
@@ -1341,7 +1349,7 @@
       {
        "name": "Canoros",
        "hearth": 412,
-       "state": "Normal"
+       "income": 140, "state": "Normal"
       }
      ]
     },
@@ -1371,12 +1379,14 @@
      "security": 28.0,
      "securityChange": -0.5,
      "food": 140.0,
-     "foodChange": 4.0,
+     "foodChange": -22.55,
      "militia": 64.0,
      "garrison": 41,
+     "garrisonWage": 55,
+     "income": { "tax": 40, "tariffs": 0, "projects": 0 },
      "governor": null,
      "building": null,
-     "underSiege": false,
+     "underSiege": true,
      "explain": {
       "loyalty": [
         {"name": "Owner culture", "value": -1},
@@ -1389,8 +1399,8 @@
         {"name": "No governor", "value": -0.2}
       ],
       "food": [
-        {"name": "Bound villages", "value": 6.5},
-        {"name": "Garrison", "value": -2.5}
+        {"name": "Population", "value": -20.5},
+        {"name": "Garrison", "value": -2.05}
       ],
       "prosperity": [
         {"name": "Village hearths", "value": 0.8},
@@ -1423,11 +1433,13 @@
      "foodChange": 3.0,
      "militia": 58.0,
      "garrison": 60,
+     "garrisonWage": 90,
+     "income": { "tax": 95, "tariffs": 0, "projects": 15 },
      "governor": "Elys",
      "building": "Barracks",
      "underSiege": false,
      "villages": [
-      { "name": "Gersegos", "hearth": 380, "state": "Normal" }
+      { "name": "Gersegos", "hearth": 380, "income": 120, "state": "Normal" }
      ]
     }
    ],
@@ -1450,7 +1462,7 @@
      "name": "Caravan of dey Adwa",
      "leader": "Sora",
      "gold": 18400,
-     "troops": 30,
+     "troops": 30, "wage": 60,
      "target": "Ortysia"
     }
    ],
@@ -1462,7 +1474,7 @@
     "clans": 11,
     "fiefs": 19,
     "strength": 14200,
-    "armies": 2,
+    "armies": 3,
     "playerInfluence": 455.5,
     "policyProposalCost": 100
    },
@@ -1499,6 +1511,18 @@
    "storyHeroes": [
     { "role": "imperial", "name": "Marsena the Elder", "settlement": "Lycaron" },
     { "role": "antiImperial", "name": "Ostred Halvar", "settlement": "Hongeros Castle", "isPrisoner": true }
+   ],
+   "clanParties": [
+    { "name": "Party of Hasra", "leader": "Hasra the Swift", "troops": 46, "wage": 210 }
+   ],
+   "armies": [
+    { "name": "Rhagaea's Army", "leader": "Rhagaea", "parties": 9, "men": 1240, "objective": "Besieging Altagur Castle", "target": "Altagur Castle", "targetId": "castle_demo_khuzait_10", "x": 757.8, "y": 401.9, "near": "Altagur Castle" },
+    { "name": "Garios's Army", "leader": "Garios", "parties": 5, "men": 730, "objective": "Besieging Altagur Castle", "target": "Altagur Castle", "targetId": "castle_demo_khuzait_10", "x": 760.4, "y": 405.1, "near": "Altagur Castle" },
+    { "name": "Encurion's Army", "leader": "Encurion", "parties": 3, "men": 410, "objective": "Patrolling around Philadria Castle", "target": "Philadria Castle", "targetId": "castle_demo_empire_s_10", "x": 644.1, "y": 279.8, "near": "Philadria Castle" }
+   ],
+   "sieges": [
+    { "settlement": "Usek Castle", "settlementId": "castle_es1", "mine": true, "by": "Bortu", "byFaction": "Khuzait Khanate", "byFactionId": "khuzait" },
+    { "settlement": "Altagur Castle", "settlementId": "castle_demo_khuzait_10", "attacking": true, "by": "Rhagaea", "byFaction": "Southern Empire", "byFactionId": "empire_s" }
    ],
    "warPairs": [
     {

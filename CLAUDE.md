@@ -124,6 +124,13 @@ en per speler `config.json` op hun eigen pc.
 - **Tab Chronicle** (28 december) vervangt Sessions en History: `chronicle.js`, `useChronicle.js`, `views/Chronicle.jsx`, op de
   route `GET /v1/chronicle?campaign=` (uitgerold; rem van 60 per uur per pagina, dus nooit bij elke verversing ophalen; de
   lopende sessie komt uit `/v1/state`). Zes tabs: Now, Realm, Clan, Trade, Plans, Chronicle.
+- **Mod `a0.9.0`** (release 28 december, nog niet in het spel gedraaid; dienst uitgerold): loon en inkomsten per leengoed, loon per
+  party en karavaan, vrije punten en perks, `armies` en `sieges` van het eigen rijk. Na laden komt de eerste upload pas na een uur
+  speeltijd. Nog nakijken: zie `docs/plan.md`, sectie "Ronde 7, mod 0.9.0": som van de inkomsten tegen
+  "Settlement Income", `unspentPerks` tegen het karakterscherm, `men` tegen de tab Armies, en geen `field …` in `bannersnort.log`.
+- **Site bij 0.9.0** (28 december): beleg van een eigen leengoed bovenaan Attention (werkt ook op oudere uploads), kaart "Where your
+  gold goes" (`money.js`), legers en belegeringen op Realm > War (`armies.js`). Alleen met testdata gezien. Vaste keuze: geen
+  advies om een garnizoen te verkleinen en geen uitspraak over wie een beleg wint, want dat staat niet in de data.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 
