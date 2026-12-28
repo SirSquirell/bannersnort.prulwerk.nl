@@ -106,7 +106,7 @@ const en = {
       'Never sent: your name, e-mail address, Steam account or anything about your PC.',
       'Nothing leaves your PC until you say yes in the game. Without that yes the mod only writes a file on your own PC.',
       'Your page is stored with a small storage service on Cloudflare. Without your page code and password nobody can see it, unless you turn on sharing.',
-      'If you share your clan, anyone with the link can see its latest state, without a password. Your notes, your plan and earlier sessions with their events are not part of it. You can turn the link off at any time.',
+      'If you share your clan, anyone with the link can see its latest state, without a password. Your notes, your plan and earlier sessions with their events are not part of it. Someone who looks often can tell when you play. You can turn the link off at any time.',
       'The service keeps your last 40 sessions. A page without an upload for 120 days is deleted.',
       'You can delete your page yourself at any time: log in and choose Delete my page.',
     ],
@@ -186,7 +186,7 @@ const en = {
     someClan: 'A shared clan',
     owner: 'its player',
     readOnly: (day) => (day ? `Read only, as of ${day}.` : 'Read only.'),
-    you: (who) => `“You” and “your” on this page mean ${who}.`,
+    you: ['“You” and “your” on this page mean ', '.'], // de naam staat ertussen, in een eigen element
     getIt: 'Get BannerSnort',
     toOwn: 'Back to my page',
     toExample: 'Back to the example',

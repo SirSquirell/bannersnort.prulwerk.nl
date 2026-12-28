@@ -39,7 +39,8 @@ function VisitorBar({ clan, hero, day }) {
     <Paper component="aside" aria-label={S.label} elevation={0}
       sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, px: 2, py: 1, mb: { xs: 1.5, md: 2 }, border: 1, borderColor: 'divider' }}>
       <Typography variant="body2" sx={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>
-        <Box component="span" sx={{ fontWeight: 700 }}>{clan || S.someClan}</Box>{`. ${S.readOnly(day)} ${S.you(hero)}`}
+        {/* bdi: een naam in een schrift van rechts naar links verschuift de vaste tekst eromheen niet. */}
+        <Box component="bdi" sx={{ fontWeight: 700 }}>{clan || S.someClan}</Box>{`. ${S.readOnly(day)} ${S.you[0]}`}<bdi>{hero}</bdi>{S.you[1]}
       </Typography>
       <Link href={HOME} variant="body2" sx={{ fontWeight: 500, '@media (pointer: coarse)': { minHeight: 44, my: -1, display: 'inline-flex', alignItems: 'center' } }}>{homeLabel()}</Link>
     </Paper>

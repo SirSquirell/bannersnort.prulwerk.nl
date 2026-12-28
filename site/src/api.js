@@ -112,6 +112,11 @@ export const createShare = () => api('/v1/share', { method: 'POST' });
 export const endShare = () => api('/v1/share', { method: 'DELETE' });
 export const login = (page, password) => api('/v1/login', { method: 'POST', noAuth: true, body: { page, password } });
 
+// Onzichtbare tekens die de leesrichting omdraaien (U+202E en verwanten). In een naam zetten ze ook de vaste tekst eromheen achterstevoren,
+// en een kijker leest namen die iemand anders koos. <bdi> alleen is niet genoeg: U+2069 in de naam sluit die af.
+const BIDI = /[\u202A-\u202E\u2066-\u2069]/g;
+const noBidi = (k, v) => (typeof v === 'string' ? v.replace(BIDI, '') : v);
+
 // De stand achter een deellink. Bewust niet via api(): het inlogtoken van de kijker gaat nooit mee, en een 401 of 404 hier logt
 // hem niet uit. Zonder eigen headers is er geen preflight, dus een bezoek kost één verzoek. token is al op vorm gecontroleerd (share.js).
 export async function getShared(token) {
@@ -126,7 +131,7 @@ export async function getShared(token) {
     const wait = waitText(res.headers.get('Retry-After'));
     throw new ApiError(res.status, res.status === 429 ? T.shared.busy(wait) : errorText(res.status), wait);
   }
-  try { return obj(await res.json()); } catch { throw new ApiError(500, errorText(500)); }
+  try { return obj(JSON.parse(await res.text(), noBidi)); } catch { throw new ApiError(500, errorText(500)); }
 }
 
 /* ---------------------------------------------------------------- demo */
