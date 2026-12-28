@@ -13,7 +13,7 @@ en alles wat een speler in het spel kan typen komt vroeg of laat op de site tere
 | Het wachtwoord van een pagina | Middel. Mensen hergebruiken wachtwoorden |
 | De gratis limieten van de dienst | Hoog. Raken die op, dan ligt het voor iedereen stil |
 | De pc van de speler | Hoog. Een mod draait met alle rechten van het spel |
-| Een deellink | Middel. Wie hem heeft, ziet zonder wachtwoord alles behalve de notities |
+| Een deellink | Middel. Wie hem heeft, ziet zonder wachtwoord de laatste stand van de clan |
 
 Er worden geen echte namen, e-mailadressen, Steam-ID's of gegevens over de pc verzameld. Wel namen
 uit het spel (held, clan, familie, schepen, ook zelfgekozen) en de echte tijdstippen waarop je speelt.
@@ -41,13 +41,22 @@ hergebruik van een bestaand wachtwoord.
 
 ## Deellinks
 
-Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst klaar, site nog niet).
+Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is één route,
+`GET /v1/shared/<token>/state`; elk ander pad onder `/v1/shared/` geeft 404.
 
-- **Wat de link toont:** zonder in te loggen de laatste stand en alle bewaarde sessies, tot 40 en
-  van alle campagnes, met gebeurtenissen en tijdstippen, en het portret van de held als dat er is. De site moet dat zeggen op het moment dat
-  de speler de link aanzet.
-- **Wat de link niet toont:** de notities, de paginacode, de uploadsleutel en de hash van het
-  wachtwoord.
+- **Wat de link toont:** de snapshot van de laatst geüploade sessie (clan, held, familie, party,
+  leengoederen, geld, relaties, wereld), het portret als dat bij die campagne hoort, en `lastUploadAt`
+  naar beneden afgerond op een hele UTC-dag. Speelt de speler een andere campagne, dan wisselt de link
+  mee; een kijker kan geen campagne kiezen (`?campaign=` wordt genegeerd). De site moet dit zeggen op
+  het moment dat de speler de link aanzet.
+- **Wat de link niet toont:** het blok `session` (gebeurtenissen, dagpunten, tijden), `receivedAt`, de
+  mod-versie, eerdere sessies, de tijdlijn, de notities, de paginacode, de uploadsleutel en de hash van
+  het wachtwoord. De datum en dag in de snapshot zijn die van het spel, niet van de klok.
+- **Wat hij toch verraadt:** wie de link steeds opnieuw ophaalt, ziet de stand veranderen en weet zo
+  wanneer de speler speelt. De afronding verbergt alleen het tijdstip bij een los bezoek. Velden in de
+  snapshot die de dienst niet kent gaan ongewijzigd mee; een nieuw modveld met een echte tijd of een
+  code moet hier dus worden nagekeken (nagekeken op 28 december: `SnapshotBuilder.cs` leest geen klok
+  en de upload van die dag bevat geen echte tijd en geen paginacode).
 - **Het token:** 256 bits willekeurig. De dienst bewaart alleen `sha256("share:"+token)`. De site
   zet het token in het fragment (`#`) van haar eigen adres. Richting de dienst staat het in het pad,
   dus het komt in de logs als Workers Logs aan staat.
@@ -65,16 +74,17 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 
 | Dreiging | Maatregel |
 |---|---|
-| Iemand leest andermans pagina | Alles behalve inloggen, uploaden en de deelroutes vereist een token dat aan één pagina hangt. De deelroutes geven alleen lezen, zonder notities, en alleen voor de pagina van dat token. Getest in `test.mjs` |
+| Iemand leest andermans pagina | Alles behalve inloggen, uploaden en de deelroute vereist een token dat aan één pagina hangt. De deelroute geeft alleen lezen, alleen de laatste snapshot, en alleen voor de pagina van dat token. Getest in `test.mjs` |
 | Wachtwoord raden | 8 missers per kwartier per adres per pagina, 60 per uur per pagina in totaal. Een misser op een niet-bestaande pagina telt niet: dat zou per verzonnen code schrijfacties kosten. Zelfde foutmelding voor onbekende pagina en fout wachtwoord |
 | Gestolen token | Verloopt na 30 dagen. Wachtwoord wijzigen maakt alle inlogtokens én de deellink direct ongeldig |
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
 | Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
 | Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. Zolang de site geen deellinks toont, is het beeld alleen als base64 in JSON op het adres van de dienst te zien. Op de site wordt het een rondje van 56 of 88 px. Resterend: blokkeren van één pagina moet er zijn vóór de site deellinks toont (zie de lijst hieronder). Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
+| Kapotte of ontbrekende snapshot achter een deellink | D1 controleert met `json_valid` en `json_type` voor het uitknippen; het antwoord is dan `{"empty": true}`, geen 500 |
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
-| Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
+| Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link; de site hoort de gedeelde pagina niet vanzelf te verversen. Uitzetten stopt het, ook door de beheerder via D1 |
 | Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, hooguit 560 kB opgeslagen data per upload (`MAX_STORED`) en 32 niveaus diep (`MAX_DEPTH`), 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
 | Zip-bom (klein gzip-bestand dat enorm uitpakt) | Alleen de uploadroute pakt gzip uit (`Content-Encoding: gzip`; andere codering geeft 415, kapotte gzip 400). De dienst leest hooguit `MAX_GZIP` (160 kB) gecomprimeerd (echte uploads zijn bij 480 kB ruw ongeveer 70 kB) en pakt streamend uit: zodra de uitgepakte grootte `MAX_RAW` (512 kB) overschrijdt, stopt het uitpakken en komt er 413. Let op: in workerd pakt `DecompressionStream` naar verwachting elk invoerbrok in één keer helemaal uit, dus het geheugen is ongeveer invoerbrok × ~1000 (gzip pakt tot ongeveer 1000× uit) plus 512 kB, ook boven onze grens. `MAX_GZIP` begrenst dat in het slechtste geval; het is niet gemeten in workerd en moet na de uitrol worden nagekeken (geheugen en CPU in het dashboard). De sleutelcontrole kan niet vóór het lezen van de body: de paginacode staat in de body zelf, en een nieuwe pagina heeft nog geen sleutel. Getest met 40 MB uitgepakt uit minder dan 100 kB |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
@@ -126,13 +136,33 @@ opruiming wist verlopen tellers, ook deze.
 **Restpunt:** `hit` leest eerst en telt daarna. Een eerste stoot van parallelle aanroepen kan daardoor
 boven de 60 uitkomen.
 
+## Kosten van een bezoek aan een deellink (28 december)
+
+Eén bezoek is één `GET` zonder `Authorization` of andere eigen headers, dus zonder preflight zolang de
+site er geen toevoegt: **1 Worker-verzoek**, **3 gelezen rijen** in D1 (pagina via `share_hash`,
+nieuwste sessie, portret; `meta.rows_read` in lokale D1 is 1 per query) en **0 geschreven rijen**.
+Een onbekend token leest niets uit `sessions`.
+
+D1 knipt de snapshot met `json_extract` uit de rij; de Worker plakt de tekst in het antwoord zonder
+hem te ontleden. Koud gemeten in lokale workerd met de upload van 28 december (350 kB, portret van
+40 kB), mediaan van 11 verse processen, niet in productie:
+
+| CPU | vroeger (hele `data`) | nu (alleen `snapshot`) | nulmeting (404) |
+|---|---|---|---|
+| alleen het deel van de Worker (D1-resultaat vooraf klaar) | 4,3 ms | 4,1 ms | 1,3 ms |
+| met lokale D1 in hetzelfde proces | 14,5 ms | 16,0 ms | |
+| antwoord | 390 kB | 378 kB | |
+
+De Worker doet dus ongeveer hetzelfde als eerst; het uitknippen is ±1,5 ms extra werk voor D1, dat in
+productie niet bij de CPU van de Worker hoort. Dat laatste is niet in productie nagemeten.
+
 ## Gratis limieten (Cloudflare, stand eind 2026, controleer bij uitrol)
 
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
-| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
+| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Een bezoek aan een deellink, van wie dan ook, kost er 1 (zie "Kosten van een bezoek aan een deellink") |
 | D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
-| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn" |
+| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn". Een deellink openen leest er 3 |
 | D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte upload is hooguit ongeveer 1,1 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | **Een upload zit er in productie boven** (14 tot 87 ms, zie "Rekentijd van een upload" hieronder). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |

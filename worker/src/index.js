@@ -83,13 +83,12 @@ async function route(request, env) {
   if (path === '/v1/login' && m === 'POST') return login(request, env);
   if (path === '/v1/portrait' && m === 'PUT') return putPortrait(request, env, url);
 
-  // Openbare spiegel (alleen lezen) via deellink-token in het pad. Notities zitten hier nooit in.
-  const sh = path.match(/^\/v1\/shared\/([^/]+)\/(state|sessions|session)$/);
+  // Deellink: alleen de laatste stand, zonder sessie, tijden of notities. Het token staat in het pad.
+  const sh = path.match(/^\/v1\/shared\/([^/]+)\/state$/);
   if (sh) {
     if (m !== 'GET') throw new HttpError(405, 'alleen lezen');
-    return shared(request, env, url, sh[1], sh[2]);
+    return shared(env, sh[1]);
   }
-
   if (path.startsWith('/v1/shared/')) throw new HttpError(404, 'onbekend pad');
 
   // Alles hieronder vereist een geldige inlogtoken van de site.
@@ -878,14 +877,16 @@ async function state(env, page, campaign) {
     ).bind(page.id, page.latest_session).first();
     if (!row) return json({ empty: true });
   }
-  // Het portret hoort bij één campagne: alleen meesturen als het die van deze sessie is.
-  // De voorwaarde zit in de query, dus een ander portret wordt niet eens gelezen.
-  let portrait = '';
-  if (typeof row.cid === 'string' && row.cid) {
-    const p = await env.DB.prepare('SELECT portrait FROM pages WHERE id = ? AND portrait_campaign = ?').bind(page.id, row.cid).first();
-    if (p && typeof p.portrait === 'string' && RE_BASE64.test(p.portrait)) portrait = p.portrait;
-  }
+  const portrait = await portraitOf(env, page.id, row.cid);
   return raw(`{"lastUploadAt":${row.updated_at}${portrait ? `,"portrait":"${portrait}"` : ''},"data":${row.data}}`);
+}
+
+// Het portret hoort bij één campagne: alleen meesturen als het die van deze sessie is. De voorwaarde zit in
+// de query, dus een ander portret wordt niet eens gelezen.
+async function portraitOf(env, pageId, cid) {
+  if (typeof cid !== 'string' || !cid) return '';
+  const p = await env.DB.prepare('SELECT portrait FROM pages WHERE id = ? AND portrait_campaign = ?').bind(pageId, cid).first();
+  return p && typeof p.portrait === 'string' && RE_BASE64.test(p.portrait) ? p.portrait : '';
 }
 
 async function sessions(env, page) {
@@ -995,18 +996,31 @@ async function shareDelete(env, page) {
   return json({ ok: true });
 }
 
-async function shared(request, env, url, token, what) {
+// Een kijker krijgt alleen de snapshot van de nieuwste sessie en de dag van de laatste upload: niet wanneer de
+// speler speelt (events, dagpunten, tijden) en geen eerdere sessies. D1 knipt de snapshot uit de rij, zodat de
+// Worker hem niet hoeft te ontleden.
+async function shared(env, token) {
   // Bewust geen rem: een token van 256 bit valt niet te raden en een rem kost schrijfacties.
   const hash = RE_SHARE.test(token) ? await sha256(`share:${token}`) : null;
   const page = hash
-    ? await env.DB.prepare('SELECT id, latest_session, last_upload_at, share_hash FROM pages WHERE share_hash = ?').bind(hash).first()
+    ? await env.DB.prepare('SELECT id, latest_session, share_hash FROM pages WHERE share_hash = ?').bind(hash).first()
     : null;
   if (!page || !safeEqual(page.share_hash, hash)) {
     throw new HttpError(404, 'deellink bestaat niet (meer)');
   }
-  const res = what === 'state' ? await state(env, page, url.searchParams.get('campaign'))
-    : what === 'sessions' ? await sessions(env, page)
-    : await session(env, page, url.searchParams.get('id'));
+  // Eerst json_valid: op een kapotte rij faalt json_type de hele query. Geen object als snapshot = leeg.
+  const row = page.latest_session ? await env.DB.prepare(
+    `SELECT updated_at,
+       CASE WHEN json_valid(summary) THEN json_extract(summary, '$.campaignId') END AS cid,
+       CASE WHEN json_valid(data) THEN CASE WHEN json_type(data, '$.snapshot') = 'object' THEN json_extract(data, '$.snapshot') END END AS snapshot
+     FROM sessions WHERE page_id = ? AND id = ?`
+  ).bind(page.id, page.latest_session).first() : null;
+  let res;
+  if (row && row.snapshot) {
+    const portrait = await portraitOf(env, page.id, row.cid);
+    const day = row.updated_at - (row.updated_at % 86400);
+    res = raw(`{"lastUploadAt":${day}${portrait ? `,"portrait":"${portrait}"` : ''},"data":{"snapshot":${row.snapshot}}}`);
+  } else res = json({ empty: true });
   res.headers.set('Cache-Control', `private, max-age=${PUBLIC_MAX_AGE}`);
   res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return res;
