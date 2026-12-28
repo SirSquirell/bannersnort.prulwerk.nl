@@ -8,6 +8,8 @@
 const MAX_BODY = 400 * 1024;            // bytes per ongecomprimeerde upload
 const MAX_GZIP = 160 * 1024;            // bytes van een gzip-upload zoals hij binnenkomt
 const MAX_RAW = 512 * 1024;             // bytes van een gzip-upload na het uitpakken (CPU: zie docs/veiligheid.md)
+const MAX_STORED = 560 * 1024;          // bytes van de opgeslagen JSON van één upload: groeit t.o.v. de invoer (1e20, kapotte UTF-8)
+const MAX_DEPTH = 32;                   // nesting van de opgeslagen JSON; SQLite houdt bij 1000 op, de echte upload haalt 8
 const MIN_UPLOAD_INTERVAL = 25;         // seconden tussen uploads per pagina
 const MAX_SESSIONS_PER_PAGE = 40;
 const TOKEN_TTL = 30 * 24 * 3600;       // inlogsessie op de site
@@ -23,6 +25,11 @@ const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
 const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives'];
+// De blokken die een lichte upload ("heavy": false) met opzet weglaat; de dienst houdt ze dan vast voor
+// dezelfde sessie. Een deel van HEAVY_PATHS. Zelfde lijst als in withoutHeavy.
+const LIGHT_PATHS = ['$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.captives', '$.snapshot.relations.lords', '$.snapshot.relations.notables'];
+// SQL: heeft de kolom data minstens een van die blokken? Vijf gebonden parameters: ...LIGHT_PATHS.
+const HAS_LIGHT_BLOCKS = `(${LIGHT_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`;
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
@@ -143,20 +150,24 @@ async function ingest(request, env) {
     if (e && (e.type === 'shipGained' || e.type === 'shipLost') && e.hullId !== undefined && !(typeof e.hullId === 'string' && RE_ID.test(e.hullId))) delete e.hullId;
   }
   const startedAt = clampInt(s.startedAt, 0, now + 300, now);
+  // Alleen precies false is licht. Elk ander geval is een volle upload.
+  const light = body.heavy === false;
   const data = {
     receivedAt: now,
     mod: str(body.mod, 20),
     session: { id: s.id, campaignId: str(s.campaignId, 80), startedAt, start: s.start || {}, events: s.events, series: s.series || [] },
-    snapshot: cleanSnapshot(body.snapshot),
+    snapshot: cleanSnapshot(light ? withoutHeavy(body.snapshot) : body.snapshot),
   };
+  // Eerst de diepte (JSON.stringify is zelf recursief), dan de grootte zoals hij wordt opgeslagen.
+  if (storedTooDeep(data)) await refuse(env, pageId, now, 400, 'te diep geneste JSON');
+  const text = JSON.stringify(data);
+  if (enc.encode(text).byteLength > MAX_STORED) await refuse(env, pageId, now, 413, 'te groot om op te slaan');
   const summary = summarize(data);
 
-  const existing = await env.DB.prepare('SELECT 1 AS x FROM sessions WHERE page_id = ? AND id = ?').bind(pageId, s.id).first();
+  const existing = await env.DB.prepare(`SELECT ${HAS_LIGHT_BLOCKS} AS heavy FROM sessions WHERE page_id = ? AND id = ?`)
+    .bind(...LIGHT_PATHS, pageId, s.id).first();
   const stmts = [
-    env.DB.prepare(
-      `INSERT INTO sessions (page_id, id, started_at, updated_at, summary, data) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (page_id, id) DO UPDATE SET updated_at = excluded.updated_at, summary = excluded.summary, data = excluded.data`
-    ).bind(pageId, s.id, startedAt, now, JSON.stringify(summary), JSON.stringify(data)),
+    upsertSession(env, light, [pageId, s.id, startedAt, now, JSON.stringify(summary), text]),
     // Een ander wachtwoord (viewHash) zet de deellink uit. SQLite rekent in de SET met de oude waarden.
     env.DB.prepare(
       `UPDATE pages SET last_upload_at = ?, latest_session = ?,
@@ -165,10 +176,11 @@ async function ingest(request, env) {
          view_hash = ? WHERE id = ?`
     ).bind(now, s.id, body.viewHash, body.viewHash, body.viewHash, pageId),
   ];
-  if (!existing) {
-    // De zware blokken blijven alleen in de nieuwste sessie van elke campagne staan. Alleen een rij die
-    // ze nog heeft wordt herschreven (normaal de vorige sessie van die campagne: 1 geschreven rij).
-    // Zonder campaignId (nieuwe of oudere sessie) geldt de campagne niet als grens, zoals voorheen.
+  // De zware blokken blijven alleen in de nieuwste sessie van elke campagne staan. Dat gebeurt bij de eerste
+  // volle upload van een sessie, niet bij een lichte: anders verliest de campagne haar blokken voordat de
+  // nieuwe sessie ze heeft. Alleen een rij die ze nog heeft wordt herschreven (normaal de vorige sessie van
+  // die campagne: 1 geschreven rij). Zonder campaignId (nieuwe of oudere sessie) geldt de campagne niet als grens.
+  if (!light && (!existing || !existing.heavy)) {
     const cid = data.session.campaignId || null;
     stmts.push(env.DB.prepare(
       `UPDATE sessions SET data = json_remove(data, ${HEAVY_PATHS.map(() => '?').join(', ')})
@@ -176,13 +188,66 @@ async function ingest(request, env) {
          AND (? IS NULL OR json_extract(summary, '$.campaignId') IS NULL OR json_extract(summary, '$.campaignId') = ?)
          AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`
     ).bind(...HEAVY_PATHS, pageId, s.id, cid, cid, ...HEAVY_PATHS));
+  }
+  if (!existing) {
     stmts.push(env.DB.prepare(
       `DELETE FROM sessions WHERE page_id = ? AND id NOT IN
          (SELECT id FROM sessions WHERE page_id = ? ORDER BY started_at DESC LIMIT ?)`
     ).bind(pageId, pageId, MAX_SESSIONS_PER_PAGE));
   }
-  await env.DB.batch(stmts);
-  return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL });
+  const [saved] = await env.DB.batch(stmts);
+  // heavy: heeft de dienst nu de zware blokken van deze sessie? Zo niet, dan stuurt de mod alles.
+  return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL, heavy: light ? !!saved.results[0].heavy : true });
+}
+
+// Weigeren na de rem, als het dure werk al gedaan is: de rem gaat dan toch lopen (1 geschreven rij), zodat
+// herhalen binnen 25 s al bij de 429 stopt, voor het opschonen en opslaan.
+async function refuse(env, pageId, now, status, message) {
+  await env.DB.prepare('UPDATE pages SET last_upload_at = ? WHERE id = ?').bind(now, pageId).run();
+  throw new HttpError(status, message);
+}
+
+// Alleen wat ongewijzigd doorgaat kan diep zijn: de sessie en de blokken van de snapshot die de dienst niet
+// zelf opbouwt. CLEANED_BLOCKS overslaan scheelt het meeste werk.
+function storedTooDeep({ session, snapshot }) {
+  if (tooDeep(session, MAX_DEPTH - 1)) return true;
+  for (const k in snapshot) if (!CLEANED_BLOCKS.has(k) && tooDeep(snapshot[k], MAX_DEPTH - 2)) return true;
+  return false;
+}
+
+// Meer dan `left` niveaus van objecten en lijsten? Gaat zelf nooit dieper dan die grens.
+function tooDeep(v, left) {
+  if (v === null || typeof v !== 'object') return false;
+  if (left === 0) return true;
+  for (const k in v) if (typeof v[k] === 'object' && tooDeep(v[k], left - 1)) return true;
+  return false;
+}
+
+// De vijf blokken van LIGHT_PATHS horen niet in een lichte upload. Komen ze toch mee, dan negeert de dienst
+// ze (voor het opschonen, dus zonder rekenwerk) en houdt wat er staat: zo bevat een rij nooit meer dan de
+// blokken van een volle upload plus de rest van een lichte.
+function withoutHeavy(snapshot) {
+  const { world, policyInfo, captives, ...rest } = snapshot;
+  if (isObj(rest.relations)) {
+    const { lords, notables, ...relations } = rest.relations;
+    rest.relations = relations;
+  }
+  return rest;
+}
+
+// Sessie opslaan. Bij een lichte upload zet D1 zelf de ontbrekende blokken uit de oude rij van dezelfde
+// pagina en sessie (en dezelfde campagne) terug, zodat de Worker die rij niet hoeft te lezen. json_insert
+// voegt alleen toe wat er nog niet is; een blok dat de oude rij niet heeft krijgt pad '$' en doet niets.
+function upsertSession(env, light, values) {
+  const head = `INSERT INTO sessions (page_id, id, started_at, updated_at, summary, data) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (page_id, id) DO UPDATE SET updated_at = excluded.updated_at, summary = excluded.summary, data = `;
+  if (!light) return env.DB.prepare(`${head}excluded.data`).bind(...values);
+  return env.DB.prepare(
+    `${head}CASE WHEN json_extract(sessions.summary, '$.campaignId') IS json_extract(excluded.summary, '$.campaignId')
+         THEN json_insert(excluded.data, ${LIGHT_PATHS.map(() => "iif(json_type(sessions.data, ?) IS NULL, '$', ?), json_extract(sessions.data, ?)").join(', ')})
+         ELSE excluded.data END
+       RETURNING ${HAS_LIGHT_BLOCKS} AS heavy`
+  ).bind(...values, ...LIGHT_PATHS.flatMap((p) => [p, p, p]), ...LIGHT_PATHS);
 }
 
 // Portret van de hoofdheld: één per pagina, overschreven, als base64 in de rij van pages.
@@ -278,6 +343,8 @@ const CLAN_ROLES = ['ruler', 'vassal', 'mercenary', 'none'];
 // Geen object (of een lijst waar een lijst hoort) → het blok gaat weg, de rest van de upload blijft.
 const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo,
   prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives, storyHeroes: cleanStoryHeroes };
+// Deze blokken bouwt cleanSnapshot veld voor veld op (ook warStatus), dus hun diepte staat vast.
+const CLEANED_BLOCKS = new Set([...Object.keys(CLEAN_BLOCKS), 'warStatus']);
 
 function cleanSnapshot(snap) {
   const fleet = cleanFleet(snap.fleet);
@@ -328,7 +395,7 @@ function cleanParty(p) {
   if (finite(out.capacity) && out.capacity >= 0) out.capacity = Math.round(out.capacity); else delete out.capacity;
   if (finite(out.weight) && out.weight >= 0) out.weight = roundTo(out.weight, 1); else delete out.weight;
   for (const f of ['x', 'y']) {
-    if (finite(out[f])) out[f] = roundTo(out[f], 1); else delete out[f];
+    if (isCoord(out[f])) out[f] = roundTo(out[f], 1); else delete out[f];
   }
   if (Array.isArray(out.cargo)) {
     out.cargo = out.cargo.slice(0, MAX_CARGO).filter(isObj).map((c) => {
@@ -412,6 +479,9 @@ const NUM = 'num';
 const BOOL = 'bool';
 const TRAITS = 'traits';
 const NN = 'nonneg';        // eindig getal >= 0
+const COORD = 'coord';      // kaartcoordinaat: |v| <= MAX_COORD
+const MAX_COORD = 100000;
+const isCoord = (v) => finite(v) && Math.abs(v) <= MAX_COORD;
 const INT10 = 'int10';      // geheel getal van 0 tot en met 10
 const RECRUITS = 'recruits';
 const INT = 'int';          // geheel getal (veilig)
@@ -422,13 +492,16 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 function pick(o, fields) {
   if (!isObj(o)) return undefined;
   const out = {};
-  for (const [f, t] of Object.entries(fields)) {
+  // for-in en niet Object.entries: die maakt per regel een lijst paren, koud ruim een derde van het opschonen.
+  for (const f in fields) {
     const v = o[f];
+    const t = fields[f];
     if (t === BOOL) { if (typeof v === 'boolean') out[f] = v; }
     else if (t === NUM) { if (finite(v)) out[f] = v; }
     else if (t === ID) { if (typeof v === 'string' && RE_ID.test(v)) out[f] = v; }
     else if (t === TRAITS) { const c = cleanTraits(v); if (c) out[f] = c; }
     else if (t === NN) { if (finite(v) && v >= 0) out[f] = v; }
+    else if (t === COORD) { if (isCoord(v)) out[f] = v; }
     else if (t === INT10) { if (Number.isInteger(v) && v >= 0 && v <= 10) out[f] = v; }
     else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
     else if (t === INT) { if (Number.isSafeInteger(v)) out[f] = v; }
@@ -489,7 +562,7 @@ const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM
   leaderSettlement: 80, leaderIsPrisoner: BOOL, leaderCanDefect: BOOL,
   // Leider al ontmoet, zetel en kaartpositie (mod 0.7.0): tot ~140 B per clan, met een zetel van 80 ASCII-tekens,
   // bij 200 clans ~28 kB (binnen MAX_RAW, zelfde rij: geen extra geschreven rijen).
-  leaderMet: BOOL, seat: 80, x: NUM, y: NUM };
+  leaderMet: BOOL, seat: 80, x: COORD, y: COORD };
 const F_POLICY = { id: ID, name: 80, secondaryEffects: 600, active: BOOL,
   authoritarianWeight: NUM, oligarchicWeight: NUM, egalitarianWeight: NUM };
 
@@ -544,7 +617,7 @@ function cleanTrade(t) {
     return i;
   });
   const towns = Array.isArray(t.towns) ? t.towns.slice(0, MAX_TRADE_TOWNS).filter(isObj).map((x) => {
-    const town = pick(x, { id: ID, name: 80, x: NUM, y: NUM, hostile: BOOL });
+    const town = pick(x, { id: ID, name: 80, x: COORD, y: COORD, hostile: BOOL });
     if (!town.id) return undefined;
     for (const f of ['x', 'y']) if (town[f] !== undefined) town[f] = roundTo(town[f], 1);
     if (Array.isArray(x.goods)) {
@@ -570,18 +643,17 @@ function cleanWorldClans(list) {
   });
 }
 
-// Plekken voor de kaart (world.places): hooguit 250. Zonder id, naam, type of eindige x en y valt een plek weg.
+// Plekken voor de kaart (world.places): hooguit 250. Zonder id, naam, type of geldige x en y valt een plek weg.
 // Grootte per upload: ~130 B per plek met gewone namen (250: ~32 kB); in het slechtste geval (ASCII, alle
 // teksten op lengte) ~330 B, samen ~80 kB. Blijft binnen MAX_RAW, zelfde rij: geen extra geschreven rijen.
 const MAX_PLACES = 250;
-const F_PLACE = { id: ID, name: 80, type: ['town', 'castle'], x: NUM, y: NUM, kingdomId: ID, clan: 80, mine: [true] };
+const F_PLACE = { id: ID, name: 80, type: ['town', 'castle'], x: COORD, y: COORD, kingdomId: ID, clan: 80, mine: [true] };
 
-// Eerst afronden, dan toetsen: een enorm getal wordt bij het afronden oneindig.
 function cleanPlaces(list) {
   return pickList(list, MAX_PLACES, F_PLACE)?.map((p) => {
     for (const f of ['x', 'y']) if (p[f] !== undefined) p[f] = roundTo(p[f], 1);
     return p;
-  }).filter((p) => p.id && p.name && p.type && finite(p.x) && finite(p.y));
+  }).filter((p) => p.id && p.name && p.type && p.x !== undefined && p.y !== undefined);
 }
 
 function cleanWorld(w) {
@@ -742,7 +814,6 @@ async function requireToken(request, env) {
 
 async function state(env, page, campaign) {
   let row;
-  let at;
   if (campaign !== null && campaign !== undefined) {
     // Laatste upload van één campagne. campaignId staat in de samenvatting; maximaal 40 rijen per pagina, dus geen index nodig.
     if (typeof campaign !== 'string' || campaign.length < 1 || campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
@@ -750,14 +821,12 @@ async function state(env, page, campaign) {
       "SELECT data, updated_at, json_extract(summary, '$.campaignId') AS cid FROM sessions WHERE page_id = ? AND json_extract(summary, '$.campaignId') = ? ORDER BY updated_at DESC LIMIT 1"
     ).bind(page.id, campaign).first();
     if (!row) return json({ empty: true });
-    at = row.updated_at;
   } else {
     if (!page.latest_session) return json({ empty: true });
     row = await env.DB.prepare(
-      "SELECT data, json_extract(summary, '$.campaignId') AS cid FROM sessions WHERE page_id = ? AND id = ?"
+      "SELECT data, updated_at, json_extract(summary, '$.campaignId') AS cid FROM sessions WHERE page_id = ? AND id = ?"
     ).bind(page.id, page.latest_session).first();
     if (!row) return json({ empty: true });
-    at = page.last_upload_at;
   }
   // Het portret hoort bij één campagne: alleen meesturen als het die van deze sessie is.
   // De voorwaarde zit in de query, dus een ander portret wordt niet eens gelezen.
@@ -766,7 +835,7 @@ async function state(env, page, campaign) {
     const p = await env.DB.prepare('SELECT portrait FROM pages WHERE id = ? AND portrait_campaign = ?').bind(page.id, row.cid).first();
     if (p && typeof p.portrait === 'string' && RE_BASE64.test(p.portrait)) portrait = p.portrait;
   }
-  return raw(`{"lastUploadAt":${at}${portrait ? `,"portrait":"${portrait}"` : ''},"data":${row.data}}`);
+  return raw(`{"lastUploadAt":${row.updated_at}${portrait ? `,"portrait":"${portrait}"` : ''},"data":${row.data}}`);
 }
 
 async function sessions(env, page) {

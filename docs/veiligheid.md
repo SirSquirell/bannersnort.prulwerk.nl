@@ -75,7 +75,7 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link, en de gedeelde pagina ververst niet vanzelf. Uitzetten stopt het, ook door de beheerder via D1 |
-| Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
+| Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, hooguit 560 kB opgeslagen data per upload (`MAX_STORED`) en 32 niveaus diep (`MAX_DEPTH`), 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
 | Zip-bom (klein gzip-bestand dat enorm uitpakt) | Alleen de uploadroute pakt gzip uit (`Content-Encoding: gzip`; andere codering geeft 415, kapotte gzip 400). De dienst leest hooguit `MAX_GZIP` (160 kB) gecomprimeerd (echte uploads zijn bij 480 kB ruw ongeveer 70 kB) en pakt streamend uit: zodra de uitgepakte grootte `MAX_RAW` (512 kB) overschrijdt, stopt het uitpakken en komt er 413. Let op: in workerd pakt `DecompressionStream` naar verwachting elk invoerbrok in één keer helemaal uit, dus het geheugen is ongeveer invoerbrok × ~1000 (gzip pakt tot ongeveer 1000× uit) plus 512 kB, ook boven onze grens. `MAX_GZIP` begrenst dat in het slechtste geval; het is niet gemeten in workerd en moet na de uitrol worden nagekeken (geheugen en CPU in het dashboard). De sleutelcontrole kan niet vóór het lezen van de body: de paginacode staat in de body zelf, en een nieuwe pagina heeft nog geen sleutel. Getest met 40 MB uitgepakt uit minder dan 100 kB |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
@@ -89,20 +89,96 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3 |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
-| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies van maximaal 512 kB (uitgepakt; de opgeslagen JSON is na opschonen meestal kleiner, maar events en reeksen gaan ongewijzigd door en de samenvatting komt erbij, dus reken op ongeveer 512 kB plus enkele kB) per speler, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
-| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van hooguit ongeveer 520 kB. Geen extra verzoek |
-| Rekentijd | 10 ms per verzoek | Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms. Upload met gzip (meting 15 december, node, volledige upload-route met een D1-dubbel zonder netwerk, gemiddeld over 50 runs, 600 heren, 500 events, 500 reekspunten, `world.trade` 60 steden x 40 goederen): 270 kB uitgepakt (echte upload mod 0.2.1) 5,5 ms; 440 kB 6,4 ms; 630 kB 8,1 ms; 820 kB 9,8 ms; 950 kB 12 ms. Ruwweg 1 ms vast plus 1,25 ms per 100 kB, waarvan het streamend uitpakken een derde is en `JSON.parse` een zesde. Daarom `MAX_RAW` = 512 kB (zware synthetische upload rond 7 ms). De echte workerd kan anders uitvallen: meet na de uitrol in het dashboard (CPU-tijd per verzoek) en verlaag `MAX_RAW` als p99 boven de 8 ms komt |
+| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte upload is hooguit ongeveer 1,1 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
+| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
+| Rekentijd | 10 ms per verzoek | **Een upload zit er in productie boven** (14 tot 87 ms, zie "Rekentijd van een upload" hieronder). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 | Grootte van de upload (bandbreedte) | geen limiet | Gzip maakt de echte upload van 269 kB tot 37 kB (7x) |
+
+### Rekentijd van een upload
+
+**Gemeten in productie** (Cloudflare, 21 en 22 december, echte uploads van ±345 kB): elke upload
+kost 14 tot 87 ms CPU, meestal 20 tot 40. Het gratis plan staat 10 ms toe. Alle uploads slaagden,
+maar dat is geen garantie.
+
+De meting van 15 december (ongeveer 1 ms vast plus 1,25 ms per 100 kB, "rond 6 ms") klopte niet voor
+de praktijk: het was een gemiddelde over 50 runs in één node-proces, dus met opgewarmde code. In het
+echt komt er hooguit één upload per minuut op koude code. Meet daarom koud: een nieuw proces per
+meting, en neem de mediaan.
+
+Sinds 28 december:
+
+- **Lichte uploads.** Met `"heavy": false` laat de mod `world`, `policyInfo`, `captives`,
+  `relations.lords` en `relations.notables` weg (de echte upload gaat van 345 naar 78 kB). D1 zet ze
+  bij het opslaan terug uit de rij van dezelfde pagina, sessie en campagne (`json_insert` in de
+  upsert), zodat de Worker ze niet leest, ontleedt of opschoont. Komt zo'n blok toch mee in een
+  lichte upload, dan negeert de dienst het. Elke andere waarde van `heavy` is een volle upload. Het
+  antwoord zegt met `heavy` of de dienst de blokken van deze sessie heeft; bij `false` stuurt de mod
+  alles. Een lichte upload slankt geen vorige sessie af, dat doet de eerste volle upload van de
+  nieuwe sessie. Is de eerste upload van een sessie licht, dan toont `/v1/state` tot de volle upload
+  geen wereld.
+- **Opschonen:** `pick` loopt met `for-in` over de velden in plaats van `Object.entries`. De uitkomst
+  is byte voor byte gelijk op de echte upload en `site/public/demo.json`.
+- **Kosten:** geen extra verzoek en geen extra geschreven rijen. De bestaande controle of de sessie al
+  bestaat kijkt nu ook of ze de blokken heeft; dat is werk voor D1. Een volle upload van een rij zonder
+  ook maar één van de vijf blokken draait de afslank-`UPDATE` elke keer en leest dan tot 40 rijen (hij
+  schrijft alleen rijen die nog blokken hebben). Een sitebezoek verandert niet.
+
+**Koud gemeten op 28 december** met de echte upload van 22 december (mediaan, niet in productie):
+
+| Node 22, alleen de eigen stappen | ontleden | opschonen | samenvatting en `stringify` |
+|---|---|---|---|
+| vol, oude code | 3,6 ms | 15,7 ms | 2,0 ms |
+| vol, nieuwe code | 4,3 ms | 10,4 ms | 2,0 ms |
+| licht, nieuwe code | 1,5 ms | 1,3 ms | 0,8 ms |
+
+31 runs, oud en nieuw om en om. Tussen reeksen schommelt het opschonen (oud 12 tot 18 ms, nieuw 7 tot
+10 ms); de verhouding bleef gelijk, ruim een derde minder.
+
+| Lokale workerd 1.20261217.1, CPU van het hele proces, hele upload, 15 verse processen | met een lege D1-stub | met lokale D1 in hetzelfde proces |
+|---|---|---|
+| vol, oude code | 23,6 ms | 32,0 ms |
+| vol, nieuwe code | 19,9 ms | 29,3 ms |
+| licht, oude code (slaat hem op als volle upload) | 6,6 ms | 13,2 ms |
+| licht, nieuwe code (met samenvoegen) | 6,8 ms | 18,8 ms |
+| nulmeting (verzoek dat meteen 404 geeft) | 2,5 ms | 2,5 ms |
+
+De kolom met D1 telt het werk van D1 mee, ook het samenvoegen. In productie draait D1 apart en hoort
+dat niet bij de CPU van de Worker; dat is niet nagemeten. **Verwachting, niet gemeten:** een lichte
+upload kost ongeveer een derde van een volle. Een volle upload blijft ruim boven de 10 ms. De controle op diepte en het tellen van de bytes
+kosten samen koud in node 0,6 ms; in lokale workerd (lege D1-stub, 25 runs) ging vol van 23,7 naar
+24,6 ms en licht van 7,7 naar 9,0 ms. Kijk na de
+uitrol in het dashboard naar beide. Blijft het te hoog, dan is de volgende knop minder vaak vol
+uploaden of minder heren per upload; `MAX_RAW` verlagen kan niet veel, de echte upload is al 345 kB.
 
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
 speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
 op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy
-weigerde de documentatie van Cloudflare. Klopt het, dan is één database vol bij ongeveer 25
-pagina's met volle sessies (40 × 512 kB, ongeveer 20 MB). Dat blijft de grens tegen iemand die het met opzet doet:
-de dienst begrenst de bekende blokken, maar onbekende velden in de snapshot komen ongewijzigd door
-tot de 512 kB.
+weigerde de documentatie van Cloudflare. Klopt het, dan telt dit, met 500 MB per database:
+
+| | Grootste omvang | Database vol bij |
+|---|---|---|
+| Eén rij, één upload | 560 kB (`MAX_STORED`, gemeten in bytes zoals opgeslagen) | |
+| Eén rij, blokken uit een volle upload plus een lichte | ±1,1 MB (2 × 560 kB; meer stapelt niet, want blokken in een lichte upload worden genegeerd). Onder de rijgrens van D1 (2 MB) | |
+| Eén pagina, 40 campagnes van één sessie, elk vol plus licht | ±45 MB plus portret | ±11 pagina's |
+
+Dat is de grens tegen iemand die het met opzet doet: de dienst begrenst de bekende blokken, maar
+onbekende velden in de snapshot komen ongewijzigd door tot die 560 kB.
+
+**Waarom een grens op de opslag en op de diepte.** `MAX_RAW` begrenst alleen de invoer: `1e20` wordt
+bij het opslaan 21 tekens en een ongeldige UTF-8-byte 3 bytes, waardoor een rij 2,3 tot 2,6 MB kon
+worden. En SQLite leest JSON tot 1000 niveaus: een dieper veld kwam wel door `JSON.parse`, waarna
+elke volgende upload van die sessie en campagne 500 gaf en de rem niet meer liep. Nu krijgt te diep
+400 en te groot 413, voor er iets wordt opgeslagen. Een echte upload wordt ±345 kB opgeslagen (78 kB
+licht) en is 8 niveaus diep; de mod kapt af op 480 kB in UTF-8.
+
+**De rem bij een late weigering.** Deze twee weigeringen komen na het dure werk, dus zetten ze
+`last_upload_at` (1 geschreven rij): herhalen binnen 25 s stopt bij de 429. `/v1/state` neemt de tijd
+daarom van de sessierij en niet meer van de pagina. Wat niet geremd is, en dat ook al niet was: elk
+verzoek wordt eerst uitgepakt en ontleed voordat de sleutel en de rem bekeken kunnen worden (de
+paginacode staat in de body). Kapotte JSON, 413 op de invoer, een foute sleutel en de 429 zelf kosten
+dus CPU zonder rem. Alleen de grens van 100.000 verzoeken per dag houdt dat tegen.
 
 In de praktijk (gemeten in D1 op 21 december, mod `a0.6.0`, sessie van ±1,5 uur): de nieuwste sessie
 is 355 kB opgeslagen, waarvan `relations` 143 kB en `world` 108 kB; oudere sessies zijn na het
@@ -116,8 +192,10 @@ nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en d
 snapshot. Per speler met één campagne: de nieuwste sessie tot ±400 kB, plus 39 oudere van 85 kB
 (korte sessie) tot 220 kB (volle reeks en events), dus 3,7 tot 9 MB. Elke extra campagne kost ±250 kB
 extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 135 spelers; zonder
-het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk 512 kB) blijft
-de 20 MB per pagina hierboven.
+het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk vol plus
+licht) is de 45 MB per pagina hierboven.
+Kaartcoördinaten (`x` en `y` in `world.places`, `world.clans`, `world.trade.towns` en `party`) gaan
+alleen door als ze hooguit 100000 van nul liggen; anders valt het veld weg, bij een plek de hele plek.
 Kaartplekken (`world.places`, 24 december, berekend en niet gemeten): hooguit 250, ±130 B per plek
 met gewone namen, dus ±32 kB per upload; met alle teksten op lengte (ASCII) ±84 kB. Een echte upload
 gaat van ±345 naar ±377 kB uitgepakt (slechtste geval ±429 kB), onder `MAX_RAW` (512 kB) en onder
@@ -145,7 +223,7 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       site deellinks toont: via een deellink kan iemand een zelfgekozen portret laten zien.
       Tot de release afgedekt door `MAX_PAGES` (zie onder): vreemden kunnen geen pagina aanmaken.
 - [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
-      aanvaller kan nu met ongeveer 31 eigen pagina's de database vullen, en met ongeveer 10 de
+      aanvaller kan nu met ongeveer 11 eigen pagina's de database vullen, en met ongeveer 10 de
       schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want
       `ipKey` gebruikt het volledige adres en met IPv6 heeft een aanvaller er veel. Dit bestond al
       vóór het portret.

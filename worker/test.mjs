@@ -16,7 +16,8 @@ const stmt = (sql, args = []) => ({
   all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
   run: async () => { const r = sqlite.prepare(sql).run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
 });
-const DB = { prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); } };
+// Zoals D1: batch geeft per statement de rijen terug (nodig voor RETURNING).
+const DB = { prepare: (sql) => stmt(sql), batch: async (list) => { const out = []; for (const s of list) out.push(await s.all()); return out; } };
 const env = { DB, TOKEN_SECRET: 'x'.repeat(40), ALLOWED_ORIGINS: 'https://bannersnort.prulwerk.nl', PAUSED: '0' };
 
 const ORIGIN = 'https://bannersnort.prulwerk.nl';
@@ -56,7 +57,7 @@ r = await call('POST', '/v1/ingest', { body: upload() });
 assert.equal(r.status, 401, 'zonder sleutel geweigerd');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 200, 'eerste upload maakt de pagina aan');
-assert.deepEqual(r.data, { ok: true, minInterval: 25 }, 'succesantwoord geeft minInterval (seconden) terug voor de mod');
+assert.deepEqual(r.data, { ok: true, minInterval: 25, heavy: true }, 'succesantwoord: minInterval (seconden) en heavy voor de mod');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 429, 'direct opnieuw uploaden wordt geremd');
 assert.ok(Number(r.headers.get('Retry-After')) > 0);
@@ -74,7 +75,7 @@ assert.equal(r.status, 400, 'kapotte JSON');
 
 // --- gzip-upload (Content-Encoding: gzip)
 const GZ = { 'Content-Encoding': 'gzip' };
-const storedSession = () => { const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE id = ?').get('20261203-190500-abc123'); const d = JSON.parse(row.data); delete d.receivedAt; return { d, summary: row.summary }; };
+const storedSession = () => { const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE id = ?').get('20261203-190500-abc123'); const d = JSON.parse(row.data); delete d.receivedAt; delete d.session.startedAt; const summary = JSON.parse(row.summary); delete summary.updatedAt; delete summary.startedAt; return { d, summary }; }; // tijden weg: twee uploads kunnen over een secondegrens vallen
 forgetThrottle();
 r = await call('POST', '/v1/ingest', { auth: KEY, body: upload() });
 assert.equal(r.status, 200, 'ongecomprimeerd (oude mod, geen header)');
@@ -970,6 +971,238 @@ for (const role of ['ruler', 'vassal', 'none']) {
   sqlite.prepare("UPDATE pages SET latest_session = '20261203-190500-abc123' WHERE id = ?").run(PAGE2);
 }
 // latest_session terug naar de sessie waar de tests hieronder van uitgaan
+st = await ingestAt({});
+
+// --- lichte uploads ("heavy": false): de dienst houdt de vijf zware blokken van dezelfde sessie vast
+{
+  const P = 'RRRRRRRRRRRRRRRR', P2 = 'TTTTTTTTTTTTTTTT', K = 'R'.repeat(40), K2 = 'T'.repeat(40);
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
+  const blocks = (n) => ({ world: { kingdoms: [{ id: 'vlandia', name: `W${n}` }] }, policyInfo: [{ id: 'p1', name: `Pol${n}` }],
+    captives: [{ name: `Cap${n}`, ransom: n }] });
+  const full = (n, extra = {}) => ({ key: { day: n, gold: n * 100 }, hero: { name: `H${n}` }, ...blocks(n),
+    relations: { friends: [{ name: `F${n}`, value: 1 }], lords: [{ name: `Lord${n}`, relation: n }], notables: [{ name: `Not${n}` }], localNotables: [{ name: `Loc${n}` }] },
+    party: { troops: n, cargo: [{ item: 'grain', name: 'Grain', count: n }] }, ...extra });
+  // Wat de mod bij een lichte upload stuurt: alles behalve de vijf blokken.
+  const slim = (n, extra = {}) => {
+    const s = full(n, extra);
+    delete s.world; delete s.policyInfo; delete s.captives;
+    s.relations = { friends: s.relations.friends, localNotables: s.relations.localNotables };
+    return { ...s, ...extra };
+  };
+  const send = async ({ id, campaignId = 'c1', snapshot, heavy, page = P, key = K, events = [] }) => {
+    sqlite.prepare('UPDATE pages SET last_upload_at = 0 WHERE id = ?').run(page);
+    const before = sqlite.prepare('SELECT total_changes() AS t').get().t;
+    const res = await call('POST', '/v1/ingest', { auth: key, body: upload({ page, viewHash: viewHash(page, PASS),
+      session: { ...upload().session, id, campaignId, events }, snapshot, ...(heavy === undefined ? {} : { heavy }) }) });
+    assert.equal(res.status, 200);
+    res.data.written = sqlite.prepare('SELECT total_changes() AS t').get().t - before;
+    return res.data;
+  };
+  const snapOf = (id, page = P) => JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(page, id).data).snapshot;
+  const five = (s) => ({ world: s.world, policyInfo: s.policyInfo, captives: s.captives, lords: s.relations?.lords, notables: s.relations?.notables });
+  const none = { world: undefined, policyInfo: undefined, captives: undefined, lords: undefined, notables: undefined };
+  const hasNone = (s) => assert.deepEqual(five(s), none);
+
+  // vol, dan licht: de blokken blijven, de rest ververst
+  assert.equal((await send({ id: 'LIGHT-A-0001', snapshot: full(1) })).heavy, true, 'volle upload: heavy true');
+  const first = five(snapOf('LIGHT-A-0001'));
+  let res = await send({ id: 'LIGHT-A-0001', snapshot: slim(2), heavy: false, events: [{ type: 'battle', result: 'won' }] });
+  assert.equal(res.heavy, true, 'licht na vol: de dienst heeft de blokken nog');
+  assert.equal(res.written, 2, 'licht: alleen sessie en pagina, geen extra rijen');
+  let s = snapOf('LIGHT-A-0001');
+  assert.deepEqual(five(s), first, 'de vijf blokken zijn die van de volle upload');
+  assert.deepEqual([s.key.day, s.hero.name, s.party.troops, s.party.cargo[0].count, s.relations.friends[0].name, s.relations.localNotables[0].name],
+    [2, 'H2', 2, 2, 'F2', 'Loc2'], 'de rest is ververst');
+  const row = sqlite.prepare('SELECT data, summary FROM sessions WHERE page_id = ? AND id = ?').get(P, 'LIGHT-A-0001');
+  assert.equal(JSON.parse(row.data).session.events.length, 1);
+  assert.deepEqual([JSON.parse(row.summary).battles, JSON.parse(row.summary).end.day], [1, 2], 'samenvatting ververst');
+  await send({ id: 'LIGHT-A-0001', snapshot: slim(3), heavy: false });
+  assert.deepEqual(five(snapOf('LIGHT-A-0001')), first, 'ook na meer lichte uploads');
+
+  // licht met toch een blok: genegeerd, wat er staat blijft
+  res = await send({ id: 'LIGHT-A-0001', snapshot: full(4), heavy: false });
+  assert.equal(res.heavy, true);
+  assert.deepEqual(five(snapOf('LIGHT-A-0001')), first, 'meegestuurde blokken in een lichte upload tellen niet');
+
+  // daarna weer vol: vervangt
+  await send({ id: 'LIGHT-A-0001', snapshot: full(5) });
+  s = snapOf('LIGHT-A-0001');
+  assert.deepEqual([s.world.kingdoms[0].name, s.policyInfo[0].name, s.captives[0].name, s.relations.lords[0].name, s.relations.notables[0].name],
+    ['W5', 'Pol5', 'Cap5', 'Lord5', 'Not5']);
+
+  // heavy met rare waarden is een volle upload
+  for (const heavy of [true, 0, null, 'false', '', {}, []]) {
+    res = await send({ id: 'LIGHT-A-0001', snapshot: slim(6), heavy });
+    assert.equal(res.heavy, true, `heavy ${JSON.stringify(heavy)} is vol`);
+    hasNone(snapOf('LIGHT-A-0001'));
+    await send({ id: 'LIGHT-A-0001', snapshot: full(5) });
+  }
+
+  // zonder relations in de lichte upload: lords en notables blijven toch, er komt niets anders bij
+  const noRel = slim(7); delete noRel.relations;
+  await send({ id: 'LIGHT-A-0001', snapshot: noRel, heavy: false });
+  assert.deepEqual(snapOf('LIGHT-A-0001').relations, { lords: [{ name: 'Lord5', relation: 5 }], notables: [{ name: 'Not5' }] });
+
+  // ontbrekende blokken blijven ontbreken en worden geen null
+  await send({ id: 'LIGHT-M-0001', campaignId: 'm', snapshot: { key: { day: 1 }, world: {}, captives: [] } });
+  res = await send({ id: 'LIGHT-M-0001', campaignId: 'm', snapshot: { key: { day: 2 } }, heavy: false });
+  assert.equal(res.heavy, true);
+  assert.deepEqual(snapOf('LIGHT-M-0001'), { key: { day: 2 }, world: {}, captives: [] }, 'geen policyInfo, geen relations, geen null');
+
+  // licht zonder eerdere rij
+  res = await send({ id: 'LIGHT-X-0001', campaignId: 'x', snapshot: full(8), heavy: false });
+  assert.equal(res.heavy, false, 'nieuwe rij: de mod moet alles sturen');
+  hasNone(snapOf('LIGHT-X-0001'));
+  res = await send({ id: 'LIGHT-X-0001', campaignId: 'x', snapshot: slim(9), heavy: false });
+  assert.equal(res.heavy, false, 'zolang er geen volle upload was blijft het false');
+  hasNone(snapOf('LIGHT-X-0001'));
+
+  // twee campagnes, en licht na een nieuwe sessie: niets van een andere sessie, niets afgeslankt tot de volle upload
+  await send({ id: 'LIGHT-A-0001', snapshot: full(10) });
+  await send({ id: 'LIGHT-C-0001', campaignId: 'c2', snapshot: full(11) });
+  res = await send({ id: 'LIGHT-B-0001', snapshot: slim(12), heavy: false });
+  assert.equal(res.heavy, false);
+  hasNone(snapOf('LIGHT-B-0001'));
+  assert.equal(snapOf('LIGHT-A-0001').world.kingdoms[0].name, 'W10', 'een lichte upload slankt de vorige sessie niet af');
+  res = await send({ id: 'LIGHT-B-0001', snapshot: full(13) });
+  assert.equal(res.heavy, true);
+  hasNone(snapOf('LIGHT-A-0001'));
+  assert.equal(snapOf('LIGHT-A-0001').party.cargo, undefined, 'de eerste volle upload van de nieuwe sessie slankt alsnog af');
+  assert.equal(snapOf('LIGHT-C-0001').world.kingdoms[0].name, 'W11', 'de andere campagne houdt haar blokken');
+  res = await send({ id: 'LIGHT-B-0001', snapshot: full(13) });
+  assert.equal(res.written, 2, 'volgende volle upload herschrijft geen andere sessie');
+  res = await send({ id: 'LIGHT-C-0001', campaignId: 'c2', snapshot: slim(14), heavy: false });
+  assert.equal(snapOf('LIGHT-C-0001').relations.lords[0].name, 'Lord11', 'eigen blokken van c2');
+  res = await send({ id: 'LIGHT-A-0001', snapshot: slim(15), heavy: false });
+  assert.equal(res.heavy, false, 'afgeslankte sessie: de mod moet alles sturen');
+  hasNone(snapOf('LIGHT-A-0001'));
+  // zelfde sessie-id onder een andere campagne: niet oppakken
+  res = await send({ id: 'LIGHT-C-0001', campaignId: 'c9', snapshot: slim(16), heavy: false });
+  assert.equal(res.heavy, false);
+  hasNone(snapOf('LIGHT-C-0001'));
+
+  // twee pagina's met dezelfde sessie-id
+  res = await send({ id: 'LIGHT-B-0001', snapshot: slim(17), heavy: false, page: P2, key: K2 });
+  assert.equal(res.heavy, false, 'een andere pagina levert niets');
+  hasNone(snapOf('LIGHT-B-0001', P2));
+  assert.equal(snapOf('LIGHT-B-0001').world.kingdoms[0].name, 'W13', 'en blijft zelf heel');
+  r = await call('POST', '/v1/ingest', { auth: K2, body: upload({ page: P, viewHash: viewHash(P, PASS), heavy: false }) });
+  assert.equal(r.status, 403, 'verkeerde sleutel blijft geweigerd');
+
+  // state, campagne en deellink geven de samengevoegde sessie
+  sqlite.exec(`UPDATE sessions SET updated_at = updated_at - 100 WHERE page_id = '${P}'`); // anders gelijkspel binnen één seconde
+  await send({ id: 'LIGHT-B-0001', snapshot: slim(18), heavy: false });
+  const tok = (await call('POST', '/v1/login', { body: { page: P, password: PASS }, ip: '7.7.7.7' })).data.token;
+  const link = (await call('POST', '/v1/share', { auth: tok })).data.token;
+  for (const path of ['/v1/state', '/v1/state?campaign=c1', '/v1/session?id=LIGHT-B-0001']) {
+    for (const res2 of [await call('GET', path, { auth: tok }), await call('GET', path.replace('/v1/', `/v1/shared/${link}/`))]) {
+      const snap = res2.data.data.snapshot;
+      assert.deepEqual([snap.key.day, snap.world.kingdoms[0].name, snap.relations.lords[0].name], [18, 'W13', 'Lord13'], path);
+    }
+  }
+  await call('DELETE', '/v1/page', { auth: tok });
+  sqlite.exec(`DELETE FROM sessions WHERE page_id = '${P2}'`);
+  sqlite.exec(`DELETE FROM pages WHERE id = '${P2}'`);
+}
+// kaartcoordinaten: |waarde| <= 100000, anders valt het veld weg (bij places de hele plek)
+{
+  const at = (x, y) => ({ id: 'a', name: 'A', type: 'town', x, y });
+  st = await ingestAt({ snapshot: { key: { day: 2 }, party: { troops: 1, x: 100000, y: -100001 },
+    world: { places: [at(100000, -100000), at(100000.01, 0), at(0, -1e300), at(1e300, 0)],
+      clans: [{ id: 'a', x: -100000, y: 100000 }, { id: 'b', x: 100001, y: 1e300 }],
+      trade: { towns: [{ id: 't', x: 100000, y: -100000 }, { id: 'u', x: -100000.5, y: 1e300 }] } } } });
+  assert.deepEqual(st.data.snapshot.party, { troops: 1, x: 100000 });
+  assert.deepEqual(st.data.snapshot.world.places, [at(100000, -100000)]);
+  assert.deepEqual(st.data.snapshot.world.clans, [{ id: 'a', x: -100000, y: 100000 }, { id: 'b' }]);
+  assert.deepEqual(st.data.snapshot.world.trade.towns, [{ id: 't', x: 100000, y: -100000 }, { id: 'u' }]);
+}
+
+// --- te diep geneste JSON en te grote opgeslagen data
+{
+  const P = 'VVVVVVVVVVVVVVVV', K = 'V'.repeat(40), SID = 'LIMIT-0001';
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
+  const body = (over = {}, session = {}) => upload({ page: P, viewHash: viewHash(P, PASS), session: { ...upload().session, id: SID, events: [], ...session }, snapshot: { key: { day: 1 } }, ...over });
+  const post = (b) => call('POST', '/v1/ingest', { auth: K, body: b });
+  const forget = () => sqlite.prepare('UPDATE pages SET last_upload_at = 0 WHERE id = ?').run(P);
+  const send = async (b) => { forget(); return post(b); };
+  const stored = () => sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(P, SID).data;
+  const writes = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
+  // n lijsten in elkaar, als tekst: JSON.stringify kan 100.000 niveaus niet aan
+  const nest = (n) => '['.repeat(n) + ']'.repeat(n);
+  const withRaw = (b, raw) => JSON.stringify(b).replace('"@@"', () => raw);
+  const places = {
+    // [waar, hoeveel niveaus er al boven zitten (data = 1), bouwer]
+    'onbekend snapshotveld': [2, (raw) => withRaw(body({ snapshot: { x: '@@' } }), raw)],
+    'sleutel die op een prototype lijkt': [2, (raw) => withRaw(body({ snapshot: { toString: '@@' } }), raw)],
+    '__proto__': [2, (raw) => withRaw(body({ snapshot: { zz: '@@' } }), raw).replace('"zz"', '"__proto__"')],
+    'clan': [3, (raw) => withRaw(body({ snapshot: { clan: { extra: '@@' } } }), raw)],
+    'fiefs': [4, (raw) => withRaw(body({ snapshot: { fiefs: [{ extra: '@@' }] } }), raw)],
+    'party': [3, (raw) => withRaw(body({ snapshot: { party: { roster: '@@' } } }), raw)],
+    'session.start': [2, (raw) => withRaw(body({}, { start: '@@' }), raw)],
+    'session.events': [3, (raw) => withRaw(body({}, { events: ['@@'] }), raw)],
+    'session.series': [3, (raw) => withRaw(body({}, { series: ['@@'] }), raw)],
+  };
+  assert.equal((await send(body())).status, 200);
+  for (const [name, [above, make]] of Object.entries(places)) {
+    const clean = stored();
+    for (const n of [33 - above, 1100, 100000]) {
+      const res = await send(make(nest(n)));
+      assert.equal(res.status, 400, `${name}: ${n} niveaus te diep`);
+      assert.equal(res.data.error, 'te diep geneste JSON');
+    }
+    assert.equal(stored(), clean, `${name}: niets opgeslagen`);
+    assert.equal((await send(make(nest(32 - above)))).status, 200, `${name}: precies 32 niveaus mag`);
+    assert.equal((await send(body())).status, 200, `${name}: daarna gaat alles gewoon door`);
+  }
+
+  // een late weigering laat de rem lopen: 1 rij, en de volgende poging stopt bij 429
+  assert.equal((await send(body())).status, 200);
+  sqlite.prepare('UPDATE sessions SET updated_at = 1000 WHERE page_id = ?').run(P);
+  forget();
+  let w = writes();
+  r = await post(withRaw(body({ snapshot: { x: '@@' } }), nest(1100)));
+  assert.equal(r.status, 400);
+  assert.equal(writes() - w, 1, 'alleen last_upload_at');
+  w = writes();
+  r = await post(withRaw(body({ snapshot: { x: '@@' } }), nest(1100)));
+  assert.equal(r.status, 429, 'direct herhalen wordt geremd');
+  assert.equal(writes() - w, 0);
+  const tok = (await call('POST', '/v1/login', { body: { page: P, password: PASS }, ip: '8.8.8.8' })).data.token;
+  assert.equal((await call('GET', '/v1/state', { auth: tok })).data.lastUploadAt, 1000, 'de site ziet de tijd van de data, niet van de geweigerde upload');
+
+  // grootte: 1e20 is 4 tekens in de invoer en 21 bij het opslaan; é is 1 teken en 2 bytes
+  const MAX = 560 * 1024;
+  const bytes = () => Buffer.byteLength(stored());
+  const pad = (n, fill, lang) => withRaw(body({ snapshot: { big: '@@', pad: fill.repeat(lang) } }), '[' + Array(n).fill('1e20').join(',') + ']');
+  for (const fill of ['a', 'é']) {
+    assert.equal((await send(pad(20000, fill, 0))).status, 200);
+    const step = Buffer.byteLength(fill);
+    let lang = Math.floor((MAX - bytes()) / step);
+    assert.equal((await send(pad(20000, fill, lang))).status, 200, `net onder de grens (${fill})`);
+    assert.ok(bytes() <= MAX && bytes() > MAX - step, `${bytes()} bytes opgeslagen`);
+    const clean = stored();
+    assert.ok(Buffer.byteLength(pad(20000, fill, lang + 1)) < 400 * 1024, 'invoer ruim binnen MAX_BODY');
+    r = await send(pad(20000, fill, lang + 1));
+    assert.equal(r.status, 413, `net erboven (${fill})`);
+    assert.equal(stored(), clean, 'niets opgeslagen');
+    w = writes();
+    assert.equal((await post(pad(20000, fill, lang + 1))).status, 429, 'ook na 413 loopt de rem');
+    assert.equal(writes() - w, 0);
+  }
+  // kapotte UTF-8: elke byte wordt bij het opslaan 3 bytes
+  const bad = Buffer.from(JSON.stringify(body({ snapshot: { pad: '~'.repeat(200000) } })));
+  for (let i = 0; i < bad.length; i++) if (bad[i] === 126) bad[i] = 255;
+  assert.equal((await send(bad)).status, 413, 'kapotte UTF-8 telt in bytes van de opslag');
+  // een upload op de grens van de mod (480 kB) past ruim
+  assert.equal((await send(body({ snapshot: { pad: 'é'.repeat(239 * 1024) } }))).status, 413, 'ongecomprimeerd boven MAX_BODY');
+  forget();
+  r = await call('POST', '/v1/ingest', { auth: K, headers: GZ, body: gzipSync(JSON.stringify(body({ snapshot: { pad: 'é'.repeat(239 * 1024) } }))) });
+  assert.equal(r.status, 200, '480 kB (limiet van de mod) past');
+  assert.ok(bytes() < 480 * 1024);
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+  sqlite.prepare('DELETE FROM pages WHERE id = ?').run(P);
+}
+
 st = await ingestAt({});
 
 // --- portret van de hoofdheld
