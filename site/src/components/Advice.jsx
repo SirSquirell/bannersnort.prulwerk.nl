@@ -6,6 +6,7 @@ import Stack from '@mui/material/Stack';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import ShowAll from './ShowAll.jsx';
+import AddToPlan from './AddToPlan.jsx';
 import { SectionCard, NUM } from './bits.jsx';
 import { GoIcon } from './icons.js';
 import { useApp } from '../context.js';
@@ -15,7 +16,7 @@ import { T } from '../text.js';
 function AdviceRow({ t, nr, first }) {
   const { snap, open } = useApp();
   const go = canOpen(snap, t.go) ? t.go : null;
-  const row = { px: 2, py: nr ? 1.25 : 1, borderTop: first ? 0 : 1, borderColor: 'divider', width: '100%', display: 'flex', alignItems: nr ? 'flex-start' : 'center', gap: 1.5, textAlign: 'left' };
+  const row = { pl: 2, pr: t.plan ? 0.5 : 2, py: nr ? 1.25 : 1, flex: 1, minWidth: 0, display: 'flex', alignItems: nr ? 'flex-start' : 'center', gap: 1.5, textAlign: 'left' };
   const body = (
     <>
       {nr ? <Typography variant="body2" component="span" sx={{ ...NUM, fontWeight: 500, color: 'primary.main', minWidth: 20 }}>{nr}.</Typography> : null}
@@ -26,12 +27,20 @@ function AdviceRow({ t, nr, first }) {
       {go ? <GoIcon sx={{ fontSize: 20, color: 'text.secondary', alignSelf: 'center' }} aria-hidden="true" /> : null}
     </>
   );
-  if (!go) return <Box sx={row}>{body}</Box>;
+  return (
+    <Box sx={{ display: 'flex', borderTop: first ? 0 : 1, borderColor: 'divider' }}>
+      {go ? <GoButton go={go} open={open} sx={row}>{body}</GoButton> : <Box sx={row}>{body}</Box>}
+      {t.plan ? <AddToPlan plan={{ text: t.plan }} sx={{ mr: 0.5, alignSelf: 'center' }} /> : null}
+    </Box>
+  );
+}
+
+function GoButton({ go, open, sx, children }) {
   return (
     <ButtonBase onClick={() => open(go)} sx={(th) => ({
-      ...row, minHeight: 44, '&:hover': { bgcolor: 'action.hover' },
+      ...sx, minHeight: 44, '&:hover': { bgcolor: 'action.hover' },
       '&.Mui-focusVisible': { outline: `2px solid ${th.palette.primary.main}`, outlineOffset: -3 },
-    })}>{body}</ButtonBase>
+    })}>{children}</ButtonBase>
   );
 }
 

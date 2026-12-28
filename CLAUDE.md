@@ -115,6 +115,9 @@ en per speler `config.json` op hun eigen pc.
   verzoek opnieuw meten via de GraphQL-API van Cloudflare. Meet lokaal altijd koud (nieuw proces per meting).
 - **Fief doctor en Your vassals** (28 december): `site/src/doctor.js` en `vassals.js`, één berekening voor tab, dialoog,
   advies en briefing. Posten herkennen op getal of eigennaam, want de namen komen vertaald uit het spel.
+- **Planlijst, Welcome back, beginscherm** (28 december): plannen zijn de regels `- [ ]` onderaan de bestaande notities
+  (`site/src/plan.js`). Bewaren gaat altijd via `useNotes.js`: eerst opnieuw ophalen, dan de wijziging toepassen. Nooit
+  rechtstreeks `putNotes` aanroepen. Welcome back (`welcome.js`) komt vanaf 6 uur na de laatste upload.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

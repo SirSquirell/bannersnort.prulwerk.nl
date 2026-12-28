@@ -7,12 +7,13 @@ iets gebouwd is en waarom. Volgorde is van belang: per ronde komt er iets af dat
 Meetlat voor elk idee: helpt het je binnen tien seconden beslissen wat je nu in het spel doet, of wil je
 het na het spelen teruglezen? Zo niet, dan komt het er niet in.
 
-## Loopt nu: minder rekentijd (mod 0.8.1 en dienst)
+## Klaar op 28 december
 
-Een upload kost de dienst 14 tot 87 ms, het gratis plan staat 10 ms toe. De mod stuurt de grote blokken
-nog eens per 10 minuten. Dit gaat voor alles, want zonder ruimte in de dienst kan er geen data bij.
+- **Minder rekentijd** (mod 0.8.1 en dienst): uitgerold, nog niet in het spel gedraaid. Een upload kostte de dienst 14 tot
+  87 ms, het gratis plan staat 10 ms toe. De mod stuurt de grote blokken nog eens per 10 minuten.
+- **Ronde 5**, alle zes de punten. Hoe het gebouwd is staat in `plan.md`.
 
-## Ronde 5: beter maken wat er is (geen nieuwe mod nodig)
+## Ronde 5: beter maken wat er is (klaar)
 
 | # | Wat | Waarom, met wat er nu te zien is | Klaar als |
 |---|---|---|---|

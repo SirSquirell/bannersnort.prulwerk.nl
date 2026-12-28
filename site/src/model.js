@@ -4,7 +4,7 @@ import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
 import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, governorPlan } from './companions.js';
-import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice } from './doctor.js';
+import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice, doctorSteps } from './doctor.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
 
@@ -547,7 +547,7 @@ export function loyaltyAdvice(snap) {
   for (const f of list) {
     const d = fiefDoctor(snap, f, plan);
     const text = d && doctorAdvice(d);
-    if (text) return { text, basis: T.advice.basisLoyalty, fief: f, go: governorPlace(arr(snap.fiefs).indexOf(f)) };
+    if (text) return { text, plan: doctorSteps(d).map((s) => s.plan).find(Boolean), basis: T.advice.basisLoyalty, fief: f, go: governorPlace(arr(snap.fiefs).indexOf(f)) };
   }
   return null;
 }
@@ -566,14 +566,20 @@ function warAdvice(snap, voter) {
   const bits = (e) => A.warBits(n(e.strength), e.fiefs === null ? null : plural(e.fiefs, 'fief'), e.armies === null ? null : A.armies(e.armies, n(e.armies)));
   const count = A.enemies(ei.known.length, n(ei.known.length));
   let text = null;
-  if (strong && weak && weak !== strong) text = A.warBoth(strong.name, n(strong.strength), weak.name, bits(weak), count, n(ei.total), n(ei.own));
-  else if (strong) text = A.warPeace(strong.name, n(strong.strength), count, n(ei.total), n(ei.own));
-  else if (weak) {
+  let plan = null;
+  if (strong && weak && weak !== strong) {
+    plan = todo().peaceAndTarget(strong.name, weak.name);
+    text = A.warBoth(strong.name, n(strong.strength), weak.name, bits(weak), count, n(ei.total), n(ei.own));
+  } else if (strong) {
+    plan = todo().peace(strong.name);
+    text = A.warPeace(strong.name, n(strong.strength), count, n(ei.total), n(ei.own));
+  } else if (weak) {
     const others = ei.enemies.filter((e) => e !== weak);
     const kind = !others.length ? 'only' : others.some((e) => e.strength === null) ? 'weaker' : others.some((e) => e.strength < weak.strength) ? 'weakestFiefs' : 'weakest';
+    plan = todo().target(weak.name);
     text = A.warTarget(weak.name, A.warKind[kind], bits(weak), n(ei.own));
   }
-  return text ? { text, basis: A.basisWar, go: { page: 'realm', part: 'war' } } : null;
+  return text ? { text, plan, basis: A.basisWar, go: { page: 'realm', part: 'war' } } : null;
 }
 
 // Meer parties: vrije plaatsen, een positief saldo en goud plus bank voor minstens PARTY_RESERVE_DAYS dagen
@@ -601,7 +607,7 @@ function partyAdvice(snap) {
     const k = Math.min(need, c.companionLimit - c.companions);
     parts.push(A.partyRecruit(k, n(k), n(c.companions), n(c.companionLimit)));
   }
-  return { text: parts.join(' '), basis: A.basisParties };
+  return { text: parts.join(' '), plan: todo().parties, basis: A.basisParties };
 }
 
 // Handelsroute (tab Trade): alleen als de winst groter is dan een week loon van je party.
@@ -615,7 +621,7 @@ function routeAdvice(snap) {
   const many = r.stages.length > 1;
   const cargo = r.stages.some((p) => p.sellA.length || p.sellB.some((l) => l.cargo));
   const text = first.sellTown || many ? A.route(first.buyTown, first.sellTown, n(r.gain), days, many ? n(r.stages.length) : null, cargo) : A.routeSell(first.buyTown, n(r.gain));
-  return { text, basis: A.basisRoute, go: { page: 'trade', part: 'route' } };
+  return { text, plan: todo().trade(first.buyTown, first.sellTown), basis: A.basisRoute, go: { page: 'trade', part: 'route' } };
 }
 
 // Toernooi: in de stad waar je bent, of binnen TOURNAMENT_DAYS dagen rijden (hemelsbreed, zoals de route).
@@ -641,10 +647,12 @@ function tournamentAdvice(snap) {
   const A = T.advice;
   const prize = near.t.prize ? A.prize(near.t.prize, near.t.prizeValue ? n(near.t.prizeValue) : null) : null;
   const text = near.d === 0 ? A.tournamentHere(near.t.town, prize) : A.tournamentNear(near.t.town, plural(Math.max(1, Math.round(near.d)), 'day'), prize);
-  return { text, basis: A.basisTournament, go: { page: 'trade', part: 'towns' } };
+  return { text, plan: todo().tournament(near.t.town), basis: A.basisTournament, go: { page: 'trade', part: 'towns' } };
 }
 
 const joinNames = (list) => list.join(', ');
+// Naast de tekst heeft elk advies een `plan`: dezelfde stap in een paar woorden zonder getallen, voor de knop "Add to plan" (plan.js).
+const todo = () => T.plans.todo;
 
 // Hooguit MAX_ADVICE stappen om je positie te verbeteren, op volgorde van belang. Rekenregels op de
 // data; een regel zonder de data die hij nodig heeft valt stil weg. `go` staat er alleen als de site ergens meer
@@ -669,12 +677,12 @@ export function advice(snap) {
   if (cv && cv.own.length) {
     const list = cv.own.slice(0, 2).map((r) => T.advice.captiveItem(r.name, heldText(r), isNum(r.ransom) ? n(r.ransom) : null));
     if (cv.own.length > 2) list.push(T.advice.captiveMore(n(cv.own.length - 2)));
-    out.push({ text: T.advice.captive(joinNames(list)), basis: T.advice.basisCaptive, go: { page: 'realm', part: 'war', focus: 'card-captives' } });
+    out.push({ text: T.advice.captive(joinNames(list)), plan: todo().captives(joinNames(cv.own.slice(0, 3).map((r) => r.name))), basis: T.advice.basisCaptive, go: { page: 'realm', part: 'war', focus: 'card-captives' } });
   }
 
   // 2. Openstaande besluiten.
   const decisions = strs(snap.decisions);
-  if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
+  if (voter && decisions.length) out.push({ text: T.advice.decisions(joinNames(decisions.slice(0, 3))), plan: todo().decisions(joinNames(decisions.slice(0, 3))), basis: T.advice.basisDecisions });
 
   // 3. Het leengoed met de laagste loyaliteit: de grootste post, een tip en wat elders helpt.
   push(loyaltyAdvice(snap));
@@ -693,7 +701,7 @@ export function advice(snap) {
       let text;
       if (isNum(inf.cost) && isNum(inf.have)) text = inf.have >= inf.cost ? T.advice.abolish(bad.name, n(inf.cost), n(inf.have)) : T.advice.abolishShort(bad.name, n(inf.cost), n(inf.have));
       else text = T.advice.abolishNoCost(bad.name);
-      out.push({ text, basis: T.advice.basisPolicy(bad.rating.why), go: { page: 'realm', part: 'policies' } });
+      out.push({ text, plan: todo().abolish(bad.name), basis: T.advice.basisPolicy(bad.rating.why), go: { page: 'realm', part: 'policies' } });
     }
   }
 
@@ -702,9 +710,8 @@ export function advice(snap) {
     const unhappy = arr(world.clans)
       .filter((x) => myKid && x.kingdomId === myKid && !yes(x.isPlayer) && !yes(x.isMercenary) && relationToRuler(x) < 0)
       .sort((a, b) => relationToRuler(a) - relationToRuler(b))
-      .slice(0, 3)
-      .map((x) => `${txt(x.name)} (${signed(relationToRuler(x))})`);
-    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy, go: { page: 'realm', part: 'clans', focus: 'card-vassals' } });
+      .slice(0, 3);
+    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy.map((x) => `${txt(x.name)} (${signed(relationToRuler(x))})`))), plan: todo().relations(joinNames(unhappy.map((x) => txt(x.name)))), basis: T.advice.basisUnhappy, go: { page: 'realm', part: 'clans', focus: 'card-vassals' } });
   }
 
   // 8. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.
@@ -712,9 +719,8 @@ export function advice(snap) {
     const cold = arr(rel.lords)
       .filter((x) => yes(x.isClanLeader) && inMyKingdom(x) && isNum(x.relation) && x.relation < 0)
       .sort((a, b) => a.relation - b.relation)
-      .slice(0, 3)
-      .map((x) => `${txt(x.name)} (${signed(x.relation)})`);
-    if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold)), basis: T.advice.basisBefriend, go: { page: 'realm', part: 'clans' } });
+      .slice(0, 3);
+    if (cold.length) out.push({ text: T.advice.befriend(joinNames(cold.map((x) => `${txt(x.name)} (${signed(x.relation)})`))), plan: todo().relations(joinNames(cold.map((x) => txt(x.name)))), basis: T.advice.basisBefriend, go: { page: 'realm', part: 'clans' } });
   }
 
   // 9. Een winstgevende handelsroute en 10. een toernooi dichtbij (mod a0.3 en a0.5).
@@ -725,12 +731,12 @@ export function advice(snap) {
   const mate = marriagePick(snap);
   if (mate) {
     const who = T.advice.marriageWho(str(mate.clan), str(mate.kingdom), n(mate.tier), mate.relation === null ? null : signed(mate.relation));
-    out.push({ text: T.advice.marriage(mate.name, who), basis: T.advice.basisMarriage, go: { page: 'realm', part: 'people', focus: 'card-marriage' } });
+    out.push({ text: T.advice.marriage(mate.name, who), plan: todo().marriage(mate.name), basis: T.advice.basisMarriage, go: { page: 'realm', part: 'people', focus: 'card-marriage' } });
   }
 
   // 12. Een vrij werkplaatsslot en een werkplaats die te koop staat.
   const shop = workshopPick(snap);
-  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), basis: T.advice.basisWorkshop, go: { page: 'trade', part: 'towns', focus: 'card-towns' } });
+  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), plan: todo().workshop(shop.type, shop.town), basis: T.advice.basisWorkshop, go: { page: 'trade', part: 'towns', focus: 'card-towns' } });
 
   // 13. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
   //     Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).
@@ -747,7 +753,7 @@ export function advice(snap) {
     if (checks.length) {
       const missing = checks.filter(([need, have]) => have < need).map(([need, have, f]) => f(n(have), n(need)));
       const text = missing.length ? T.advice.ownKingdom(joinNames(missing)) : role === 'vassal' ? T.advice.canFoundVassal : T.advice.canFound;
-      out.push({ text, basis: T.advice.basisRules });
+      out.push({ text, plan: todo().kingdom, basis: T.advice.basisRules });
     }
   }
 
@@ -756,15 +762,14 @@ export function advice(snap) {
     const best = arr(rel.lords)
       .filter((x) => yes(x.isRuler) && isNum(x.relation) && x.relation > 0 && str(x.kingdom) && !(role === 'mercenary' && inMyKingdom(x)))
       .sort((a, b) => b.relation - a.relation)
-      .slice(0, 2)
-      .map((x) => T.advice.rulerItem(txt(x.name), x.kingdom, signed(x.relation)));
-    if (best.length) out.push({ text: T.advice.rulers(joinNames(best)), basis: T.advice.basisRulers });
+      .slice(0, 2);
+    if (best.length) out.push({ text: T.advice.rulers(joinNames(best.map((x) => T.advice.rulerItem(txt(x.name), x.kingdom, signed(x.relation))))), plan: todo().join(joinNames(best.map((x) => x.kingdom))), basis: T.advice.basisRulers });
   }
 
   // 15. Een goed beleid voorstellen als je de invloed hebt.
   if (voter && pv && isNum(inf.cost) && isNum(inf.have) && inf.have >= inf.cost) {
     const good = pv.worth[0];
-    if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), basis: T.advice.basisPropose(good.rating.why), go: { page: 'realm', part: 'policies' } });
+    if (good) out.push({ text: T.advice.propose(good.name, n(inf.cost), n(inf.have)), plan: todo().propose(good.name), basis: T.advice.basisPropose(good.rating.why), go: { page: 'realm', part: 'policies' } });
   }
 
   // Zes (15 december, regisseur): meer leest niemand. Wat daarna komt valt weg; de volgorde is die van belang.

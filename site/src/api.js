@@ -68,6 +68,7 @@ export async function api(path, opts = {}) {
       method: opts.method || 'GET',
       headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: opts.timeout ? AbortSignal.timeout(opts.timeout) : undefined,
     });
   } catch {
     throw new ApiError(0, errorText(0));
@@ -96,8 +97,10 @@ export const getState = () => api('/v1/state');
 export const getCampaignState = (id) => api('/v1/state?campaign=' + encodeURIComponent(id));
 export const getSession = (id) => api('/v1/session?id=' + encodeURIComponent(id));
 export const getSessions = () => api('/v1/sessions');
-export const getNotes = () => api('/v1/notes');
-export const putNotes = (notes) => api('/v1/notes', { method: 'PUT', body: { notes } });
+// Met een tijdslimiet: zonder antwoord moet de speler zien dat het niet bewaard is (useNotes.js).
+const NOTES_TIMEOUT = 20000;
+export const getNotes = () => api('/v1/notes', { timeout: NOTES_TIMEOUT });
+export const putNotes = (notes) => api('/v1/notes', { method: 'PUT', body: { notes }, timeout: NOTES_TIMEOUT });
 // Wist de pagina met alle sessies en notities. In de demo wordt dit nooit aangeroepen.
 export const deletePage = () => api('/v1/page', { method: 'DELETE' });
 export const login = (page, password) => api('/v1/login', { method: 'POST', noAuth: true, body: { page, password } });

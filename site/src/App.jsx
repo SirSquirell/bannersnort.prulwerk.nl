@@ -12,7 +12,7 @@ import Fade from '@mui/material/Fade';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { AppCtx } from './context.js';
 import {
-  DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, putNotes, deletePage, portraitUrl,
+  DEMO, store, setOnExpired, AuthError, messageOf, getState, getCampaignState, getSession, getSessions, getNotes, deletePage, portraitUrl,
 } from './api.js';
 import { KITS, kitFromColors, pickLook, buildTheme, safeHex } from './theme/index.js';
 import { loadDisplayFont } from './theme/fonts.js';
@@ -20,8 +20,10 @@ import { T } from './text.js';
 import { obj, arr, txt, n, shortDate } from './format.js';
 import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
 import { useRefresh } from './refresh.js';
+import { useNotes } from './useNotes.js';
+import { planItems, onPlan, addPlan, tickPlan, clearPlans, saveText, mergeText, planText, gameDate } from './plan.js';
 import { openPart, arriveAt } from './navigate.js';
-import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer } from './components/Shell.jsx';
+import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer, Notice } from './components/Shell.jsx';
 import DeletePageDialog from './components/DeletePageDialog.jsx';
 import { displaySx } from './components/bits.jsx';
 import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
@@ -108,9 +110,11 @@ export default function App() {
   // portrait: de data:-URL van het portret, of null (zie portraitUrl in api.js).
   const [camp, setCamp] = useState({ data: null, lastUploadAt: 0, portrait: null });
   const [sessionData, setSessionData] = useState({});
-  const [notes, setNotes] = useState('');
-  // Getypte, nog niet bewaarde notities: een melding op Plans brengt je naar een andere tab, en dan mogen ze niet weg zijn.
+  const { notes, saving, change: changeNotes, reset: resetNotes } = useNotes();
+  // Getypte, nog niet bewaarde notities: { base, text, page }, met in base de tekst waar de speler vanaf typte. Ze blijven staan
+  // op een andere tab en na een verlopen login, zolang het dezelfde pagina is.
   const draft = useRef(null);
+  const [notice, setNotice] = useState(null); // { text, bad }: korte melding onder in beeld
   const [loadingAll, setLoadingAll] = useState(false);
   const [loadError, setLoadError] = useState('');
   // Campagne wisselen: de shell blijft staan, alleen de inhoud wacht (switching) en komt daarna
@@ -198,17 +202,19 @@ export default function App() {
       setSessions(list);
       latestRef.current = obj(await pState);
       const nt = await pNotes;
-      setNotes(typeof nt.notes === 'string' ? nt.notes : '');
-      draft.current = null;
+      resetNotes(typeof nt.notes === 'string' ? nt.notes : '');
+      if (draft.current && draft.current.page !== store.get('bs.page')) draft.current = null;
       await showCampaign(chosen);
     } catch (e) {
       fail(e);
     }
-  }, [showCampaign, applyLook]);
+  }, [showCampaign, applyLook, resetNotes]);
 
   useEffect(() => {
     setOnExpired(() => {
       runRef.current += 1;
+      resetNotes();
+      setNotice(null);
       setLoginMessage(T.home.expired);
       setLoginNotice('');
       setDeleteOpen(false);
@@ -218,11 +224,15 @@ export default function App() {
     if (phase === 'loading') start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Wat een ander scherm bij de notities bewaarde. Stil: lukt het niet, dan blijft staan wat er staat.
+  const reloadNotes = useCallback(() => { changeNotes((t) => t, true).catch(() => {}); }, [changeNotes]);
+
   // Verversen (refresh.js): eerst alleen /v1/state. Pas bij een nieuwere upload ook de sessielijst, en dan alles in
   // één keer verwerken. Tab, onderdeel, scrollpositie, dialogen, filters en getypte notities staan in de tabs zelf en
   // blijven dus staan. Lukt een van de verzoeken niet, dan verandert er niets en komt de volgende ronde erop terug.
   const refresh = async () => {
     if (switchingRef.current) return;
+    if (page === 'plans') reloadNotes();
     const run = runRef.current;
     const stale = () => run !== runRef.current || switchingRef.current;
     const latest = obj(await getState());
@@ -294,14 +304,15 @@ export default function App() {
     setLoadingAll(false);
   }, [campSessions, loadSession, loadingAll]);
 
-  const saveNotes = async (text) => { await putNotes(text); setNotes(text); };
 
-  const signOut = (notice = '') => {
+  const signOut = (message = '') => {
     runRef.current += 1;
+    resetNotes();
     draft.current = null;
+    setNotice(null);
     store.del('bs.token');
     setLoginMessage('');
-    setLoginNotice(notice);
+    setLoginNotice(message);
     setDeleteOpen(false);
     setLook(GENERIC);
     setSessions([]);
@@ -313,6 +324,7 @@ export default function App() {
   const removePage = async () => {
     await deletePage();
     store.del(campaignStoreKey());
+    store.del('bs.welcome');
     signOut(T.deletePage.done);
   };
 
@@ -340,11 +352,43 @@ export default function App() {
     document.documentElement.lang = T.lang;
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
-    meta.setAttribute('content', mode === 'dark' ? theme.palette.background.paper : theme.palette.background.default);
-  }, [theme, mode]);
+    // Als app op het beginscherm kleurt dit de statusbalk: op de telefoon net als de kopbalk.
+    const bar = mode === 'dark' || (mobile && phase === 'ready') ? 'paper' : 'default';
+    meta.setAttribute('content', theme.palette.background[bar]);
+  }, [theme, mode, mobile, phase]);
 
   const snap = obj(obj(camp.data).snapshot);
   const clanName = txt(obj(snap.clan).name, '');
+
+  // De planlijst (plan.js). Met meer dan één campagne staat de clan bij elk plan: de notities gelden voor de hele pagina.
+  const planClan = campaigns.length > 1 ? clanName : '';
+  const items = useMemo(() => planItems(notes), [notes]);
+  const planDone = (promise, text) => promise.then(
+    () => { if (text) setNotice({ text }); },
+    (e) => { if (!(e instanceof AuthError)) setNotice({ text: T.plans.notSaved(messageOf(e)), bad: true }); },
+  );
+  const plans = {
+    items,
+    saving,
+    shared: Boolean(planClan),
+    open: items.filter((x) => !x.done).length,
+    has: (plan) => onPlan(items, plan, planClan),
+    add: (plan) => planDone(changeNotes((t) => addPlan(t, plan, planClan, gameDate(snap))), T.plans.added),
+    tick: (text, done) => planDone(changeNotes((t) => tickPlan(t, text, done))),
+    clear: (texts) => planDone(changeNotes((t) => clearPlans(t, texts))),
+    reload: reloadNotes,
+  };
+  // Bewaart het tekstvak. Wat er tijdens het bewaren bij getypt werd, gaat door op de bewaarde tekst.
+  const saveNotes = async (sent) => {
+    let result;
+    const saved = planText(await changeNotes((t) => {
+      result = saveText(t, sent.base, sent.text);
+      return result.notes;
+    }));
+    const now = draft.current;
+    if (now) draft.current = now.text === sent.text ? null : { ...now, base: saved, text: mergeText(sent.text, now.text, saved).text };
+    return result;
+  };
   useEffect(() => {
     document.title = phase === 'ready' && clanName ? `${clanName} · ${T.home.title}` : T.home.title;
   }, [phase, clanName]);
@@ -384,7 +428,7 @@ export default function App() {
     const Tab = TABS[page];
     const ctx = {
       snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
-      notes, draft, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
+      notes, draft, saveNotes, plans, lastUploadAt: camp.lastUploadAt, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
     };
     const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
     content = (
@@ -397,7 +441,7 @@ export default function App() {
               component="main"
               aria-busy={switching || undefined}
               sx={{
-                p: { xs: 2, md: 3 }, pb: { xs: 11, md: 4 }, maxWidth: 1640, width: '100%', mx: 'auto', outline: 0,
+                p: { xs: 2, md: 3 }, pb: { xs: 'calc(88px + env(safe-area-inset-bottom))', md: 4 }, maxWidth: 1640, width: '100%', mx: 'auto', outline: 0,
                 opacity: switching ? 0.4 : 1,
                 pointerEvents: switching ? 'none' : undefined,
                 transition: (t) => t.transitions.create('opacity', { duration: t.transitions.duration.leavingScreen, easing: t.transitions.easing.easeOut }),
@@ -418,6 +462,7 @@ export default function App() {
           </Box>
         </Box>
         {mobile ? <PhoneNav page={page} go={go} snap={snap} lastUploadAt={camp.lastUploadAt} onSignOut={DEMO ? null : () => signOut()} onDelete={() => setDeleteOpen(true)} campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} /> : null}
+        <Notice notice={notice} onClose={() => setNotice(null)} mobile={mobile} />
       </AppCtx.Provider>
     );
   }

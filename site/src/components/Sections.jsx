@@ -98,7 +98,7 @@ export default function Sections({ id, label, sections }) {
       <Box ref={tabsRef} data-sticky sx={{
         position: 'sticky', top, zIndex: 5, bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider',
         // Een liggende telefoon heeft de hoogte niet over.
-        '@media (max-height: 480px)': { position: 'relative' },
+        '@media (max-height: 480px)': { position: 'relative', top: 'auto' },
       }}>
         <Tabs value={active.key} onChange={pick} aria-label={label} variant="scrollable" scrollButtons={false}
           TabIndicatorProps={{ sx: { transition: 'none' } }}>

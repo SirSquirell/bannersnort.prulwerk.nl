@@ -107,6 +107,8 @@ export function buildTheme(kit, mode = 'dark', opts = {}) {
         styleOverrides: {
           html: { colorScheme: mode },
           body: { fontVariantNumeric: 'normal' },
+          // Een liggende telefoon met een inkeping (viewport-fit=cover in index.html).
+          '#root': { paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' },
           // Waar een melding of advies je heen brengt (navigate.js).
           '[data-arrived]:focus': { outline: `2px solid ${T.primary}`, outlineOffset: 2 },
           // Minder beweging als de bezoeker daarom vraagt. De laadcirkel blijft draaien: dat is status.
@@ -201,7 +203,12 @@ export function buildTheme(kit, mode = 'dark', opts = {}) {
       MuiTooltip: {
         styleOverrides: { tooltip: { backgroundColor: T.text.primary, color: T.bg.paper, fontSize: '0.75rem' } },
       },
-      MuiDialog: { styleOverrides: { paper: { backgroundColor: T.bg.paper } } },
+      MuiDialog: {
+        styleOverrides: {
+          paper: { backgroundColor: T.bg.paper },
+          paperFullScreen: { padding: 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' },
+        },
+      },
     },
   });
 

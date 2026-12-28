@@ -69,6 +69,9 @@ export function leaderOf(leader, clan) {
   return plain(leader).includes(plain(clan)) ? leader : T.recruit.leaderOf(leader, clan);
 }
 
+// Voor de planlijst (plan.js): met wie je praat, en waar die nu is als momentopname.
+export const talkPlan = (c) => ({ text: T.plans.todo.talk(leaderOf(c.leader, c.name)), detail: whereText(c) });
+
 // null als de kaart er niet hoort: geen vorst, geen world-blok (oude mod) of geen eigen rijk te vinden.
 export function recruitTargets(snap) {
   const s = obj(snap);

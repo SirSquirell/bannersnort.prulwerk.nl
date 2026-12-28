@@ -1,7 +1,10 @@
 // npm run check (tweede deel): kiest de site de juiste look bij elke vorm van data?
 // Ook de randgevallen: onbekende id's, id's die in een gewoon object iets anders betekenen,
 // ongeldige kleuren en oude mods zonder cultureId.
+import { existsSync, readFileSync } from 'node:fs';
 import { withTheme } from './load-theme.mjs';
+
+const PUBLIC = new URL('../public/', import.meta.url);
 
 await withTheme(async (theme) => {
   const { pickLook, KITS, IMAGES, sceneFor, ornamentFor } = theme;
@@ -47,6 +50,14 @@ await withTheme(async (theme) => {
     if (!ornamentFor(kit)) fails.push(`kit ${k}: geen ornament beschikbaar`);
     sceneFor(kit, true);
   }
+
+  // Het webmanifest kan niet uit de kits lezen: de kleuren zijn die van de algemene look in donker, en elk icoon bestaat.
+  const manifest = JSON.parse(readFileSync(new URL('manifest.webmanifest', PUBLIC), 'utf8'));
+  const page = theme.buildTokens(KITS.generic, 'dark').bg.default.toLowerCase();
+  for (const key of ['theme_color', 'background_color']) {
+    if (manifest[key] !== page) fails.push(`manifest: ${key} is ${manifest[key]}, de algemene look heeft ${page}`);
+  }
+  for (const icon of manifest.icons) if (!existsSync(new URL(icon.src, PUBLIC))) fails.push(`manifest: ${icon.src} ontbreekt`);
 
   if (fails.length) {
     console.error(`Lookkeuze: ${fails.length} fout(en):`);

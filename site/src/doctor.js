@@ -145,14 +145,18 @@ function drainTip(d, s) {
   return d.type === 'town' ? D().tipFestival : null;
 }
 
-// Elke stap als titel, wat het scheelt (effect, of null) en losse zinnen.
+// Elke stap als titel, wat het scheelt (effect, of null) en losse zinnen. plan: de stap voor de planlijst (plan.js), of null als je
+// er niets aan kunt doen (cultuur, of een post die al je leengoederen betalen).
 export function doctorSteps(d) {
   // De titel van een drain noemt de post al; bij voedsel staat de honger er nog niet in.
   const effect = (s) => (s.post && s.without !== null ? D().without(s.key === 'food' ? D().post(s.post.name, signed(s.post.value, 1)) : null, perDay(s.without), perDay(d.change)) : null);
+  const P = T.plans.todo;
+  const fief = d.fief || T.fief.fief;
   return d.steps.map((s) => {
     if (s.key === 'food') {
       return {
         key: s.key,
+        plan: P.food(fief),
         title: foodTitle(s),
         effect: effect(s),
         lines: [
@@ -162,8 +166,8 @@ export function doctorSteps(d) {
         ].filter(Boolean),
       };
     }
-    if (s.key === 'drain') return { key: s.key, title: D().drain(s.post.name, signed(s.post.value, 1)), effect: effect(s), lines: [drainTip(d, s), elsewhereText(d, s)].filter(Boolean) };
-    return { key: s.key, title: s.none ? D().noGovernor : D().betterGovernor, effect: null, lines: [governorText(s)] };
+    if (s.key === 'drain') return { key: s.key, plan: s.all || isCulture(s.post) ? null : P.drain(fief, s.post.name), title: D().drain(s.post.name, signed(s.post.value, 1)), effect: effect(s), lines: [drainTip(d, s), elsewhereText(d, s)].filter(Boolean) };
+    return { key: s.key, plan: P.governor(fief, s.who), title: s.none ? D().noGovernor : D().betterGovernor, effect: null, lines: [governorText(s)] };
   });
 }
 

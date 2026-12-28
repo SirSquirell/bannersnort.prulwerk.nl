@@ -1,5 +1,5 @@
 // De schil: menu links (breed), topbalk, onderbalk (telefoon), campagnekeuze en licht/donker.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Drawer from '@mui/material/Drawer';
@@ -19,6 +19,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Alert from '@mui/material/Alert';
+import Snackbar from '@mui/material/Snackbar';
 import Link from '@mui/material/Link';
 import BottomNavigation from '@mui/material/BottomNavigation';
 import BottomNavigationAction from '@mui/material/BottomNavigationAction';
@@ -173,7 +174,7 @@ export function NavDrawer({ page, go, snap, lastUploadAt, onSignOut, onDelete })
   return (
     // De nav is het paneel zelf: Drawer geeft `component` in deze variant niet door.
     <Drawer variant="permanent" PaperProps={{ component: 'nav', 'aria-label': T.nav.sections }}
-      sx={{ width: DRAWER, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER, boxSizing: 'border-box', borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 0 } }}>
+      sx={{ width: DRAWER, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER, left: 'env(safe-area-inset-left)', boxSizing: 'border-box', borderRight: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: 0 } }}>
       <Box sx={{ position: 'relative' }}>
         <Box sx={{ position: 'absolute', inset: 0, overflow: 'hidden' }}><Ornament tile opacity={0.07} size="64px 64px" /></Box>
         <Stack direction="row" alignItems="center" spacing={2} sx={{ position: 'relative', px: 2.5, py: 3 }}>
@@ -220,7 +221,7 @@ export function TopBar({ mobile, page, mode, setMode, lastUploadAt, tier, sub, c
   if (mobile) {
     // Eén regel: clan en tier staan op de telefoon in de band op Now.
     return (
-      <AppBar position="sticky" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', borderRadius: 0 }}>
+      <AppBar position="sticky" elevation={0} color="inherit" sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', borderRadius: 0, pt: 'env(safe-area-inset-top)' }}>
         <Toolbar sx={{ gap: 1, '&&': { minHeight: 56, height: 56, pl: 2, pr: 0.75 } }}>
           <Typography component="h1" noWrap sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.2, flex: 1, minWidth: 0 })}>{title}</Typography>
           <Freshness at={lastUploadAt} brief />
@@ -231,7 +232,7 @@ export function TopBar({ mobile, page, mode, setMode, lastUploadAt, tier, sub, c
   }
   return (
     <AppBar position="sticky" elevation={0} color="inherit"
-      sx={{ bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider', borderRadius: 0 }}>
+      sx={{ bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider', borderRadius: 0, pt: 'env(safe-area-inset-top)' }}>
       <Toolbar sx={{ gap: 3, minHeight: 72, px: { md: 3 } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography component="h1" noWrap sx={displaySx({ fontSize: '1.375rem', lineHeight: 1.2 })}>{title}</Typography>
@@ -257,7 +258,7 @@ export function PhoneNav({ page, go, snap, lastUploadAt, onSignOut, onDelete, ca
   const label = { minWidth: 0, px: 0, '& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected': { fontSize: '0.75rem', mt: 0.5 } };
   const close = () => setAnchor(null);
   return (
-    <Paper component="nav" aria-label={T.nav.sections} elevation={0} sx={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1100, borderTop: 1, borderColor: 'divider', borderRadius: 0 }}>
+    <Paper component="nav" aria-label={T.nav.sections} elevation={0} sx={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 1100, borderTop: 1, borderColor: 'divider', borderRadius: 0, pb: 'env(safe-area-inset-bottom)', pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
       <BottomNavigation showLabels value={inMore ? 'more' : page} sx={{ height: 64, bgcolor: 'background.paper' }}
         onChange={(ev, v) => { if (v === 'more') setAnchor(ev.currentTarget); else go(v); }}>
         {PRIMARY_TABS.map((k) => {
@@ -302,6 +303,23 @@ export function PhoneNav({ page, go, snap, lastUploadAt, onSignOut, onDelete, ca
         ) : null}
       </Menu>
     </Paper>
+  );
+}
+
+/* ---------------------------------------------------------------- korte melding */
+
+// notice: { text, bad } of null. Een fout blijft staan tot de speler hem sluit; "Added" gaat vanzelf weg. Boven de onderbalk.
+export function Notice({ notice, onClose, mobile }) {
+  const last = useRef(notice); // bij sluiten blijft de tekst staan tot de balk weg is
+  if (notice) last.current = notice;
+  const { text, bad } = last.current || {};
+  return (
+    <Snackbar open={Boolean(notice)} autoHideDuration={bad ? null : 2500} onClose={(e, why) => { if (why !== 'clickaway') onClose(); }}
+      sx={mobile ? { '&&': { bottom: 'calc(76px + env(safe-area-inset-bottom))' } } : { '&&': { left: DRAWER + 24 } }}>
+      <Alert severity={bad ? 'error' : 'success'} role={bad ? 'alert' : 'status'} elevation={6} onClose={bad ? onClose : undefined} closeText={T.closeLabel}>
+        {text}
+      </Alert>
+    </Snackbar>
   );
 }
 

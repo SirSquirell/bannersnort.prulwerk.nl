@@ -62,7 +62,7 @@ in `docs/ontwerp.md` is terug te zien.
 ### 3. Eerste keer in het spel — Mathijs, daarna controleur
 
 Artefact downloaden, de map `BannerSnort` in `Modules` zetten, aanvinken, een campagne laden.
-Het `Endpoint` is nog leeg, dus de mod schrijft alleen lokaal.
+De mod vraagt eerst of hij mag uploaden; zonder ja schrijft hij alleen lokaal.
 
 Klaar als: het spel start, `last-upload.json` klopt met wat het spel toont, en
 `bannersnort.log` geen weggevallen velden meldt. Wat wegvalt gaat terug naar de mod-bouwer.

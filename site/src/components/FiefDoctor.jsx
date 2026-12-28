@@ -3,6 +3,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { NUM } from './bits.jsx';
+import AddToPlan from './AddToPlan.jsx';
 import { T } from '../text.js';
 import { doctorSteps } from '../doctor.js';
 
@@ -17,11 +18,12 @@ export default function FiefDoctor({ d, level = 'h3', skip }) {
         {steps.map((s, i) => (
           <Box component="li" key={s.key} sx={{ display: 'flex', gap: 1 }}>
             <Typography variant="body2" component="span" sx={{ ...NUM, fontWeight: 600, color: 'primary.main', minWidth: 16 }}>{i + 1}.</Typography>
-            <Box sx={{ minWidth: 0 }}>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" sx={{ ...NUM, fontWeight: 600, overflowWrap: 'anywhere' }}>{s.title}</Typography>
               {s.effect ? <Typography variant="body2" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{s.effect}</Typography> : null}
               {s.lines.map((l) => <Typography key={l} variant="body2" color="text.secondary" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{l}</Typography>)}
             </Box>
+            {s.plan ? <AddToPlan plan={{ text: s.plan }} sx={{ mt: -0.5, alignSelf: 'flex-start' }} /> : null}
           </Box>
         ))}
       </Box>

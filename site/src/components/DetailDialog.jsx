@@ -42,7 +42,7 @@ export default function DetailDialog({ open, onClose, title, sub, children }) {
         <Typography component="h2" sx={displaySx({ fontSize: '1.375rem', lineHeight: 1.2, overflowWrap: 'anywhere' })}>{shown.title}</Typography>
         {shown.sub ? <Typography variant="body2" color="text.secondary">{shown.sub}</Typography> : null}
       </DialogTitle>
-      <IconButton onClick={onClose} aria-label={T.closeLabel} sx={{ position: 'absolute', right: 12, top: 12, color: 'text.secondary' }}>
+      <IconButton onClick={onClose} aria-label={T.closeLabel} sx={{ position: 'absolute', right: 'calc(12px + env(safe-area-inset-right))', top: 'calc(12px + env(safe-area-inset-top))', color: 'text.secondary' }}>
         <CloseIcon />
       </IconButton>
       <DialogContent dividers>

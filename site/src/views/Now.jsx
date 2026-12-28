@@ -25,6 +25,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Collapse from '@mui/material/Collapse';
 import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
+import WelcomeBack from '../components/WelcomeBack.jsx';
 import { NextSteps } from '../components/Advice.jsx';
 import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
@@ -149,7 +150,12 @@ export default function Now({ mobile }) {
       <SceneBand mobile={mobile} title={txt(c.name, txt(hero.name, T.clan.yourClan))} sub={sub} tier={tierInfo(snap)} portrait={portrait} heroName={heroName} />
 
       <Sections id="now" label={P.label} sections={[
-        part('overview', <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />),
+        part('overview', (
+          <Stack spacing={1.5}>
+            <WelcomeBack mobile={mobile} />
+            <OverviewPart snap={snap} data={data} mobile={mobile} onGo={onGo} />
+          </Stack>
+        )),
         part('money', <MoneyPart snap={snap} data={data} />),
         part('people', wide
           ? <MembersPane snap={snap} members={adults} picked={member && latestOf(arr(snap.members), member)} onPick={setMember} />

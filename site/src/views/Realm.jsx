@@ -23,7 +23,7 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Line, Lines, Empty, NUM, DENSE, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE, displaySx } from '../components/bits.jsx';
+import { SectionCard, KV, Line, Lines, Empty, NUM, DENSE, PLAN_CELL, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE, displaySx } from '../components/bits.jsx';
 import { AdviceCard } from '../components/Advice.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, DoneIcon, ReverseIcon, FilterIcon, CloseIcon } from '../components/icons.js';
@@ -40,7 +40,8 @@ import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
 import { vassalView } from '../vassals.js';
-import { recruitTargets, whereText, leaderOf, ownKingdom } from '../recruit.js';
+import { recruitTargets, whereText, leaderOf, ownKingdom, talkPlan } from '../recruit.js';
+import AddToPlan from '../components/AddToPlan.jsx';
 import { recruitTour } from '../tour.js';
 import { where } from '../route.js';
 import { warTargets } from '../wartargets.js';
@@ -1130,7 +1131,7 @@ function RecruitLine({ c, vassal, limits, traits }) {
   const R = T.recruit;
   const rest = [c.kingdom, ...clanFacts(c), traits || null].filter(Boolean).join(' · ');
   return (
-    <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
+    <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ pl: 2, pr: 0.5, py: 1, borderTop: 1, borderColor: 'divider' }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{leaderOf(c.leader, c.name)}</Typography>
         <Typography variant="body2" color={c.prisoner ? 'warning.main' : 'text.primary'} sx={{ overflowWrap: 'anywhere' }}>{whereText(c) || T.dash}</Typography>
@@ -1144,6 +1145,7 @@ function RecruitLine({ c, vassal, limits, traits }) {
         </Typography>
         {vassal && isNum(c.withRuler) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{T.rel.leaderRuler} {signed(c.withRuler)}</Typography> : null}
       </Box>
+      <AddToPlan plan={talkPlan(c)} />
     </Stack>
   );
 }
@@ -1194,22 +1196,23 @@ function RecruitCard({ snap }) {
                     <HeadTip label={R.cols[id]} tip={tip(id)} />
                   </TableCell>
                 ))}
+                <TableCell sx={PLAN_CELL}><Box component="span" sx={SR_ONLY}>{T.plans.list}</Box></TableCell>
               </TableRow>
             </TableHead>
             {r.groups.map((g) => (
               <TableBody key={g.key}>
                 <TableRow>
-                  <TableCell component="th" scope="colgroup" colSpan={cols.length} sx={{ pt: 2 }}><RecruitGroupHead g={g} /></TableCell>
+                  <TableCell component="th" scope="colgroup" colSpan={cols.length + 1} sx={{ pt: 2 }}><RecruitGroupHead g={g} /></TableCell>
                 </TableRow>
-                <ShowAll items={g.clans} first={RECRUIT_FIRST} label={R.groups[g.key]} colSpan={cols.length}>{(c, i) => (
+                <ShowAll items={g.clans} first={RECRUIT_FIRST} label={R.groups[g.key]} colSpan={cols.length + 1}>{(c, i) => (
                   <TableRow key={i} hover>
-                    <TableCell component="th" scope="row" sx={{ minWidth: 160 }}>
+                    <TableCell component="th" scope="row" sx={{ minWidth: 130 }}>
                       <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>
                         {c.name}{c.atWar ? <Typography variant="caption" component="span" sx={{ color: toneColor('down'), fontWeight: 500 }}> · {R.atWar}</Typography> : null}
                       </Typography>
                       {recruitSub(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{recruitSub(c)}</Typography> : null}
                     </TableCell>
-                    <TableCell sx={{ minWidth: 120 }}>
+                    <TableCell sx={{ minWidth: 100 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(c.leader)}</Typography>
                       {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
                       {check ? null : <DefectLine v={c.canDefect} />}
@@ -1225,9 +1228,10 @@ function RecruitCard({ snap }) {
                         {g.key === 'vassals' && isNum(c.withRuler) ? signed(c.withRuler) : T.dash}
                       </Typography>
                     </TableCell>
-                    <TableCell sx={{ minWidth: 140 }}>
+                    <TableCell sx={{ minWidth: 120 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} color={c.prisoner ? 'warning.main' : c.place ? 'text.primary' : 'text.secondary'}>{whereText(c) || T.dash}</Typography>
                     </TableCell>
+                    <TableCell sx={PLAN_CELL}><AddToPlan plan={talkPlan(c)} /></TableCell>
                   </TableRow>
                 )}</ShowAll>
               </TableBody>

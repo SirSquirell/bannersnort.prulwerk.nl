@@ -32,6 +32,8 @@ export const DENSE = {
   '& th, & td': { px: 1.5, py: 1, height: 40 }, '& tbody tr:last-child > *': { borderBottom: 0 },
   '& tr > th:first-of-type, & td[colspan]': { pl: 2 }, '& tr > :last-child': { pr: 2 },
 };
+// Smalle laatste kolom met alleen de knop "Add to plan".
+export const PLAN_CELL = { '&&&': { width: 56, px: 0.5, py: 0 } };
 // Overzicht op een breed scherm: een hoofdkolom en een smalle zijkolom, vanaf 1400 pixels schermbreedte. Daaronder
 // één kolom, in de volgorde van de code; dat is ook de leesvolgorde op de telefoon en die van het toetsenbord.
 export const WIDE_UP = '@media (min-width: 1400px)';

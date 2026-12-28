@@ -7,7 +7,8 @@ import { SectionCard, NUM } from './bits.jsx';
 import { RouteMap } from './PlaceMap.jsx';
 import { T } from '../text.js';
 import { n, signed } from '../format.js';
-import { whereText, leaderOf } from '../recruit.js';
+import { whereText, leaderOf, talkPlan } from '../recruit.js';
+import AddToPlan from './AddToPlan.jsx';
 import { travelText } from '../route.js';
 
 // t: de uitkomst van recruitTour.
@@ -21,7 +22,7 @@ export default function RecruitTour({ t, snap }) {
       <RouteMap snap={snap} here={t.here} stops={stops} />
       <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', '& > li:first-of-type': { borderTop: 0 } }}>
         {t.stops.map((s, i) => (
-          <Stack key={i} component="li" direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
+          <Stack key={i} component="li" direction="row" alignItems="flex-start" spacing={1.5} sx={{ pl: 2, pr: 0.5, py: 1, borderTop: 1, borderColor: 'divider' }}>
             <Typography variant="body2" color="text.secondary" sx={{ ...NUM, minWidth: 16 }}>{n(i + 1)}</Typography>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{leaderOf(s.leader, s.name)}</Typography>
@@ -32,6 +33,7 @@ export default function RecruitTour({ t, snap }) {
               <Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>{leg(s, i)}</Typography>
               <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{R.withYou(signed(s.leaderRelation))}</Typography>
             </Box>
+            <AddToPlan plan={talkPlan(s)} />
           </Stack>
         ))}
       </Box>

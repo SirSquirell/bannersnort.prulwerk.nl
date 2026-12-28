@@ -18,6 +18,7 @@ import { useTheme } from '@mui/material/styles';
 import { SectionCard, NUM, DENSE, TOUCH, HeadTip, toneColor } from './bits.jsx';
 import { RelValue } from './RelValue.jsx';
 import ShowAll from './ShowAll.jsx';
+import AddToPlan from './AddToPlan.jsx';
 import { ExpandIcon } from './icons.js';
 import { T } from '../text.js';
 import { obj, n, signed, plural } from '../format.js';
@@ -51,11 +52,12 @@ function sorted(rows, { col, dir }) {
   });
 }
 
-function Answer({ q, title, tone, lines }) {
+function Answer({ q, title, tone, lines, plan }) {
   return (
-    <Box sx={{ px: 1.5, py: 1, borderRadius: 1, border: 1, borderColor: 'divider', minWidth: 0 }}>
+    <Box sx={{ position: 'relative', px: 1.5, py: 1, borderRadius: 1, border: 1, borderColor: 'divider', minWidth: 0 }}>
+      {plan ? <AddToPlan plan={plan} sx={{ position: 'absolute', top: 4, right: 4 }} /> : null}
       <Typography variant="overline" component="h3" color="text.secondary" sx={{ display: 'block', lineHeight: 1.8 }}>{q}</Typography>
-      <Typography variant="body1" sx={{ fontWeight: 600, color: toneColor(tone), overflowWrap: 'anywhere' }}>{title}</Typography>
+      <Typography variant="body1" sx={{ pr: plan ? 6 : 0, fontWeight: 600, color: toneColor(tone), overflowWrap: 'anywhere' }}>{title}</Typography>
       {lines.filter(Boolean).map((l) => <Typography key={l} variant="body2" color="text.secondary" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{l}</Typography>)}
     </Box>
   );
@@ -67,6 +69,7 @@ function nextAnswer(v) {
   const bits = [facts(c), c.strength === null ? null : T.rel.strengthN(n(c.strength))].filter(Boolean).join(', ');
   return {
     title: c.name,
+    plan: { text: T.plans.todo.nextFief(c.name), detail: bits },
     lines: [`${bits[0].toUpperCase()}${bits.slice(1)}.`, rest.length ? V().then(rest.slice(0, 2).map((x) => `${x.name} (${facts(x)})`).join(', ')) : null],
   };
 }

@@ -11,12 +11,14 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, NUM, DENSE, toneColor } from './bits.jsx';
+import { SectionCard, NUM, DENSE, SR_ONLY, PLAN_CELL, toneColor } from './bits.jsx';
+import AddToPlan from './AddToPlan.jsx';
 import { T } from '../text.js';
 import { n, plural } from '../format.js';
 import { warTargets } from '../wartargets.js';
 
 const W = () => T.targets;
+const planOf = (k) => ({ text: T.plans.todo.target(k.name), detail: k.strength === null ? null : T.plans.todo.strength(n(k.strength)) });
 
 function Name({ k }) {
   return (
@@ -63,7 +65,7 @@ export default function WarTargets({ snap }) {
     <SectionCard title={W().heading} subheader={W().sub(v.kingdom, v.strength === null ? null : n(v.strength))} noPad titleId="card-targets">
       <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, pb: 1.5 }}>{W().rule}</Typography>
       {phone ? v.rows.map((k, i) => (
-        <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider' }}>
+        <Stack key={i} direction="row" alignItems="flex-start" spacing={1.5} sx={{ pl: 2, pr: 0.5, py: 1, borderTop: 1, borderColor: 'divider' }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Name k={k} />
             <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, mt: 0.5, overflowWrap: 'anywhere' }}>
@@ -75,6 +77,7 @@ export default function WarTargets({ snap }) {
             <Strength k={k} />
             {k.fiefs !== null ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{plural(k.fiefs, 'fief')}</Typography> : null}
           </Box>
+          <AddToPlan plan={planOf(k)} />
         </Stack>
       )) : (
         <TableContainer sx={{ borderTop: 1, borderColor: 'divider' }}>
@@ -82,19 +85,21 @@ export default function WarTargets({ snap }) {
             <TableHead>
               <TableRow>
                 {cols.map((id) => <TableCell key={id} align={id === 'strength' || id === 'fiefs' ? 'right' : 'left'} sx={{ whiteSpace: 'nowrap' }}>{W().cols[id]}</TableCell>)}
+                <TableCell sx={PLAN_CELL}><Box component="span" sx={SR_ONLY}>{T.plans.list}</Box></TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {v.rows.map((k, i) => (
                 <TableRow key={i} hover>
-                  <TableCell component="th" scope="row" sx={{ minWidth: 150 }}><Name k={k} /></TableCell>
+                  <TableCell component="th" scope="row" sx={{ minWidth: 120 }}><Name k={k} /></TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}><Strength k={k} /></TableCell>
                   <TableCell align="right" sx={NUM}>{k.fiefs === null ? T.dash : n(k.fiefs)}</TableCell>
-                  <TableCell sx={{ minWidth: 140 }}>
+                  <TableCell sx={{ minWidth: 110 }}>
                     <Typography variant="body2" color={enemyNames(k) ? 'text.primary' : 'text.secondary'} sx={{ overflowWrap: 'anywhere' }}>{enemyNames(k) || W().nobody(k.atWar)}</Typography>
                     {enemyForce(k) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{enemyForce(k)}</Typography> : null}
                   </TableCell>
-                  <TableCell sx={{ minWidth: 150 }}>{pays(k) ? <Tribute k={k} /> : <Typography variant="body2" color="text.secondary">{T.dash}</Typography>}</TableCell>
+                  <TableCell sx={{ minWidth: 120 }}>{pays(k) ? <Tribute k={k} /> : <Typography variant="body2" color="text.secondary">{T.dash}</Typography>}</TableCell>
+                  <TableCell sx={PLAN_CELL}><AddToPlan plan={planOf(k)} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

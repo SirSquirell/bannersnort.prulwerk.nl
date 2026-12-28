@@ -897,7 +897,7 @@ getekend in SVG (`site/src/components/PlaceMap.jsx`), zonder beeld van TaleWorld
 
 ## Ronde 5 (28 december)
 
-Punten 1, 2 en 5 uit `docs/roadmap.md`, alleen in de site.
+Punten 1 tot en met 6 uit `docs/roadmap.md`, alleen in de site.
 
 - **Fief doctor** (`site/src/doctor.js`): voor een leengoed in de problemen of zonder voedsel de stappen op volgorde: wat er mis
   is, wat het per dag kost, de loyaliteit zonder die post en wat je kunt doen. Eén berekening voor Companions, de dialoog van het
@@ -916,6 +916,24 @@ Punten 1, 2 en 5 uit `docs/roadmap.md`, alleen in de site.
 - **Meldingen:** leengoederen met alleen dezelfde melding staan samen op één regel, op Now en op Plans. Een leengoed met iets
   ernstigers houdt zijn eigen regel. De briefing houdt elke melding apart. Getypte notities blijven staan als je op Plans een
   melding aantikt.
+- **Planlijst** (`site/src/plan.js`, `useNotes.js`): "Add to plan" bij advies, de stappen van de fief doctor, Clans to invite, de tour,
+  War targets en Next fief. De lijst is het blok `- [ ]` en `- [x]` onderaan de notities, na een lege regel; het tekstvak toont alles
+  erboven. Een regel die er alleen op lijkt of midden in de tekst staat blijft tekst van de speler. De dienst is niet gewijzigd en de
+  lijst gaat vanzelf mee in de briefing.
+- **Een plan is een momentopname:** een korte zin zonder getallen (daaraan herkent de site hem terug), en na de laatste ` · ` waar
+  iemand gezien is en de speldatum. Staat hij open op de lijst, dan zegt de knop "On plan". Is hij af, dan kan hij er opnieuw op.
+  Oorzaken waar je niets aan kunt doen (cultuur, een post die al je leengoederen betalen) krijgen geen knop.
+- **Twee schermen tegelijk:** vlak voor elk bewaren haalt de site de notities opnieuw op en past alleen de wijziging toe. Typten twee
+  schermen in dezelfde regels, dan blijven beide versies staan en zegt de site dat. Wat overblijft: bewaren twee schermen binnen
+  dezelfde fractie van een seconde (tussen ophalen en bewaren), dan wint de laatste. Dat sluiten vraagt een versienummer in de dienst.
+- **Eén lijst voor de hele pagina**, want de notities gelden voor de hele pagina. Bij meer dan één campagne staat de clan bij elk plan
+  en telt een plan van een andere clan niet als "On plan".
+- **Welcome back** (`site/src/welcome.js`): vanaf 6 uur na de laatste upload, hooguit vijf regels: leengoederen, oorlog en vrede, familie,
+  de slag met de meeste gevallenen, goud (vanaf 1% verschil) en het aantal open plannen. Wat in de sessie heen en weer ging telt één
+  keer. Op de telefoon ingeklapt tot twee regels. Wegtikken geldt voor die sessie, per apparaat.
+- **Beginscherm:** `manifest.webmanifest` met iconen uit het bestaande embleem, geen service worker. De CSP is niet gewijzigd:
+  `manifest-src 'self'` stond er al. De kleuren in het manifest zijn die van de algemene look; `npm run check` bewaakt dat. Op een
+  iPhone heeft de app op het beginscherm een eigen opslag, dus daar log je één keer opnieuw in.
 
 **Aannames per speler**
 
@@ -925,6 +943,12 @@ Punten 1, 2 en 5 uit `docs/roadmap.md`, alleen in de site.
 - Geen vorst, geen `world.clans` of geen andere clans in het rijk: geen vazallenkaart.
 - Een clan zonder bekende tier of leengoederen staat onderaan, zonder plaats in de volgorde.
 - Zonder vriend-drempel uit het spel geldt een relatie boven 0 als goed.
+- Een plan met een naam die later verandert (nieuwe clanleider, andere clannaam, spel in een andere taal) wordt niet herkend: het
+  kan er dan een tweede keer op, met de nieuwe naam.
+- Geen speldatum in de upload: het dagnummer, anders niets. Lange namen uit mods worden in een plan afgekapt op 200 tekens.
+- Twee campagnes met dezelfde clannaam delen hun plannen; alleen de speldatum laat dan het verschil zien.
+- Nieuwe speler met één sessie: Welcome back werkt hetzelfde. Een sessie zonder events en zonder plannen geeft geen kaart; een oude
+  mod geeft wat er is. Events zonder naam vallen weg.
 
 ## Briefing ingekort (22 december)
 
