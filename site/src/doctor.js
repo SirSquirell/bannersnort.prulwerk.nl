@@ -1,5 +1,5 @@
 // Fief doctor (28 december): waarom gaat het mis met dit leengoed, wat scheelt het per dag en wat doe je eerst. Pure
-// functies zonder React. De uitklaprij op Companions, de dialoog van het leengoed, het advies en de briefing lezen
+// functies zonder React. De uitklaprij op Clan > Governors, de dialoog van het leengoed, het advies en de briefing lezen
 // allemaal deze uitkomst.
 //
 // Alleen rekenen met de posten die het spel zelf geeft (fiefs[].explain); geen eigen spelregels. De namen van die posten zijn

@@ -103,14 +103,13 @@ en per speler `config.json` op hun eigen pc.
 - **Kaart** (24 december): zelf getekend in SVG (`components/PlaceMap.jsx`, `mapview.js`, `places.js`), op Recruiting tour
   en Trade > Your route; werkt op uploads vanaf mod 0.7.0. De kaart "Towns and castles" op Realm > War heeft
   `world.places` nodig (mod `a0.8.0`: elke stad en elk kasteel met plek, rijk en eigenaar; dienst uitgerold op 24
-  december). **0.8.0 heeft nog niet in het spel gedraaid.** Na de eerste sessie, vanaf een uur speeltijd: ongeveer 133 plekken in de
-  upload, `mine` bij de eigen fiefs, en in `bannersnort.log` geen `field places`, `place filter`, `element place` of
+  december). Gezien in het spel op 28 december (0.8.1): 133 plekken, `mine` klopt. Nog nakijken: in `bannersnort.log` geen `field places`, `place filter`, `element place` of
   `field place position`. Vóór deellinks in de site komen: een grens op x en y in de dienst (nu kan 1e300 erdoor).
 - **Roadmap** (28 december): `docs/roadmap.md` vervangt de backlog in `docs/plan.md`.
 - **Lichte uploads** (28 december, mod `a0.8.1` en dienst uitgerold): een upload kostte in productie 14 tot 87 ms CPU, het
   gratis plan staat 10 ms toe. De mod stuurt `world`, `policyInfo`, `captives`, `relations.lords` en `relations.notables`
   hooguit eens per 10 minuten (`HeavyGate.cs`, veld `heavy: false`); D1 zet ze terug uit dezelfde sessie. Ook grenzen op
-  coördinaten, diepte en opgeslagen grootte. **0.8.1 heeft nog niet in het spel gedraaid.** Na de eerste sessie: in
+  coördinaten, diepte en opgeslagen grootte. Nog nakijken: in
   `bannersnort.log` twee keer `full`, dan `light`, na ±10 minuten weer `full`, met `large lists: yes`; en de CPU-tijd per
   verzoek opnieuw meten via de GraphQL-API van Cloudflare. Meet lokaal altijd koud (nieuw proces per meting).
 - **Fief doctor en Your vassals** (28 december): `site/src/doctor.js` en `vassals.js`, één berekening voor tab, dialoog,
@@ -118,6 +117,10 @@ en per speler `config.json` op hun eigen pc.
 - **Planlijst, Welcome back, beginscherm** (28 december): plannen zijn de regels `- [ ]` onderaan de bestaande notities
   (`site/src/plan.js`). Bewaren gaat altijd via `useNotes.js`: eerst opnieuw ophalen, dan de wijziging toepassen. Nooit
   rechtstreeks `putNotes` aanroepen. Welcome back (`welcome.js`) komt vanaf 6 uur na de laatste upload.
+- **Tab Clan** (28 december) vervangt Family en Companions en neemt Now > People over: Governors, People, Roles, Family
+  (`views/Clan.jsx`, `people.js`). Waar deze docs "tab Companions" noemen, is dat nu Clan > Governors of Roles.
+- **0.8.1 draait in het spel** (28 december): 133 plekken in de upload, `mine` op de zes eigen fiefs, zware lijsten
+  compleet na een lichte upload. Productie: licht 5,9 ms CPU, vol 28,6 en 47,3 ms (drie uploads).
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

@@ -240,9 +240,9 @@ export function alerts(snap) {
   return out;
 }
 
-// Het leengoed op de tab Companions (governorView geeft de plek in de upload als `index`). Een nummer, nooit een naam uit de data.
+// Het leengoed op Clan > Governors (governorView geeft de plek in de upload als `index`). Een nummer, nooit een naam uit de data.
 export const fiefAnchor = (i) => `governor-fief-${i}`;
-const governorPlace = (i) => ({ page: 'companions', focus: fiefAnchor(i) });
+const governorPlace = (i) => ({ page: 'clan', part: 'governors', focus: fiefAnchor(i) });
 
 // De meldingen voor Now en Plans. Alles over één leengoed staat in één regel, op de plek en met het doel van de ernstigste.
 // Zeggen twee of meer leengoederen alleen hetzelfde (`same`: geen governor, niets in aanbouw), dan is dat samen één regel;

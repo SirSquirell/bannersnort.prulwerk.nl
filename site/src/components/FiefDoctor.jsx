@@ -1,4 +1,4 @@
-// Fief doctor (doctor.js): wat er met dit leengoed mis is en wat je eerst doet, als genummerde stappen. Op Companions en in
+// Fief doctor (doctor.js): wat er met dit leengoed mis is en wat je eerst doet, als genummerde stappen. Op Clan > Governors en in
 // de dialoog van het leengoed. Alleen tekst; namen van posten komen uit het spel.
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -7,7 +7,7 @@ import AddToPlan from './AddToPlan.jsx';
 import { T } from '../text.js';
 import { doctorSteps } from '../doctor.js';
 
-// level: de kop hierboven; skip: een stap die er vlak naast al staat (het voorstel voor een governor op Companions).
+// level: de kop hierboven; skip: een stap die er vlak naast al staat (het voorstel voor een governor op Governors).
 export default function FiefDoctor({ d, level = 'h3', skip }) {
   const steps = d ? doctorSteps(d).filter((s) => s.key !== skip) : [];
   if (!steps.length) return null;

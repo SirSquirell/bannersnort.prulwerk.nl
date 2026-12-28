@@ -113,8 +113,7 @@ const en = {
     now: 'Now',
     sessions: 'Sessions',
     realm: 'Realm',
-    family: 'Family',
-    companions: 'Companions',
+    clan: 'Clan',
     trade: 'Trade',
     plans: 'Plans',
     history: 'History',
@@ -254,11 +253,12 @@ const en = {
   },
 
   now: {
-    parts: { label: 'Parts of Now', overview: 'Overview', money: 'Money', people: 'People', party: 'Party' },
+    parts: { label: 'Parts of Now', overview: 'Overview', money: 'Money', party: 'Party' },
   },
 
   // ---------------------------------------------------------------- clan, financiën, quests
   clan: {
+    parts: { label: 'Parts of Clan', governors: 'Governors', people: 'People', roles: 'Roles', family: 'Family' },
     heading: 'Clan',
     yourClan: 'Your clan',
     level: (l) => `level ${l}`,
@@ -268,6 +268,9 @@ const en = {
     fiefs: 'Fiefs',
     atWar: 'At war with',
     noWars: 'No wars',
+    hurt: 'Wounded',
+    free: 'No party or fief',
+    allMembers: 'Clan members',
     ownStrength: (s) => `Your kingdom has strength ${s}`,
     strength: 'strength',
     rulerOf: (k) => `ruler of ${k}`,
@@ -369,6 +372,7 @@ const en = {
     prisoner: 'Prisoner',
     prisonerLower: 'prisoner',
     travelling: 'Travelling',
+    free: 'no party or fief',
     level: 'Level',
     age: 'Age',
     health: 'Health',
@@ -1118,7 +1122,6 @@ const en = {
   companions: {
     governors: 'Governors',
     governorsSub: 'One suggestion for each fief that needs a governor',
-    noFiefs: 'You hold no fiefs yet. Governors appear here once you do.',
     fief: 'Fief',
     loyalty: 'Loyalty',
     drain: 'Drags it down',

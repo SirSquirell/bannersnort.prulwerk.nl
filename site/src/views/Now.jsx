@@ -1,7 +1,7 @@
-// Tab Now: de sfeerband en daaronder vier onderdelen (zie Sections.jsx). Overview: meldingen met de volgende
+// Tab Now: de sfeerband en daaronder drie onderdelen (zie Sections.jsx). Overview: meldingen met de volgende
 // stappen, kerncijfers, leengoederen, oorlogen, notabelen waar je bent, quests en clan; Money: financiën,
-// werkplaatsen en karavanen; People: de clanleden; Party: party en vloot.
-import { useRef, useState } from 'react';
+// werkplaatsen en karavanen; Party: party en vloot.
+import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Grid from '@mui/material/Grid';
@@ -9,11 +9,6 @@ import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
 import Chip from '@mui/material/Chip';
-import Avatar from '@mui/material/Avatar';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemAvatar from '@mui/material/ListItemAvatar';
-import ListItemText from '@mui/material/ListItemText';
 import LinearProgress from '@mui/material/LinearProgress';
 import Table from '@mui/material/Table';
 import TableHead from '@mui/material/TableHead';
@@ -23,43 +18,34 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import ButtonBase from '@mui/material/ButtonBase';
 import Collapse from '@mui/material/Collapse';
-import Tooltip from '@mui/material/Tooltip';
 import SceneBand from '../components/SceneBand.jsx';
 import WelcomeBack from '../components/WelcomeBack.jsx';
 import { NextSteps } from '../components/Advice.jsx';
 import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
-import DetailDialog from '../components/DetailDialog.jsx';
+import DetailDialog, { latestOf } from '../components/DetailDialog.jsx';
+import { MemberDialog } from '../components/Members.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
 import FiefDoctor from '../components/FiefDoctor.jsx';
 import LoyaltyNow from '../components/LoyaltyNow.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
-import { SectionCard, KV, Row, Line, Lines, Delta, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, toneColor } from '../components/bits.jsx';
+import { SectionCard, KV, Row, Line, Lines, Delta, Metric, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, toneColor } from '../components/bits.jsx';
 import {
   GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon, NoGovernorIcon, WarnIcon, ErrorIcon, FlagshipIcon, GoIcon,
 } from '../components/icons.js';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot, short } from '../format.js';
-import { alerts, alertRows, nextSteps, tierInfo, where, memberRole, memberWhere, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
+import { alerts, alertRows, nextSteps, tierInfo, where, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
 import { NOW_PARTS, canOpen } from '../parts.js';
-import { openPart } from '../navigate.js';
 import { mentorsView } from '../extras.js';
 import { fiefDoctor } from '../doctor.js';
+import { peopleView } from '../people.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
 const below = (v, limit) => isNum(v) && v < limit;
 const fiefType = (f) => (f.type === 'town' ? T.fief.town : f.type === 'castle' ? T.fief.castle : null);
-
-// Initialen uit een naam in elk schrift; namen komen uit het spel.
-function initials(name) {
-  const words = String(name || '').split(/\s+/).filter(Boolean);
-  const caps = words.filter((w) => /^\p{Lu}/u.test(w)).slice(0, 2);
-  const pick = caps.length ? caps : words.slice(0, 1);
-  return pick.map((w) => Array.from(w)[0]).join('') || '?';
-}
 
 // Een regel met een antwoord ergens in de site is een knop daarheen; een andere blijft tekst.
 function AlertRow({ a, onGo }) {
@@ -120,9 +106,6 @@ function Alerts({ list, snap, mobile, onGo }) {
   );
 }
 
-// Hetzelfde lid of leengoed in de nieuwste upload: na een verversing blijft een open dialoog staan, met de nieuwe stand.
-export const latestOf = (list, x) => (list.includes(x) ? x : list.find((y) => y.name === x.name) || x);
-
 export default function Now({ mobile }) {
   const { snap, data, portrait, open } = useApp();
   const c = obj(snap.clan);
@@ -131,17 +114,7 @@ export default function Now({ mobile }) {
   const heroName = str(hero.name);
   const sub = [kingdomLine(snap), heroName ? `${heroName}${isNum(hero.level) ? ', ' + T.clan.level(n(hero.level)) : ''}` : null].filter(Boolean).join(' · ');
   const P = T.now.parts;
-  const adults = arr(snap.members).filter((m) => !yes(m.isChild));
-  // Vanaf 1400 pixels staan de details van een lid naast de lijst in People; daaronder in een dialoog.
-  const wide = useMediaQuery(WIDE_UP, { noSsr: true });
-  const [member, setMember] = useState(null);
-  const onGo = (go) => {
-    if (go.dialog === 'member' && wide) {
-      setMember(go.item);
-      openPart('now', 'people', MEMBER_ID);
-    } else if (go.dialog) setDetail({ kind: go.dialog, item: go.item });
-    else open(go);
-  };
+  const onGo = (go) => (go.dialog ? setDetail({ kind: go.dialog, item: go.item }) : open(go));
   const shown = (kind, list) => (detail?.kind === kind ? latestOf(arr(list), detail.item) : null);
   const part = (key, content) => (NOW_PARTS[key](snap) ? { key, label: P[key], content } : null);
 
@@ -157,13 +130,10 @@ export default function Now({ mobile }) {
           </Stack>
         )),
         part('money', <MoneyPart snap={snap} data={data} />),
-        part('people', wide
-          ? <MembersPane snap={snap} members={adults} picked={member && latestOf(arr(snap.members), member)} onPick={setMember} />
-          : <MembersCard members={adults} onOpen={(m) => setDetail({ kind: 'member', item: m })} />),
         part('party', <PartyPart snap={snap} />),
       ]} />
 
-      <MemberDialog open={detail?.kind === 'member' && !wide} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
+      <MemberDialog open={detail?.kind === 'member'} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
       <FiefDialog open={detail?.kind === 'fief'} f={shown('fief', snap.fiefs)} snap={snap} onClose={() => setDetail(null)} />
     </Stack>
   );
@@ -197,7 +167,7 @@ function OverviewPart({ snap, data, mobile, onGo }) {
         {warCard ? <WarCard wars={wars} /> : null}
         {here.length ? <HereNowCard list={here} /> : null}
         <QuestsCard snap={snap} />
-        <ClanCard snap={snap} withWars={!warCard} />
+        <ClanCard snap={snap} withWars={!warCard} onGo={onGo} />
       </Box>
     </Box>
   );
@@ -325,22 +295,31 @@ function Limit({ value, max }) {
 }
 
 // Alleen wat nergens anders op Overview staat: leider en rijk staan in de sfeerband, invloed bij de kerncijfers en
-// tier met roem in de kopbalk (telefoon: in de band). Zonder tier staat roem daar niet.
-function ClanCard({ snap, withWars }) {
+// tier met roem in de kopbalk (telefoon: in de band). Zonder tier staat roem daar niet. Van de leden alleen wie iets nodig
+// heeft (gevangenen staan al bij de meldingen); de rest staat op Clan > People.
+function ClanCard({ snap, withWars, onGo }) {
   const c = obj(snap.clan);
   const fiefs = arr(snap.fiefs);
   const towns = fiefs.filter((f) => f.type === 'town').length;
   const castles = fiefs.filter((f) => f.type === 'castle').length;
   const wars = warInfo(snap).mine.map((w) => w.name);
   const renown = isNum(c.renown) ? c.renown : obj(snap.key).renown;
+  const members = { page: 'clan', part: 'people' };
+  const people = peopleView(snap);
+  const names = (list) => T.welcome.names(list.slice(0, 3).map((r) => txt(r.m.name)), list.length > 3 ? n(list.length - 3) : null);
+  const hurt = people.filter((r) => r.hurt);
+  const free = people.filter((r) => r.free);
   return (
-    <SectionCard title={T.clan.heading} titleId="card-clan">
+    <SectionCard title={T.clan.heading} titleId="card-clan" sx={TOUCH}>
       {!tierInfo(snap) && isNum(renown) ? <Row label={T.clan.renown} value={n(renown)} /> : null}
       {isNum(c.parties) ? <Row label={T.clan.parties}><Limit value={c.parties} max={c.partyLimit} /></Row> : null}
       {isNum(c.companions) ? <Row label={T.clan.companions}><Limit value={c.companions} max={c.companionLimit} /></Row> : null}
       <Row label={T.clan.fiefs} value={n(fiefs.length)}
-        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} last={!withWars} />
-      {withWars ? <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last /> : null}
+        note={towns || castles ? [towns ? `${n(towns)} × ${T.fief.town}` : null, castles ? `${n(castles)} × ${T.fief.castle}` : null].filter(Boolean).join(', ') : null} last={!withWars && !hurt.length && !free.length} />
+      {withWars ? <Row label={T.clan.atWar} value={wars.length ? wars.join(', ') : T.clan.noWars} last={!hurt.length && !free.length} /> : null}
+      {hurt.length ? <Row label={T.clan.hurt} value={names(hurt)} last={!free.length} /> : null}
+      {free.length ? <Row label={T.clan.free} value={names(free)} last /> : null}
+      {canOpen(snap, members) ? <Box sx={{ pt: 1 }}><SmallButton fullWidth endIcon={<GoIcon aria-hidden="true" />} onClick={() => onGo(members)}>{T.clan.allMembers}</SmallButton></Box> : null}
     </SectionCard>
   );
 }
@@ -419,154 +398,6 @@ function CaravansCard({ cv }) {
         right: n(x.gold), rightSub: T.finance.tradeCapital,
       }))} />
     </SectionCard>
-  );
-}
-
-/* ---------------------------------------------------------------- leden */
-
-const membersSub = (members) => {
-  const companions = members.filter((m) => yes(m.isCompanion)).length;
-  return plural(members.length, 'member') + (companions ? ' · ' + plural(companions, 'companion') : '');
-};
-
-// Wat er van een lid in de lijst staat: naam, rol, plek en gezondheid.
-function MemberBits({ m }) {
-  const hp = isNum(m.hp) && isNum(m.maxHp) && m.maxHp > 0 ? pct(Math.round((m.hp / m.maxHp) * 100)) : null;
-  const down = yes(m.prisoner) || m.hp === 0;
-  return (
-    <>
-      <ListItemAvatar sx={{ minWidth: 52 }}>
-        <Avatar sx={{
-          width: 36, height: 36, fontSize: '0.875rem', fontWeight: 500,
-          bgcolor: yes(m.isMain) ? 'primary.main' : 'tint.bg',
-          color: yes(m.isMain) ? 'primary.contrastText' : 'tint.on',
-        }} aria-hidden="true">{initials(txt(m.name, ''))}</Avatar>
-      </ListItemAvatar>
-      <ListItemText
-        primary={txt(m.name)}
-        secondary={<><span>{memberRole(m)}</span><br /><span>{memberWhere(m, T.member.travelling)}</span></>}
-        primaryTypographyProps={{ variant: 'body2', fontWeight: 500, noWrap: true }}
-        secondaryTypographyProps={{ variant: 'caption', component: 'div', sx: { color: down ? 'error.main' : 'text.secondary', lineHeight: 1.4, overflowWrap: 'anywhere' } }} />
-      {hp != null ? (
-        <Box sx={{ width: 88, ml: 2, flexShrink: 0 }}>
-          {/* Gezondheid (hp / maxHp): hartje plus tooltip, en een volledige zin voor schermlezers. */}
-          <Tooltip title={T.member.hpTitle}>
-            <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} role="img" aria-label={T.member.hpAria(n(m.hp), n(m.maxHp))}
-              sx={{ mb: 0.5, color: down ? 'error.main' : 'text.secondary' }}>
-              <HealthIcon sx={{ fontSize: 12 }} aria-hidden="true" />
-              <Typography variant="caption" component="span" aria-hidden="true" sx={NUM}>{n(m.hp)} / {n(m.maxHp)}</Typography>
-            </Stack>
-          </Tooltip>
-          <LinearProgress variant="determinate" value={hp} color={down || hp < 40 ? 'error' : 'primary'} aria-hidden="true" />
-        </Box>
-      ) : null}
-    </>
-  );
-}
-
-function MembersCard({ members, onOpen }) {
-  return (
-    <SectionCard title={T.member.heading} subheader={membersSub(members)} noPad titleId="card-members">
-      <List disablePadding sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } }}>
-        {members.map((m, i) => (
-          <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))}
-            sx={{ px: 2, py: 1, borderTop: 1, borderColor: 'divider', borderRadius: 0, '&:last-of-type': { borderRadius: 0 } }}>
-            <MemberBits m={m} />
-          </ListItemButton>
-        ))}
-      </List>
-    </SectionCard>
-  );
-}
-
-// Breed scherm: de lijst links, de details van het gekozen lid rechts in beeld. Eén tabstop voor de lijst; pijltjes,
-// Home en End kiezen een ander lid. `picked` kan iemand zijn die niet in de lijst staat (een gevangen kind).
-const MEMBER_ID = 'member-detail';
-function MembersPane({ snap, members, picked, onPick }) {
-  const listRef = useRef(null);
-  const m = picked || members[0];
-  const at = members.indexOf(m);
-  const onKeyDown = (e) => {
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: members.length - 1 }[e.key];
-    if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
-    e.preventDefault();
-    const i = Math.max(0, Math.min(members.length - 1, to));
-    onPick(members[i]);
-    listRef.current.children[i].focus();
-  };
-  return (
-    <Box sx={{ display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' }}>
-      <SectionCard title={T.member.heading} subheader={membersSub(members)} noPad titleId="card-members">
-        <List ref={listRef} disablePadding role="listbox" aria-label={T.member.list} onKeyDown={onKeyDown}>
-          {members.map((x, i) => (
-            <ListItemButton key={i} component="li" role="option" aria-selected={x === m} selected={x === m} tabIndex={i === Math.max(0, at) ? 0 : -1} disableRipple
-              onClick={() => onPick(x)}
-              sx={(t) => ({
-                px: 2, py: 0.75, borderTop: i ? 1 : 0, borderColor: 'divider', borderRadius: 0, transition: 'none', '& .MuiListItemText-root': { my: 0 }, scrollMarginTop: 'calc(var(--bars, 0px) + 8px)', scrollMarginBottom: 8,
-                '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -3 },
-              })}>
-              <MemberBits m={x} />
-            </ListItemButton>
-          ))}
-        </List>
-      </SectionCard>
-      {/* Blijft staan terwijl je door de lijst scrolt; is hij hoger dan het scherm, dan scrolt hij zelf. */}
-      <Box sx={{ position: 'sticky', top: 'calc(var(--bars, 0px) + 16px)', '@media (max-height: 640px)': { position: 'static' } }}>
-        <SectionCard title={txt(m.name)} subheader={memberRole(m)} titleId={MEMBER_ID}
-          sx={{ maxHeight: 'calc(100vh - var(--bars, 0px) - 32px)', overflowY: 'auto', '@media (max-height: 640px)': { maxHeight: 'none' } }}>
-          <Box sx={{ display: 'grid', gap: 2 }}><MemberDetail m={m} snap={snap} columns /></Box>
-        </SectionCard>
-      </Box>
-    </Box>
-  );
-}
-
-export function MemberDialog({ open, m, snap, onClose }) {
-  if (!m) return <DetailDialog open={false} onClose={onClose} title="" />;
-  return <DetailDialog open={open} onClose={onClose} title={txt(m.name)} sub={memberRole(m)}><MemberDetail m={m} snap={snap} /></DetailDialog>;
-}
-
-// columns: de skills in twee kolommen, voor het paneel op een breed scherm.
-function MemberDetail({ m, snap, columns }) {
-  let skills = arr(m.skills);
-  const heroSkills = yes(m.isMain) ? arr(obj(snap.hero).skills) : [];
-  if (heroSkills.length > skills.length) skills = heroSkills;
-  skills = skills.filter((s) => isNum(s.value)).slice().sort((a, b) => b.value - a.value);
-  const hasFocus = Array.isArray(m.focus);
-  const focus = new Map();
-  arr(m.focus).forEach((f) => { if (typeof f.name === 'string' && isNum(f.value)) focus.set(f.name, f.value); });
-  const top = Math.max(300, skills.length ? skills[0].value : 0);
-  const status = yes(m.prisoner) ? T.member.prisoner : txt(m.settlement, txt(m.party, T.member.travelling));
-  return (
-    <>
-      <Box sx={columns ? { columnCount: 2, columnGap: 4, '& > div > *': { breakInside: 'avoid' } } : undefined}><KV rows={[
-        [T.member.level, n(m.level)],
-        isNum(m.age) ? [T.member.age, n(m.age)] : null,
-        isNum(m.hp) ? [T.member.health, n(m.hp) + (isNum(m.maxHp) ? ' / ' + n(m.maxHp) : ''), isNum(m.maxHp) && m.hp < m.maxHp * 0.5 ? 'warn' : null] : null,
-        [T.member.where, status, yes(m.prisoner) ? 'down' : null],
-      ]} /></Box>
-      <Box>
-        <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>
-          {T.member.skills}{hasFocus ? ' · ' + T.member.withFocus : ''}
-        </Typography>
-        {skills.length ? (
-          <Box sx={columns ? { columnCount: 2, columnGap: 4 } : undefined}>
-            {skills.map((s, i) => {
-              const name = txt(s.name);
-              return (
-                <Stack key={i} direction="row" alignItems="center" spacing={1.5} sx={{ py: columns ? 0.75 : 1, borderTop: i || columns ? 1 : 0, borderColor: 'divider', breakInside: 'avoid' }}>
-                  <Typography variant="body2" sx={{ width: { xs: 96, sm: columns ? 96 : 128 }, flexShrink: 0, overflowWrap: 'anywhere' }}>{name}</Typography>
-                  <LinearProgress variant="determinate" value={pct((s.value / top) * 100)} sx={{ flex: 1 }} aria-label={name} />
-                  <Typography variant="body2" sx={{ ...NUM, width: 36, textAlign: 'right', fontWeight: 500 }}>{n(s.value)}</Typography>
-                  {hasFocus ? <FocusBlocks value={focus.get(name) || 0} /> : null}
-                </Stack>
-              );
-            })}
-          </Box>
-        ) : <Empty />}
-        {hasFocus ? null : <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>{T.member.focusNoData}</Typography>}
-      </Box>
-    </>
   );
 }
 

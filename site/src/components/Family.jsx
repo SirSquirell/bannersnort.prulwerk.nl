@@ -1,12 +1,15 @@
-// Tab Family: volwassenen en kinderen van de clan, plus geboorte, huwelijk en overlijden uit de sessies.
+// Clan > Family: volwassenen en kinderen van de clan, plus geboorte, huwelijk en overlijden uit de sessies.
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Card from '@mui/material/Card';
 import CardHeader from '@mui/material/CardHeader';
-import { SectionCard, Lines, Empty } from '../components/bits.jsx';
-import { EventList } from '../components/EventLog.jsx';
-import LoadMore from '../components/LoadMore.jsx';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import { SectionCard, Line, Empty } from './bits.jsx';
+import { EventList } from './EventLog.jsx';
+import LoadMore from './LoadMore.jsx';
+import ShowAll from './ShowAll.jsx';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n } from '../format.js';
@@ -14,23 +17,39 @@ import { eventText } from '../model.js';
 import { traitText } from '../traits.js';
 import { marriageView } from '../extras.js';
 
-export default function Family() {
+// Eén rij per familielid, als knop naar de details.
+function FamilyCard({ title, titleId, members, lineOf, onOpen }) {
+  return (
+    <SectionCard title={title} subheader={n(members.length)} noPad titleId={titleId}>
+      <List disablePadding>
+        <ShowAll items={members} first={12} label={title}>
+          {(m, i) => (
+            <ListItemButton key={i} onClick={() => onOpen(m)} aria-label={T.member.open(txt(m.name))} sx={{ px: 2, py: 0, borderTop: 1, borderColor: 'divider', borderRadius: 0 }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}><Line first {...lineOf(m)} /></Box>
+            </ListItemButton>
+          )}
+        </ShowAll>
+      </List>
+    </SectionCard>
+  );
+}
+
+export default function Family({ onOpen }) {
   const { snap, sessions, sessionData } = useApp();
   const all = arr(snap.members).filter((m) => !yes(m.isCompanion));
   const adults = all.filter((m) => !yes(m.isChild));
   const kids = all.filter((m) => yes(m.isChild));
-  // Cultuur en karaktertrekken staan alleen bij de held zelf in de upload.
+  // Karaktertrekken staan alleen bij de held zelf in de upload.
   const hero = obj(snap.hero);
   const traits = traitText(hero.traits);
   const marriage = marriageView(snap);
-  const about = [marriage && marriage.married ? T.family.marriedTo(marriage.spouse) : null, str(hero.culture) ? T.clan.culture(hero.culture) : null, traits ? T.traits.hero(traits) : null].filter(Boolean);
-  const line = (m, i) => ({
-    key: i,
+  const heroLines = [marriage && marriage.married ? T.family.marriedTo(marriage.spouse) : null, str(hero.culture) ? T.clan.culture(hero.culture) : null, traits ? T.traits.hero(traits) : null];
+  const lineOf = (m) => ({
     main: txt(m.name),
     sub: (
       <>
         {[isNum(m.age) ? T.family.years(n(m.age)) : null, yes(m.isMain) ? T.family.you : null, !yes(m.isChild) && isNum(m.level) ? T.clan.level(n(m.level)) : null].filter(Boolean).join(' · ')}
-        {yes(m.isMain) ? about.map((x) => <Box key={x}>{x}</Box>) : null}
+        {(yes(m.isMain) ? heroLines : [str(m.spouse) ? T.family.marriedTo(m.spouse) : null]).filter(Boolean).map((x) => <Box key={x}>{x}</Box>)}
       </>
     ),
     right: yes(m.prisoner) ? T.member.prisonerLower : txt(m.settlement, txt(m.party, '')),
@@ -57,14 +76,10 @@ export default function Family() {
       <Grid item xs={12} md={5}>
         <Stack spacing={2}>
           {adults.length ? (
-            <SectionCard title={T.family.family} subheader={n(adults.length)} titleId="card-family">
-              <Lines items={adults.map(line)} />
-            </SectionCard>
+            <FamilyCard title={T.family.family} titleId="card-family" members={adults} lineOf={lineOf} onOpen={onOpen} />
           ) : null}
           {kids.length ? (
-            <SectionCard title={T.family.children} subheader={n(kids.length)} titleId="card-children">
-              <Lines items={kids.map(line)} />
-            </SectionCard>
+            <FamilyCard title={T.family.children} titleId="card-children" members={kids} lineOf={lineOf} onOpen={onOpen} />
           ) : null}
           {!all.length ? <SectionCard title={T.family.family} titleId="card-family"><Empty>{T.family.none}</Empty></SectionCard> : null}
         </Stack>

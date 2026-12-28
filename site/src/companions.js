@@ -1,4 +1,4 @@
-// Wie past bij welke rol: rangschikken op skills, voor de tab Companions en de briefing.
+// Wie past bij welke rol: rangschikken op skills, voor Clan (Governors en Roles) en de briefing.
 // Pure functies zonder React. Alles leest onbetrouwbare data en geeft platte waarden of tekst terug.
 //
 // Skills komen als [{ id, name, value }]. `id` is de vaste SkillObject.StringId uit het spel
@@ -197,8 +197,8 @@ function clearlyBetter(p, gov, f) {
   return a !== null && b !== null && a - b >= CLEARLY;
 }
 
-// Eén voorstel per leengoed, en iedereen hooguit één keer: Map van leengoed naar { clan, wanderer }. De tab
-// Companions en het advies op Now, Realm en in de briefing lezen allebei deze uitkomst.
+// Eén voorstel per leengoed, en iedereen hooguit één keer: Map van leengoed naar { clan, wanderer }. Clan >
+// Governors en het advies op Now, Realm en in de briefing lezen allebei deze uitkomst.
 // Volgorde: eerst de leengoederen zonder governor, de laagste loyaliteit voorop; daarna die met een governor die in de
 // problemen zitten, alleen met een duidelijk betere kandidaat. Uit de clan niet: de speler zelf (het spel staat dat
 // niet toe), kinderen, gevangenen, doden en wie al ergens governor is.
@@ -234,7 +234,7 @@ function governorOf(f, all) {
   return here.find((p) => str(p.x.governorOf) && p.x.governorOf === f.name) || here[0] || null;
 }
 
-// Per eigen leengoed alles voor de tab Companions, probleemgevallen eerst: in de problemen, dan zonder governor, dan de
+// Per eigen leengoed alles voor Clan > Governors, probleemgevallen eerst: in de problemen, dan zonder governor, dan de
 // rest, steeds de laagste loyaliteit voorop. `index` is de plek in de upload (voor fiefAnchor in model.js), `key`
 // blijft gelijk na een verversing, ook als de volgorde verandert. plan: de uitkomst van governorPlan.
 export function governorView(snap, plan) {

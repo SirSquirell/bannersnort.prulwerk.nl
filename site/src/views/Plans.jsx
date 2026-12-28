@@ -18,7 +18,9 @@ import { T } from '../text.js';
 import { store, messageOf } from '../api.js';
 import { strs, obj, arr, n } from '../format.js';
 import { alerts, alertRows } from '../model.js';
-import { questItems, QuestMentors, AlertList, MemberDialog, FiefDialog, latestOf } from './Now.jsx';
+import { questItems, QuestMentors, AlertList, FiefDialog } from './Now.jsx';
+import { latestOf } from '../components/DetailDialog.jsx';
+import { MemberDialog } from '../components/Members.jsx';
 import { briefing } from '../briefing.js';
 import { MAX_NOTES, planText, planParts, notesWith } from '../plan.js';
 

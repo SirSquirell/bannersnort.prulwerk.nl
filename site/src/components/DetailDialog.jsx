@@ -28,6 +28,9 @@ const DetailTransition = forwardRef(function DetailTransition(props, ref) {
   );
 });
 
+// Hetzelfde lid of leengoed in de nieuwste upload: na een verversing blijft een open dialoog staan, met de nieuwe stand.
+export const latestOf = (list, x) => (list.includes(x) ? x : list.find((y) => y.name === x.name) || x);
+
 // Detail van een clanlid of leengoed. Op de telefoon schermvullend.
 export default function DetailDialog({ open, onClose, title, sub, children }) {
   const theme = useTheme();

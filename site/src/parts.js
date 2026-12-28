@@ -13,7 +13,6 @@ export const NOW_PARTS = {
   // Het goud in de buidel telt niet mee voor Money: dat staat al bij de kerncijfers.
   money: (snap) => isNum(obj(snap.finance).dailyChange) || isNum(obj(snap.key).bank) || isNum(obj(snap.party).wage)
     || arr(snap.workshops).length > 0 || arr(snap.caravans).length > 0,
-  people: (snap) => arr(snap.members).some((m) => m.isChild !== true),
   party: (snap) => PARTY_KEYS.some((k) => isNum(obj(snap.party)[k])) || arr(obj(snap.party).roster).length > 0
     || Boolean(snap.fleet && typeof snap.fleet === 'object' && !Array.isArray(snap.fleet)),
 };
@@ -35,7 +34,15 @@ export const REALM_PARTS = {
   },
 };
 
-const PARTS = { now: NOW_PARTS, realm: REALM_PARTS };
+const anyAdult = (snap) => arr(snap.members).some((m) => m.isChild !== true);
+export const CLAN_PARTS = {
+  governors: (snap) => arr(snap.fiefs).length > 0,
+  people: anyAdult,
+  roles: (snap) => anyAdult(snap) || arr(obj(snap.world).wanderers).length > 0,
+  family: () => true,
+};
+
+const PARTS = { now: NOW_PARTS, realm: REALM_PARTS, clan: CLAN_PARTS };
 
 // go: { page, part, focus } of { dialog, item }; focus is de id van een kop op die plek. De adviezen over
 // Trade bestaan alleen als het onderdeel er is, dus daar valt niets na te kijken.

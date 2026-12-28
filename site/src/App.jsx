@@ -1,4 +1,4 @@
-// De app: inloggen, laden, campagnes, look en de acht tabs.
+// De app: inloggen, laden, campagnes, look en de zeven tabs.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -32,8 +32,7 @@ import Login from './views/Login.jsx';
 import Now from './views/Now.jsx';
 import Sessions from './views/Sessions.jsx';
 import Realm from './views/Realm.jsx';
-import Family from './views/Family.jsx';
-import Companions from './views/Companions.jsx';
+import Clan from './views/Clan.jsx';
 import Trade from './views/Trade.jsx';
 import Plans from './views/Plans.jsx';
 import History from './views/History.jsx';
@@ -73,7 +72,7 @@ function campaignLabel(c) {
 // Alleen sessies met een echte id: die id is een sleutel voor het laden en voor React.
 const sessionList = (r) => arr(r.sessions).filter((s) => typeof s.id === 'string' && s.id);
 
-const TABS = { now: Now, sessions: Sessions, realm: Realm, family: Family, companions: Companions, trade: Trade, plans: Plans, history: History };
+const TABS = { now: Now, sessions: Sessions, realm: Realm, clan: Clan, trade: Trade, plans: Plans, history: History };
 
 // Laadscherm dat pas na 250 ms iets toont: een snelle lading geeft dan geen flits.
 function DelayedSpinner() {

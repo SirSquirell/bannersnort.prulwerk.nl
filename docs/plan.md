@@ -950,6 +950,42 @@ Punten 1 tot en met 6 uit `docs/roadmap.md`, alleen in de site.
 - Nieuwe speler met één sessie: Welcome back werkt hetzelfde. Een sessie zonder events en zonder plannen geeft geen kaart; een oude
   mod geeft wat er is. Events zonder naam vallen weg.
 
+## Ronde 6
+
+### Dienst: één route voor de tijdlijn (28 december)
+
+`GET /v1/chronicle?campaign=<id>`, ingelogd. Niet uitgerold. Geen schemawijziging of index.
+
+```json
+{"campaign":"c1","sessionLimit":false,"completeFrom":null,"sessions":[
+  {"id":"20261203-190500-abc123","startedAt":1797000000,"updatedAt":1797003600,
+   "start":{"day":91953,"gold":83130},"end":{"day":91990,"gold":120000},
+   "events":[{"type":"war","text":"...","day":91953.6,"date":"Autumn 16, 1094"}],
+   "series":[{"day":91953.6,"date":"Autumn 16, 1094","gold":83130}]}
+]}
+```
+
+- `campaign` zoals `/v1/state`: onbekend geeft `{"empty":true}`, langer dan 80 tekens 400, niet
+  meegegeven de campagne van de laatste upload. Anders dan `/v1/state`: leeg (`?campaign=`) zijn de
+  sessies zonder campaignId ("Earlier sessions", sleutel `''` in de site), en in het antwoord is
+  `campaign` dan `null`.
+- Nieuwste sessie eerst, op `startedAt`, zoals `/v1/sessions`. `start` en `end` zijn `pickKey`.
+- Boven 1 MiB aan events en dagpunten krijgt een oudere sessie `"omitted":true` zonder `events` en
+  `series`, en alle sessies daarvoor ook. `completeFrom` is dan de `startedAt` van de oudste complete.
+- `eventsCapped` en `seriesCapped`: de sessie staat op 400, het oudste kan weg zijn.
+  `unreadable`: de opslag is kapot; `events` en `series` zijn dan leeg voor wat niet te lezen was.
+  De drie velden ontbreken als ze niet gelden.
+- `sessionLimit`: de pagina staat op 40 sessies (alle campagnes), oudere kunnen gewist zijn.
+- De elementen van `events` en `series` zijn niet opgeschoond: de site behandelt ze als vreemde data.
+
+Aannames per speler: een nieuwe speler heeft één sessie; een oude mod stuurt geen campaignId; events
+van mods komen er als tekst in; een lange campagne (meer dan ±25 sessies van normale grootte) past
+niet in één antwoord.
+
+Bewust niet: bladeren door oudere sessies (`/v1/session` kan dat al), de route op een deellink, en
+`bought`/`sold` uit handelsevents schrappen (scheelt ongeveer een derde van de events; doen als
+campagnes in de praktijk tegen de grens lopen).
+
 ## Briefing ingekort (22 december)
 
 De briefing van de echte upload ging van 170.450 naar 97.873 tekens, met alle 597 heren, 95 clans, 55 notabelen, 15 leden
@@ -1008,3 +1044,29 @@ Bannerlord kent in `SubModule.xml` zelf de voorvoegsels `a` (alpha), `b` (beta) 
 Codex maakt de beelden via de beeldmaker; de stand staat in `docs/beelden.md`. Het embleem is de
 Snort, een everzwijn met een krulsnor in een ronde badge. Daarnaast komen er een voorvertoning
 voor de Workshop (vierkant, onder 1 MB) en sfeerbeelden en ornamenten per cultuur voor de site.
+
+## Ronde 6, tab Clan (28 december)
+
+Clan vervangt Family en Companions, en neemt de ledenlijst van Now over. Van acht tabs naar zeven; alleen in de site.
+
+- **Vier onderdelen, elk één vraag:** Governors (wie bestuurt welk leengoed), People (wie doet wat en wie heeft je nodig), Roles
+  (wie past bij welke rol), Family (wie hoort bij je en wat is er gebeurd). Governors staat vooraan: daar wijzen de meldingen heen.
+- **People** (`site/src/people.js`): wie iets nodig heeft staat bovenaan: gevangen, onder 40% gezondheid, dan in een plaats
+  zonder party of leengoed. Vanaf 1400 px lijst met details ernaast, daaronder rijen die de dialoog openen.
+- **Now heeft geen People meer.** De clankaart op Overview noemt gewonden en wie geen party of leengoed heeft, met een knop naar
+  Clan > People. Een gevangene staat al bij de meldingen; die melding opent nu op elk scherm de dialoog.
+- **Family:** elk lid opent de details, ook een kind, en ieders partner staat erbij als de mod die stuurt. De tijdlijn van
+  geboortes, huwelijken en sterfgevallen staat hier tot Chronicle er is.
+- **Telefoon:** Clan staat bovenaan onder More. Now, Realm, Trade en Plans blijven in de onderbalk, omdat de meldingen en de
+  clankaart op Now al rechtstreeks naar Clan gaan.
+- **Geen oude adressen:** de site bewaart de gekozen tab nergens en heeft geen tab in het adres, dus er viel niets om te leiden.
+
+**Aannames per speler**
+
+- Geen leengoederen: geen Governors. Geen volwassen leden in de upload: geen People; Roles dan alleen met wanderers.
+  Family staat er altijd, zo nodig met één zin.
+- "No party or fief" is wat de data zegt, geen oordeel: iemand kan er met opzet zitten of een taak hebben die de mod niet
+  stuurt. Wie onderweg is zonder party telt niet mee.
+- Oude mod: zonder `governorOf` telt de naam bij het leengoed; ontbreekt ook die, dan noemt de site niemand vrij.
+- Veel leden (getest met 67 volwassenen): op de telefoon de eerste 12 en "Show all"; op een breed scherm de hele lijst, met de
+  details in beeld. Dubbele namen: elk een eigen regel op People, maar de dialoog toont na een verversing de eerste met die naam.

@@ -1,15 +1,11 @@
-// Tab Companions: wie waar governor moet worden, en per rol wie in je clan en onder de wanderers het beste past. Het
-// rangschikken staat in companions.js; hier alleen de weergave, als tekst. Leengoederen: vanaf md een tabel om te
-// vergelijken, daaronder één regel per leengoed die uitklapt. Rollen: vanaf md naast elkaar, daaronder één tegelijk.
+// Clan > Governors: wie waar governor moet worden. Het rangschikken staat in companions.js; hier alleen de weergave, als
+// tekst. Vanaf md een tabel om te vergelijken, daaronder één regel per leengoed die uitklapt.
 import { useId, useState } from 'react';
 import Box from '@mui/material/Box';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import ButtonBase from '@mui/material/ButtonBase';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableHead from '@mui/material/TableHead';
 import TableBody from '@mui/material/TableBody';
@@ -17,66 +13,19 @@ import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, Metric, FocusBlocks, Empty, NUM, DENSE, TOUCH, toneColor, displaySx } from '../components/bits.jsx';
-import ShowAll from '../components/ShowAll.jsx';
-import LoyaltyNow from '../components/LoyaltyNow.jsx';
-import FiefDoctor from '../components/FiefDoctor.jsx';
-import { NoGovernorIcon, ExpandIcon } from '../components/icons.js';
-import { useApp } from '../context.js';
+import { SectionCard, Metric, Empty, NUM, DENSE, toneColor } from './bits.jsx';
+import { CandidateRow, Overline, subOf } from './Candidate.jsx';
+import ShowAll from './ShowAll.jsx';
+import LoyaltyNow from './LoyaltyNow.jsx';
+import FiefDoctor from './FiefDoctor.jsx';
+import { NoGovernorIcon, ExpandIcon } from './icons.js';
 import { T } from '../text.js';
 import { arr, n, signed, perDay } from '../format.js';
 import { fiefAnchor, tone } from '../model.js';
-import { governorPlan, governorView, roleView, hasWanderers, skillLabel } from '../companions.js';
+import { governorPlan, governorView, hasWanderers, skillLabel } from '../companions.js';
 import { fiefDoctor } from '../doctor.js';
 
 const C = () => T.companions;
-
-function Overline({ children, level = 'h3' }) {
-  return <Typography variant="overline" color="text.secondary" component={level} sx={{ display: 'block', lineHeight: 2 }}>{children}</Typography>;
-}
-
-// Klein label naast een naam. `strong`: getint, voor wat opvalt (zelfde cultuur).
-function Tag({ label, strong }) {
-  return (
-    <Chip size="small" variant={strong ? 'filled' : 'outlined'} label={label}
-      sx={{ height: 20, fontSize: '0.6875rem', '& .MuiChip-label': { px: 0.75 }, ...(strong ? { bgcolor: 'tint.bg', color: 'tint.on' } : { color: 'text.secondary' }) }} />
-  );
-}
-
-// Toelichting onder een kandidaat: wat een clanlid doet, of cultuur, plaats en prijs van een wanderer.
-function subOf(c) {
-  if (c.source === 'clan') return c.doing;
-  const bits = [c.culture, c.settlement ? C().inSettlement(c.settlement) : null, c.price != null ? C().price(n(c.price)) : null];
-  const text = bits.filter(Boolean).join(' · ');
-  return text ? { text } : null;
-}
-
-function CandidateRow({ c, first, secondLabel, tags = [] }) {
-  const sub = subOf(c);
-  const all = [c.you ? { label: C().you } : null, ...tags].filter(Boolean);
-  return (
-    <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ py: 1.25, borderTop: first ? 0 : 1, borderColor: 'divider' }}>
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" alignItems="center" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{c.name}</Typography>
-          {all.map((t) => <Tag key={t.label} label={t.label} strong={t.strong} />)}
-        </Stack>
-        {sub ? (
-          <Typography variant="caption" component="div" sx={{ color: toneColor(sub.tone, 'text.secondary'), overflowWrap: 'anywhere' }}>{sub.text}</Typography>
-        ) : null}
-      </Box>
-      <Stack alignItems="flex-end" spacing={0.5} sx={{ flexShrink: 0, textAlign: 'right' }}>
-        <Typography variant="body2" sx={{ ...NUM, fontWeight: 600 }}>{n(c.value)}</Typography>
-        {secondLabel && c.second != null ? (
-          <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{C().skillValue(secondLabel, n(c.second))}</Typography>
-        ) : null}
-        {c.focus != null ? <FocusBlocks value={Math.max(0, Math.min(5, Math.round(c.focus)))} /> : null}
-      </Stack>
-    </Stack>
-  );
-}
-
-/* ---------------------------------------------------------------- governors */
 
 function WhyList({ rows }) {
   return (
@@ -216,7 +165,8 @@ function FiefLine({ f, open, onToggle, wanderers, first }) {
   );
 }
 
-function GovernorsCard({ snap, wanderers, mobile }) {
+export default function GovernorsCard({ snap, mobile }) {
+  const wanderers = hasWanderers(snap);
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const plan = governorPlan(snap);
@@ -231,8 +181,7 @@ function GovernorsCard({ snap, wanderers, mobile }) {
   const first = Math.max(8, fiefs.filter((f) => f.rank < 2).length);
   const cols = wanderers && wide ? 6 : 5;
   let body;
-  if (!fiefs.length) body = <Box sx={{ px: 2, pb: 2 }}><Empty>{C().noFiefs}</Empty></Box>;
-  else if (mobile) {
+  if (mobile) {
     body = (
       <ShowAll items={fiefs} first={first} label={C().governors}>
         {(f, i) => <FiefLine key={f.key} f={f} open={Boolean(open[f.key])} onToggle={() => toggle(f.key)} wanderers={wanderers} first={i === 0} />}
@@ -262,67 +211,9 @@ function GovernorsCard({ snap, wanderers, mobile }) {
   return (
     <SectionCard title={C().governors} subheader={C().governorsSub} noPad titleId="card-governors">
       {body}
-      {fiefs.length ? (
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-          <Box component="span" sx={{ display: 'block', maxWidth: '110ch' }}>{C().rule}</Box>
-        </Typography>
-      ) : null}
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
+        <Box component="span" sx={{ display: 'block', maxWidth: '110ch' }}>{C().rule}</Box>
+      </Typography>
     </SectionCard>
-  );
-}
-
-/* ---------------------------------------------------------------- rollen */
-
-function RoleCard({ r, wanderers }) {
-  const secondLabel = r.skills[1] || null;
-  const list = (items, empty) => (items.length
-    ? items.map((c, i) => <CandidateRow key={i} c={c} first={i === 0} secondLabel={secondLabel} />)
-    : <Empty>{empty}</Empty>);
-  return (
-    <SectionCard title={C().role[r.key]} subheader={C().rankedBy(r.skills.join(C().then))} titleId={`card-role-${r.key}`} sx={{ height: '100%' }}>
-      <Overline>{C().inClan}</Overline>
-      {list(r.clan, C().noOneClan)}
-      {wanderers ? (
-        <>
-          <Box sx={{ mt: 1 }}><Overline>{C().toRecruit}</Overline></Box>
-          {list(r.wanderers, C().noWanderer)}
-        </>
-      ) : null}
-    </SectionCard>
-  );
-}
-
-export default function Companions({ mobile }) {
-  const { snap } = useApp();
-  const wanderers = hasWanderers(snap);
-  const roles = roleView(snap);
-  const [role, setRole] = useState(roles[0].key);
-  return (
-    <Stack spacing={2} useFlexGap>
-      <GovernorsCard key={mobile ? 'phone' : 'wide'} snap={snap} wanderers={wanderers} mobile={mobile} />
-      <Box component="section" aria-labelledby="roles-title">
-        <Box sx={{ mt: 1, mb: 1.5 }}>
-          <Typography component="h2" id="roles-title" sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.3 })}>{C().roles}</Typography>
-          <Typography variant="body2" color="text.secondary">{wanderers ? C().rolesSub : C().rolesSubClan}</Typography>
-          {wanderers ? null : <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{C().noWanderersData}</Typography>}
-        </Box>
-        {mobile ? (
-          <Stack spacing={1.5} sx={TOUCH}>
-            <TextField select size="small" fullWidth label={C().chooseRole} value={role} onChange={(e) => setRole(e.target.value)}>
-              {roles.map((r) => <MenuItem key={r.key} value={r.key} sx={{ minHeight: 44 }}>{C().role[r.key]}</MenuItem>)}
-            </TextField>
-            <RoleCard r={roles.find((r) => r.key === role)} wanderers={wanderers} />
-          </Stack>
-        ) : (
-          <Grid container spacing={2} alignItems="stretch">
-            {roles.map((r) => (
-              <Grid item xs={12} md={6} lg={4} key={r.key}>
-                <RoleCard r={r} wanderers={wanderers} />
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </Box>
-    </Stack>
   );
 }

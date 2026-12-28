@@ -1,5 +1,5 @@
 // Kaart "Marriage" (snapshot.marriage): de lords die je kunt trouwen als tabel. Ben je getrouwd, dan geen kaart: je
-// partner staat op Family.
+// partner staat op Clan > Family.
 // Breedtes zoals de relatietabel: vanaf lg alle kolommen, van sm tot lg clan en rijk samen en de trekken
 // onder de naam, op de telefoon kaarten. Alleen tekst uit de data.
 import Box from '@mui/material/Box';
