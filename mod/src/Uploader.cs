@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -29,6 +30,17 @@ namespace BannerSnort
         // minInterval (seconden) uit het laatste geslaagde antwoord van de dienst ({ ok: true, minInterval: N });
         // 0 als hij ontbrak. Geschreven op de uploadthread, gelezen op de game-thread.
         private static int _serverMinInterval;
+        // Vol of licht; regelt zijn eigen lock.
+        private static readonly HeavyGate Gate = new HeavyGate();
+
+        /// <summary>Of de volgende upload zonder de zware blokken mag (zie HeavyGate).</summary>
+        public static bool LightAllowed { get { return Gate.LightAllowed(Now()); } }
+
+        /// <summary>Bij het laden van een campagne of save: de volgende upload is weer vol.</summary>
+        public static void ResetHeavy() { Gate.Reset(); }
+
+        /// <summary>Seconden op een klok die niet meespringt met de pc-klok.</summary>
+        private static double Now() { return Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; }
 
         public static bool CanSend
         {
@@ -50,7 +62,10 @@ namespace BannerSnort
             get { return (DateTime.UtcNow - _lastSendUtc).TotalSeconds; }
         }
 
-        public static void Send(string json, bool waitBriefly)
+        /// <summary>
+        /// light: de payload mist de zware blokken. complete: hij is gemaakt toen de kaart klaar was.
+        /// </summary>
+        public static void Send(string json, bool light, bool complete, bool waitBriefly)
         {
             var cfg = Config.Current;
             if (!cfg.UploadEnabled) return;
@@ -62,26 +77,34 @@ namespace BannerSnort
             var url = cfg.Endpoint.TrimEnd('/') + "/v1/ingest";
             var key = cfg.UploadKey;
             var sentAt = _lastSendUtc;
+            var upload = Gate.Begin(light, complete, Now());
 
             var task = Task.Run(() =>
             {
+                var what = light ? "light" : "full";
                 try
                 {
                     // Comprimeren hier op de uploadthread, niet op de game-thread.
-                    var gz = Gzip(json);
+                    var raw = Encoding.UTF8.GetBytes(json);
+                    what += ", " + raw.Length / 1024 + " kB";
+                    var gz = Gzip(raw);
                     if (gz.Length > MaxCompressedBytes)
                     {
                         // Komt bij ~7x compressie niet voor; de dienst zou hem toch weigeren.
-                        Log.Info("upload skipped: " + gz.Length / 1024 + " kB compressed, limit " + MaxCompressedBytes / 1024 + " kB");
+                        Log.Info("upload skipped (" + what + "): " + gz.Length / 1024 + " kB compressed, limit " + MaxCompressedBytes / 1024 + " kB");
                         return;
                     }
                     var body = Request("POST", url, key, "application/json", gz, waitBriefly ? 3000 : 10000, "gzip");
                     _failures = 0;
-                    var server = MinInterval(body);
+                    var answer = ParseAnswer(body);
+                    var heavy = Heavy(answer);
+                    Gate.Answered(upload, heavy);
+                    var server = MinInterval(answer);
                     Volatile.Write(ref _serverMinInterval, server);
                     // Meteen ook voor de volgende upload, niet pas voor die daarna.
                     var until = sentAt.AddSeconds(server);
                     if (until > _nextAllowedUtc) _nextAllowedUtc = until;
+                    Log.Info("upload ok (" + what + ", " + gz.Length / 1024 + " kB compressed), service has the large lists: " + (heavy ? "yes" : "no"));
                 }
                 catch (WebException e)
                 {
@@ -102,11 +125,11 @@ namespace BannerSnort
                     }
                     if (http != null)
                     {
-                        Log.Info("upload refused: HTTP " + (int)http.StatusCode + ", retrying in " + seconds + " s");
+                        Log.Info("upload refused (" + what + "): HTTP " + (int)http.StatusCode + ", retrying in " + seconds + " s");
                     }
                     else
                     {
-                        Log.Info("upload failed: " + e.Status + ", retrying in " + seconds + " s");
+                        Log.Info("upload failed (" + what + "): " + e.Status + ", retrying in " + seconds + " s");
                     }
                     _nextAllowedUtc = DateTime.UtcNow.AddSeconds(seconds);
                 }
@@ -127,10 +150,9 @@ namespace BannerSnort
             }
         }
 
-        /// <summary>De JSON als UTF-8, gzip-gecomprimeerd. Nooit op de game-thread aanroepen.</summary>
-        private static byte[] Gzip(string json)
+        /// <summary>De JSON (UTF-8), gzip-gecomprimeerd. Nooit op de game-thread aanroepen.</summary>
+        private static byte[] Gzip(byte[] raw)
         {
-            var raw = Encoding.UTF8.GetBytes(json);
             using (var ms = new MemoryStream())
             {
                 using (var gz = new GZipStream(ms, CompressionLevel.Optimal, true)) gz.Write(raw, 0, raw.Length);
@@ -138,18 +160,33 @@ namespace BannerSnort
             }
         }
 
+        /// <summary>Het antwoord van de dienst, of null als het geen JSON-object is.</summary>
+        private static JObject ParseAnswer(string body)
+        {
+            try { return string.IsNullOrEmpty(body) ? null : JObject.Parse(body); }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// "heavy": true in het antwoord: de dienst heeft de zware blokken van deze sessie. Ontbreekt het
+        /// (oudere dienst, eigen Endpoint) of is het geen boolean, dan false: dan blijft elke upload vol.
+        /// </summary>
+        private static bool Heavy(JObject answer)
+        {
+            var v = answer == null ? null : answer["heavy"];
+            return v != null && v.Type == JTokenType.Boolean && (bool)v;
+        }
+
         /// <summary>
         /// minInterval uit het antwoord van de dienst, in seconden (hooguit een dag). Ontbreekt het, of
         /// is het antwoord geen JSON-object met een getal, dan 0: dan geldt alleen de eigen instelling.
         /// Draait op de uploadthread, nooit op de game-thread.
         /// </summary>
-        private static int MinInterval(string body)
+        private static int MinInterval(JObject answer)
         {
             try
             {
-                if (string.IsNullOrEmpty(body)) return 0;
-                var o = JObject.Parse(body);
-                var v = o["minInterval"];
+                var v = answer == null ? null : answer["minInterval"];
                 if (v == null || (v.Type != JTokenType.Integer && v.Type != JTokenType.Float)) return 0;
                 var seconds = (double)v;
                 if (double.IsNaN(seconds) || seconds <= 0) return 0;

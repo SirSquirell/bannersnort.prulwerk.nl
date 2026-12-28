@@ -125,6 +125,7 @@ namespace BannerSnort
                 // De kaart is nog niet klaar; zie SnapshotBuilder.MapReady. Onthouden waarden van een
                 // vorige save gelden niet meer.
                 SnapshotBuilder.ResetMap();
+                Uploader.ResetHeavy();
                 var cfg = Config.Current;
                 var campaignId = Campaign.Current.UniqueGameId;
                 var now = SnapshotBuilder.Key();
@@ -179,13 +180,14 @@ namespace BannerSnort
                 (cfg.Endpoint ?? "").Trim().TrimEnd('/'),
                 Config.DefaultEndpoint.TrimEnd('/'),
                 StringComparison.OrdinalIgnoreCase);
-            var where = isDefault
-                ? "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) so you can view it at " +
-                  Config.SiteUrl + "."
-                : "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) to " +
-                  cfg.Endpoint + ", so you can view it at " + Config.SiteUrl + ".";
+            var where =
+                "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) and of the world around you " +
+                "(lords and their relation with you, clans, kingdoms, towns and castles)" +
+                (isDefault ? "" : " to " + cfg.Endpoint) + ", so you can view it at " + Config.SiteUrl + ".";
             var text =
                 where +
+                // Echte tijd: sentAt, session.startedAt (en de sessie-id) en at bij elk event.
+                " It includes names from your game and the times at which you play." +
                 (cfg.Portrait ? " It also sends an image of your character, as the game renders it." : "") + "\n\n" +
                 "No Steam name, e-mail address or information about your PC is sent. " +
                 "Your password and page code are stored in:\n" + Config.FilePath + "\n\n" +
@@ -237,12 +239,19 @@ namespace BannerSnort
             try { Flush(true); } catch (Exception e) { Log.Error("exit", e); }
         }
 
-        private static void Flush(bool onExit)
+        /// <summary>
+        /// Bouwt de stand, schrijft de lokale kopie en verstuurt hem. Bij afsluiten en bij full (de
+        /// sneltoets) altijd vol; anders licht als de dienst de zware blokken nog heeft (HeavyGate).
+        /// </summary>
+        private static void Flush(bool onExit, bool full = false)
         {
             if (_session == null) return;
             var cfg = Config.Current;
             if (!onExit && cfg.UploadEnabled && !Uploader.CanSend) return; // wacht op de rem; _dirty blijft staan
 
+            // Zonder uploaden altijd vol: de lokale kopie is dan alles wat er is.
+            var light = !onExit && !full && cfg.UploadEnabled && Uploader.LightAllowed;
+            var complete = SnapshotBuilder.MapReady;
             var payload = new JObject
             {
                 ["schema"] = SchemaVersion,
@@ -259,17 +268,19 @@ namespace BannerSnort
                     ["events"] = new JArray(_session.Events),
                     ["series"] = new JArray(_session.Series)
                 },
-                ["snapshot"] = SnapshotBuilder.Build()
+                ["snapshot"] = SnapshotBuilder.Build(!light)
             };
+            if (light) payload["heavy"] = false; // een volle upload heeft dit veld niet
             var json = Trim(payload);
             _dirty = false;
 
             try
             {
                 Directory.CreateDirectory(Config.Dir);
-                // Lokale kopie zonder de hash, om te kunnen nakijken wat er verstuurd wordt.
+                // Lokale kopie zonder de hash, om te kunnen nakijken wat er verstuurd wordt. Een lichte
+                // krijgt een eigen bestand: last-upload.json is zo altijd de laatste volledige stand.
                 payload.Remove("viewHash");
-                File.WriteAllText(Path.Combine(Config.Dir, "last-upload.json"), payload.ToString(Formatting.Indented));
+                File.WriteAllText(Path.Combine(Config.Dir, light ? "last-upload-light.json" : "last-upload.json"), payload.ToString(Formatting.Indented));
             }
             catch (Exception e)
             {
@@ -279,7 +290,7 @@ namespace BannerSnort
             // Bij afsluiten geldt de gewone rem niet, maar de dienst weigert een upload binnen 25 s na de
             // vorige (MIN_UPLOAD_INTERVAL) met 429. Dan alleen de lokale kopie hierboven, zonder log.
             if (onExit && Uploader.SecondsSinceLastSend < ExitMinSecondsSinceSend) return;
-            Uploader.Send(json, onExit);
+            Uploader.Send(json, light, complete, onExit);
         }
 
         /// <summary>
@@ -751,8 +762,8 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// Dezelfde Flush als de uur-tick (zelfde payload, Trim, lokale kopie, Uploader.Send op een
-        /// eigen thread), maar nu meteen. Alleen op de campagnekaart (MapState, net als Portrait.OnMap),
+        /// Dezelfde Flush als de uur-tick (Trim, lokale kopie, Uploader.Send op een eigen thread), maar
+        /// nu meteen en altijd vol. Alleen op de campagnekaart (MapState, net als Portrait.OnMap),
         /// alleen met toestemming, en de rem van Uploader geldt gewoon.
         /// </summary>
         private static void ForceUpload()
@@ -775,7 +786,7 @@ namespace BannerSnort
                 return;
             }
             Say("BannerSnort: uploading...");
-            Flush(false);
+            Flush(false, true);
         }
 
         // ------------------------------------------------------------------ hulp

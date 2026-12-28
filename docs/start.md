@@ -67,6 +67,9 @@ Het `Endpoint` is nog leeg, dus de mod schrijft alleen lokaal.
 Klaar als: het spel start, `last-upload.json` klopt met wat het spel toont, en
 `bannersnort.log` geen weggevallen velden meldt. Wat wegvalt gaat terug naar de mod-bouwer.
 Vóór de eerste start: kopie van `Game Saves` maken.
+Staat uploaden aan (vanaf mod 0.8.1), dan is `last-upload.json` de laatste volle stand, tijdens het spelen
+rond 10 minuten oud; de lichte uploads daartussen staan in `last-upload-light.json`. Ctrl+Shift+U of
+afsluiten geeft een verse volle.
 
 Daarna apart het portret: `"Portrait": true` in `config.json`, spel opnieuw starten, een campagne
 laden en een halve minuut op de kaart blijven. Klaar als:

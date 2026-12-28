@@ -192,7 +192,14 @@ namespace BannerSnort
             return o;
         }
 
-        public static JObject Build()
+        /// <summary>
+        /// De stand van nu. Zonder heavy (lichte upload, zie HeavyGate) ontbreken world, policyInfo,
+        /// captives, relations.lords en relations.notables, en worden ze ook niet uitgerekend. Wat die
+        /// blokken onthouden voor een latere volle upload mag daarbij niet verloren gaan: de prijs van
+        /// een toernooi waar de speler nu is (RememberPrizeHere). De posities leest de volle upload die
+        /// aan elke lichte voorafgaat allemaal in één keer (RememberPositions).
+        /// </summary>
+        public static JObject Build(bool heavy)
         {
             var o = new JObject();
             Try(o, "key", () => Key());
@@ -210,15 +217,16 @@ namespace BannerSnort
             Try(o, "quests", () => Quests());
             Try(o, "prisonerHeroes", () => PrisonerHeroes());
             Try(o, "storyHeroes", () => StoryHeroes());
-            Try(o, "captives", () => Captives());
+            if (heavy) Try(o, "captives", () => Captives());
             Try(o, "marriage", () => Marriage());
-            Try(o, "relations", () => Relations());
+            Try(o, "relations", () => Relations(heavy));
             Try(o, "policies", () => Policies());
-            Try(o, "policyInfo", () => PolicyInfo());
+            if (heavy) Try(o, "policyInfo", () => PolicyInfo());
             Try(o, "decisions", () => Decisions());
             Try(o, "warPairs", () => WarPairs());
             Try(o, "warStatus", () => WarStatus());
-            Try(o, "world", () => World());
+            if (heavy) Try(o, "world", () => World());
+            else RememberPrizeHere();
             return o;
         }
 
@@ -503,8 +511,10 @@ namespace BannerSnort
         /// </summary>
         private static void TryPlacePos(JObject o, Settlement place, string what)
         {
-            TryPos(o, "position:" + Id(place.StringId), what, () => Pos(place.GatePosition) ?? Pos(place.Position));
+            TryPos(o, PositionKey(place), what, () => Pos(place.GatePosition) ?? Pos(place.Position));
         }
+
+        private static string PositionKey(Settlement place) { return "position:" + Id(place.StringId); }
 
         /// <summary>
         /// De verwachte goudverandering per dag voor de hele clan, met dezelfde regels als de tooltip
@@ -1213,7 +1223,7 @@ namespace BannerSnort
         /// DiplomacyModel.GetEffectiveRelation, dus tussen de clanleiders als een van beide geen
         /// clanleider is.
         /// </summary>
-        private static JObject Relations()
+        private static JObject Relations(bool heavy)
         {
             var me = Hero.MainHero;
             var own = Clan.PlayerClan;
@@ -1233,7 +1243,7 @@ namespace BannerSnort
             var o = new JObject();
             Try(o, "friends", () => RelationList(lords.Where(l => l.Value > 0).OrderByDescending(l => l.Value)));
             Try(o, "enemies", () => RelationList(lords.Where(l => l.Value < 0).OrderBy(l => l.Value)));
-            Try(o, "lords", () => LordList(lords));
+            if (heavy) Try(o, "lords", () => LordList(lords));
             // Drempels uit het spel. 1.5.7: Hero.IsFriend(other) is relatie > DiplomacyModel.MaxNeutralRelationLimit,
             // Hero.IsEnemy(other) is relatie < DiplomacyModel.MinNeutralRelationLimit (DefaultDiplomacyModel: 50 en -50).
             // Het spel vergelijkt daar de persoonlijke relatie (CharacterRelationManager.GetHeroRelation); wij
@@ -1264,7 +1274,7 @@ namespace BannerSnort
                     ["enemies"] = enemies
                 };
             }
-            Try(o, "notables", () => Notables());
+            if (heavy) Try(o, "notables", () => Notables());
             Try(o, "localNotables", () => LocalNotables());
             return o;
         }
@@ -1622,7 +1632,31 @@ namespace BannerSnort
             Try(o, "towns", () => Towns());
             Try(o, "places", () => Places());
             Try(o, "workshopSlots", () => WorkshopSlots());
+            RememberPositions();
             return o;
+        }
+
+        /// <summary>
+        /// Onthoudt de positie van elke nederzetting die nog niet gelezen is (ook dorpen: daar kan een
+        /// clanleider het laatst gezien zijn). Lichte uploads lezen geen posities; zonder dit miste de
+        /// laatste upload bij het afsluiten, als de kaart al weg is, een plek die er sinds de vorige volle
+        /// upload bij kwam. Een nederzetting verplaatst niet, dus één keer lezen is genoeg.
+        /// </summary>
+        private static void RememberPositions()
+        {
+            if (!MapReady) return;
+            try
+            {
+                foreach (var s in Settlement.All.ToList())
+                {
+                    if (s == null || s.StringId == null || Remembered.ContainsKey(PositionKey(s))) continue;
+                    TryPlacePos(new JObject(), s, "settlement position");
+                }
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("settlement positions", e);
+            }
         }
 
         // ------------------------------------------------------------------ 0.5.0: toernooien, quests, steden
@@ -1727,14 +1761,7 @@ namespace BannerSnort
             {
                 var key = "prize:" + townId;
                 var created = Math.Round(game.CreationTime.ToDays, 3);
-                if (here != null && here == town.Settlement)
-                {
-                    var item = game.Prize;
-                    if (item != null)
-                        Remembered[key] = new JObject { ["created"] = created, ["prize"] = S(item.Name), ["prizeValue"] = item.Value };
-                    else
-                        Remembered.Remove(key);
-                }
+                if (here != null && here == town.Settlement) RememberPrize(key, game, created);
                 if (!Remembered.TryGetValue(key, out var seen)) return;
                 if ((double)seen["created"] != created)
                 {
@@ -1747,6 +1774,36 @@ namespace BannerSnort
             catch (Exception e)
             {
                 Log.ErrorOnce("tournament prize", e);
+            }
+        }
+
+        private static void RememberPrize(string key, TournamentGame game, double created)
+        {
+            var item = game.Prize;
+            if (item != null)
+                Remembered[key] = new JObject { ["created"] = created, ["prize"] = S(item.Name), ["prizeValue"] = item.Value };
+            else
+                Remembered.Remove(key);
+        }
+
+        /// <summary>
+        /// Bij een lichte upload: de toernooiprijs in de stad waar de speler nu is toch onthouden. Anders
+        /// miste de volgende volle upload hem als de speler dan al weer weg is.
+        /// </summary>
+        private static void RememberPrizeHere()
+        {
+            try
+            {
+                var here = CurrentSettlementOrNull();
+                var mgr = Campaign.Current.TournamentManager;
+                if (here == null || !here.IsTown || here.Town == null || mgr == null) return;
+                var game = mgr.GetTournamentGame(here.Town);
+                if (game == null) return;
+                RememberPrize("prize:" + Id(here.StringId), game, Math.Round(game.CreationTime.ToDays, 3));
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("tournament prize here", e);
             }
         }
 
