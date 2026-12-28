@@ -350,7 +350,8 @@ const CLAN_ROLES = ['ruler', 'vassal', 'mercenary', 'none'];
 // Blokken die helemaal door de dienst worden opgeschoond: alleen bekende velden blijven over.
 // Geen object (of een lijst waar een lijst hoort) → het blok gaat weg, de rest van de upload blijft.
 const CLEAN_BLOCKS = { finance: cleanFinance, relations: cleanRelations, world: cleanWorld, policyInfo: cleanPolicyInfo,
-  prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives, storyHeroes: cleanStoryHeroes };
+  prisonerHeroes: cleanPrisonerHeroes, marriage: cleanMarriage, captives: cleanCaptives, storyHeroes: cleanStoryHeroes,
+  armies: cleanArmies, sieges: cleanSieges, clanParties: cleanClanParties };
 // Deze blokken bouwt cleanSnapshot veld voor veld op (ook warStatus), dus hun diepte staat vast.
 const CLEANED_BLOCKS = new Set([...Object.keys(CLEAN_BLOCKS), 'warStatus']);
 
@@ -371,6 +372,8 @@ function cleanSnapshot(snap) {
   }
   if (snap.party !== undefined) snap.party = cleanParty(snap.party);
   if (snap.fiefs !== undefined) snap.fiefs = cleanFiefs(snap.fiefs);
+  dropBadCounts(snap.members, ['unspentFocus', 'unspentAttributes', 'unspentPerks']);
+  dropBadCounts(snap.caravans, ['wage']);
   if (snap.warStatus !== undefined) {
     const ws = cleanWarStatus(snap.warStatus);
     if (ws === undefined) delete snap.warStatus; else snap.warStatus = ws;
@@ -417,8 +420,9 @@ function cleanParty(p) {
   return out;
 }
 
-// Fiefs blijven zoals ze kwamen (oude velden blijven werken); alleen "explain" wordt gecontroleerd:
-// vijf bekende onderdelen, elk hooguit 20 regels { name, value } met value op 2 decimalen.
+// Fiefs blijven zoals ze kwamen (oude velden blijven werken); gecontroleerd worden alleen "explain" (vijf
+// bekende onderdelen, elk hooguit 20 regels { name, value } met value op 2 decimalen) en de bedragen van
+// mod 0.9.0: garrisonWage, income en villages[].income.
 const MAX_EXPLAIN_LINES = 20;
 const EXPLAIN_KEYS = ['loyalty', 'security', 'food', 'prosperity', 'militia'];
 
@@ -427,12 +431,35 @@ const MAX_FIEFS = 100;
 function cleanFiefs(list) {
   if (!Array.isArray(list)) return list;
   return list.slice(0, MAX_FIEFS).map((f) => {
-    if (!isObj(f) || f.explain === undefined) return f;
+    if (!isObj(f)) return f;
+    cleanFiefMoney(f);
+    if (f.explain === undefined) return f;
     const out = { ...f };
     const ex = cleanExplain(f.explain);
     if (ex) out.explain = ex; else delete out.explain;
     return out;
   });
+}
+
+// Rijen die verder blijven zoals ze kwamen (members, caravans): alleen deze velden moeten een geheel getal >= 0
+// zijn, anders gaan ze weg. Past in de rij zelf aan (vers uit JSON.parse): kost bij goede invoer geen kopie.
+function dropBadCounts(rows, fields) {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    if (!isObj(row)) continue;
+    for (const f of fields) if (row[f] !== undefined && !isCount(row[f])) delete row[f];
+  }
+}
+
+// Ook in de rij zelf. income: alleen de drie bekende bedragen; blijft er geen over, dan valt het veld weg.
+function cleanFiefMoney(f) {
+  if (f.garrisonWage !== undefined && !isCount(f.garrisonWage)) delete f.garrisonWage;
+  if (f.income !== undefined) {
+    const income = pick(f.income, F_FIEF_INCOME);
+    if (income && Object.keys(income).length) f.income = income; else delete f.income;
+  }
+  if (!Array.isArray(f.villages)) return;
+  for (const v of f.villages) if (isObj(v) && v.income !== undefined && !Number.isSafeInteger(v.income)) delete v.income;
 }
 
 function cleanExplain(ex) {
@@ -496,6 +523,7 @@ const INT = 'int';          // geheel getal (veilig)
 const NNINT = 'nnint';      // geheel getal >= 0
 const intRange = (lo, hi) => ({ lo, hi });   // geheel getal van lo tot en met hi
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isCount = (v) => Number.isSafeInteger(v) && v >= 0;
 
 function pick(o, fields) {
   if (!isObj(o)) return undefined;
@@ -513,7 +541,7 @@ function pick(o, fields) {
     else if (t === INT10) { if (Number.isInteger(v) && v >= 0 && v <= 10) out[f] = v; }
     else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
     else if (t === INT) { if (Number.isSafeInteger(v)) out[f] = v; }
-    else if (t === NNINT) { if (Number.isSafeInteger(v) && v >= 0) out[f] = v; }
+    else if (t === NNINT) { if (isCount(v)) out[f] = v; }
     else if (Array.isArray(t)) { if (t.includes(v)) out[f] = v; }   // vaste waarden (enum)
     else if (typeof t === 'object') { if (Number.isInteger(v) && v >= t.lo && v <= t.hi) out[f] = v; }
     else if (typeof v === 'string') out[f] = v.slice(0, t);
@@ -682,6 +710,20 @@ function cleanWorld(w) {
     workshopSlots: pick(w.workshopSlots, { owned: intRange(0, 50), max: intRange(0, 50) }),
   });
 }
+
+// Legers, belegeringen en de andere parties van de clan (mod 0.9.0). Een lege lijst blijft leeg ("geen legers").
+// Staan in elke upload, licht of vol, en horen dus niet in LIGHT_PATHS of HEAVY_PATHS.
+const MAX_ARMIES = 20;
+const MAX_SIEGES = 20;
+const MAX_CLAN_PARTIES = 40;
+const F_ARMY = { name: 80, leader: 80, mine: BOOL, parties: NNINT, men: NNINT, objective: 200, target: 80, targetId: ID,
+  x: COORD, y: COORD, near: 80 };
+const F_SIEGE = { settlement: 80, settlementId: ID, attacking: BOOL, mine: BOOL, by: 80, byFaction: 80, byFactionId: ID };
+const F_CLAN_PARTY = { name: 80, leader: 80, troops: NNINT, wage: NNINT };
+const F_FIEF_INCOME = { tax: INT, tariffs: INT, projects: INT };
+function cleanArmies(list) { return pickList(list, MAX_ARMIES, F_ARMY); }
+function cleanSieges(list) { return pickList(list, MAX_SIEGES, F_SIEGE); }
+function cleanClanParties(list) { return pickList(list, MAX_CLAN_PARTIES, F_CLAN_PARTY); }
 
 // Huwelijk (snapshot.marriage): { married, spouse, candidates: hooguit 40 }. Zonder geldig object valt het blok weg.
 const MAX_MARRIAGE_CANDIDATES = 40;

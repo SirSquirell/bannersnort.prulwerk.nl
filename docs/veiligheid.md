@@ -194,6 +194,15 @@ kosten samen koud in node 0,6 ms; in lokale workerd (lege D1-stub, 25 runs) ging
 uitrol in het dashboard naar beide. Blijft het te hoog, dan is de volgende knop minder vaak vol
 uploaden of minder heren per upload; `MAX_RAW` verlagen kan niet veel, de echte upload is al 345 kB.
 
+**Velden van mod 0.9.0** (28 december): `armies` (hooguit 20), `sieges` (20), `clanParties` (40),
+`fiefs[].garrisonWage`, `fiefs[].income`, `villages[].income`, `caravans[].wage` en de vrije punten van
+`members` worden nu gecontroleerd; een veld in een andere vorm valt weg. Koud in node 22 met een lege
+D1-stub (echte upload plus proefdata, 338 kB vol en 56 kB licht, 21 processen, oud en nieuw om en om):
+vol 59,6 → 59,7 ms CPU, licht 37,4 → 37,6 ms, dus binnen de ruis. Die getallen tellen het eerste
+gebruik van streams in node mee en zeggen niets absoluuts over productie. Geen extra verzoeken of
+geschreven rijen. De blokken staan in elke upload en worden niet afgeslankt: ±2,5 kB per sessie
+(normaal ±0,1 MB per pagina bij 40 sessies; met alle teksten op maximale lengte rond 1,2 MB), en `/v1/state` wordt ±2,5 kB groter.
+
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
 speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
 op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy

@@ -1537,6 +1537,138 @@ env.PAUSED = '0';
   sqlite.exec(`DELETE FROM sessions WHERE page_id LIKE 'MMMMMMMMMMMMMM%'`);
 }
 
+// --- mod 0.9.0: legers, belegeringen, clanparties, bedragen per leengoed en vrije punten
+{
+  const P = 'NNNNNNNNNNNNNNNN';
+  const K = 'N'.repeat(40);
+  const id = 'MOD90-A-0001';
+  // Als tekst: zo kunnen 1e999 (Infinity), NaN en __proto__ als eigen sleutel mee.
+  const sendText = async (snapshot, heavy) => {
+    forgetThrottle();
+    const body = JSON.stringify(upload({ page: P, viewHash: viewHash(P, PASS), session: { ...upload().session, id, events: [] },
+      snapshot: 'SNAP', ...(heavy === undefined ? {} : { heavy }) })).replace('"SNAP"', () => snapshot);
+    return call('POST', '/v1/ingest', { auth: K, body, ip: '7.7.9.0' });
+  };
+  const stored = () => JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').get(P, id).data).snapshot;
+  const send = async (snapshot, heavy) => {
+    const res = await sendText(JSON.stringify(snapshot), heavy);
+    assert.equal(res.status, 200, 'upload met 0.9.0-velden slaagt');
+    return stored();
+  };
+  const long = 'x'.repeat(5000);
+  const cut = (n) => 'x'.repeat(n);
+
+  const army = { name: 'Leger', leader: 'Adwa', mine: true, parties: 3, men: 250, objective: 'Besieging Pravend', target: 'Pravend',
+    targetId: 'town_v1', x: 100.5, y: -20, near: 'Pravend' };
+  const siege = { settlement: 'Pravend', settlementId: 'town_v1', attacking: false, mine: true, by: 'Heer', byFaction: 'Rijk', byFactionId: 'vlandia' };
+  const party = { name: 'Party', leader: 'Broer', troops: 40, wage: 0 };
+  const blocks = [
+    // [blok, goede rij, maximum, tekstvelden met hun lengte, velden per soort]
+    ['armies', army, 20, { name: 80, leader: 80, objective: 200, target: 80, near: 80 }, { mine: 'bool', parties: 'count', men: 'count', targetId: 'id', x: 'coord', y: 'coord' }],
+    ['sieges', siege, 20, { settlement: 80, by: 80, byFaction: 80 }, { settlementId: 'id', attacking: 'bool', mine: 'bool', byFactionId: 'id' }],
+    ['clanParties', party, 40, { name: 80, leader: 80 }, { troops: 'count', wage: 'count' }],
+  ];
+  const BAD = { bool: ['true', 1, 0, {}, []], count: ['5', -1, 1.5, 1e300, true, {}, [1]], id: ['Town 1', '<x>', long, 7, {}], coord: ['1', 100001, -1e300, 1e300, {}, true] };
+  const without = (o, f) => { const c = { ...o }; delete c[f]; return c; };
+  for (const [block, good, max, texts, typed] of blocks) {
+    let s90 = await send({ key: { day: 1 }, [block]: [{ ...good, extra: '<script>' }, null, 'raar', 7, [1]] });
+    assert.deepEqual(s90[block], [good], `${block}: goede rij blijft, onbekend veld en kapotte rijen weg`);
+    for (const [f, n] of Object.entries(texts)) {
+      s90 = await send({ key: { day: 1 }, [block]: [{ ...good, [f]: long }] });
+      assert.deepEqual(s90[block], [{ ...good, [f]: cut(n) }], `${block}.${f}: afgekapt op ${n}`);
+      for (const bad of [5, true, { a: 1 }, ['a'], null]) {
+        s90 = await send({ key: { day: 1 }, [block]: [{ ...good, [f]: bad }] });
+        assert.deepEqual(s90[block], [without(good, f)], `${block}.${f}: ${JSON.stringify(bad)} weg, de rest blijft`);
+      }
+    }
+    for (const [f, kind] of Object.entries(typed)) {
+      for (const bad of [...BAD[kind], null]) {
+        s90 = await send({ key: { day: 1 }, [block]: [{ ...good, [f]: bad }, good] });
+        assert.deepEqual(s90[block], [without(good, f), good], `${block}.${f}: ${JSON.stringify(bad).slice(0, 40)} weg, de rest blijft`);
+      }
+      for (const raw of ['1e999', '-1e999']) {
+        const res = await sendText(`{"${block}":[${JSON.stringify(without(good, f)).slice(0, -1)},"${f}":${raw}}]}`);
+        assert.equal(res.status, 200);
+        assert.deepEqual(stored()[block], [without(good, f)], `${block}.${f}: ${raw} weg`);
+      }
+    }
+    s90 = await send({ [block]: Array.from({ length: max + 30 }, () => good) });
+    assert.equal(s90[block].length, max, `${block}: hooguit ${max}`);
+    s90 = await send({ [block]: [] });
+    assert.deepEqual(s90[block], [], `${block}: lege lijst blijft een lege lijst`);
+    s90 = await send({ key: { day: 1 } });
+    assert.ok(!(block in s90), `${block}: ontbrekend blijft ontbreken`);
+    for (const bad of [null, 'tekst', 5, {}, true]) {
+      s90 = await send({ key: { day: 2 }, [block]: bad });
+      assert.ok(!(block in s90), `${block}: ${JSON.stringify(bad)} weg`);
+      assert.equal(s90.key.day, 2, 'de rest van de upload blijft');
+    }
+    const res = await sendText(`{"__proto__":{"${block}":[{}]},"${block}":[{"__proto__":{"name":"nep"},"constructor":1,${JSON.stringify(good).slice(1)}]}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(stored()[block], [good], `${block}: __proto__ als sleutel telt niet mee`);
+  }
+  assert.equal((await sendText('{"armies":[{"men":NaN}]}')).status, 400, 'NaN is geen JSON');
+
+  // fiefs: alleen de nieuwe velden worden gecontroleerd, de rest blijft zoals voorheen
+  const fief = { name: 'Pravend', type: 'town', onbekend: { a: 1 }, garrisonWage: 300, income: { tax: 500, tariffs: -20, projects: 0 },
+    villages: [{ name: 'Dorp', hearth: 400, income: -15, onbekend: 'blijft' }, { name: 'Twee', income: 80 }, 'raar', null] };
+  let f90 = (await send({ fiefs: [fief, 'raar', null] })).fiefs;
+  assert.deepEqual(f90, [fief, 'raar', null], 'fiefs: goede bedragen (ook negatief) en onbekende velden blijven');
+  for (const bad of ['300', -1, 1.5, 1e300, null, {}, [300], true]) {
+    f90 = (await send({ fiefs: [{ ...fief, garrisonWage: bad }] })).fiefs;
+    assert.deepEqual(f90, [without(fief, 'garrisonWage')], `garrisonWage ${JSON.stringify(bad)} weg`);
+  }
+  for (const bad of ['80', 1.5, 1e300, -1e300, null, {}, [1], true, long]) {
+    f90 = (await send({ fiefs: [{ ...fief, villages: [{ name: 'Dorp', income: bad }] }] })).fiefs;
+    assert.deepEqual(f90[0].villages, [{ name: 'Dorp' }], `villages.income ${JSON.stringify(bad).slice(0, 40)} weg, het dorp blijft`);
+    f90 = (await send({ fiefs: [{ ...fief, income: { tax: bad, tariffs: 5, extra: long } }] })).fiefs;
+    assert.deepEqual(f90[0].income, { tariffs: 5 }, `income.tax ${JSON.stringify(bad).slice(0, 40)} en onbekende sleutel weg`);
+  }
+  for (const bad of [null, 5, 'tekst', [], [1, 2, 3], {}, { tax: 'x' }, { extra: 1 }]) {
+    f90 = (await send({ fiefs: [{ ...fief, income: bad }] })).fiefs;
+    assert.deepEqual(f90, [without(fief, 'income')], `income ${JSON.stringify(bad)} weg`);
+  }
+  f90 = (await send({ fiefs: [{ name: 'A', villages: 'tekst' }, { name: 'B' }] })).fiefs;
+  assert.deepEqual(f90, [{ name: 'A', villages: 'tekst' }, { name: 'B' }], 'villages in een andere vorm blijft zoals voorheen; niets verzonnen');
+  let res = await sendText('{"fiefs":[{"name":"A","garrisonWage":1e999,"income":{"__proto__":{"tax":5},"projects":1},"villages":[{"income":-1e999}]}]}');
+  assert.equal(res.status, 200);
+  assert.deepEqual(stored().fiefs, [{ name: 'A', income: { projects: 1 }, villages: [{}] }], 'fiefs: Infinity en __proto__ weg');
+
+  // members en caravans: geen grens op rijen en onbekende velden blijven, zoals voorheen
+  for (const [block, fields] of [['members', ['unspentFocus', 'unspentAttributes', 'unspentPerks']], ['caravans', ['wage']]]) {
+    const good = { name: 'Een', onbekend: { a: [1] }, ...Object.fromEntries(fields.map((f, i) => [f, i])) };
+    let rows = (await send({ [block]: [good, 'raar', null] }))[block];
+    assert.deepEqual(rows, [good, 'raar', null], `${block}: goede waarden (ook 0) en onbekende velden blijven`);
+    for (const f of fields) {
+      for (const bad of ['3', -1, 2.5, 1e300, null, {}, [], true, long]) {
+        rows = (await send({ [block]: [{ ...good, [f]: bad }, good] }))[block];
+        assert.deepEqual(rows, [without(good, f), good], `${block}.${f}: ${JSON.stringify(bad).slice(0, 40)} weg`);
+      }
+      assert.equal((await sendText(`{"${block}":[{"${f}":1e999,"__proto__":{"${f}":-1}}]}`)).status, 200);
+      assert.ok(!Object.hasOwn(stored()[block][0], f), `${block}.${f}: 1e999 weg`);
+    }
+    rows = (await send({ [block]: Array.from({ length: 150 }, () => good) }))[block];
+    assert.equal(rows.length, 150, `${block}: aantal rijen ongewijzigd`);
+    for (const other of ['tekst', null, { wage: -1 }]) {
+      assert.deepEqual((await send({ [block]: other }))[block], other, `${block}: andere vorm blijft zoals voorheen`);
+    }
+  }
+
+  // licht na vol: deze blokken komen uit de lichte upload zelf, niet uit de vorige volle
+  const oud = { armies: [army], sieges: [siege], clanParties: [party], fiefs: [fief], members: [{ unspentPerks: 2 }], caravans: [{ wage: 9 }] };
+  await send({ ...oud, world: { rules: { kingdomMinTier: 2 } } });
+  const nieuw = { armies: [{ ...army, men: 9 }], sieges: [], clanParties: [{ ...party, wage: 7, extra: 1 }],
+    fiefs: [{ name: 'Nieuw', garrisonWage: -5 }], members: [{ unspentPerks: 1 }], caravans: [{ wage: 'x' }] };
+  let l90 = await send(nieuw, false);
+  assert.deepEqual(l90.world, { rules: { kingdomMinTier: 2 } }, 'controle: het was echt een lichte upload met samenvoegen');
+  assert.deepEqual(without(l90, 'world'), { armies: nieuw.armies, sieges: [], clanParties: [{ ...party, wage: 7 }],
+    fiefs: [{ name: 'Nieuw' }], members: [{ unspentPerks: 1 }], caravans: [{}] }, 'licht: de blokken komen mee en worden ook geschoond');
+  l90 = await send({ key: { day: 3 } }, false);
+  assert.deepEqual(Object.keys(l90).sort(), ['key', 'world'], 'licht zonder deze blokken: niet hersteld uit de vorige upload');
+  sqlite.exec(`DELETE FROM sessions WHERE page_id = '${P}'`);
+  sqlite.exec(`DELETE FROM pages WHERE id = '${P}'`);
+}
+
 // --- geen ruwe IP-adressen in de database
 const keys = sqlite.prepare('SELECT key FROM limits').all().map((x) => x.key).join(' ');
 assert.ok(!/\d+\.\d+\.\d+\.\d+/.test(keys), 'geen ruwe IP-adressen opgeslagen');
