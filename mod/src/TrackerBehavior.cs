@@ -44,6 +44,9 @@ namespace BannerSnort
         private static readonly string[] DropFirst =
         {
             "snapshot.world.places", // de site werkt zonder; alleen de kaart valt weg
+            // De site werkt zonder; alleen de marge per soort werkplaats valt weg. Normaal rond 5 kB, maar met een mod
+            // die veel soorten toevoegt veel groter: daarom vroeg in de rij, vóór de events eraan moeten (0.9.1).
+            "snapshot.world.workshopTypes",
             "snapshot.world.towns",
             "snapshot.world.issues",
             "snapshot.world.tournaments",
