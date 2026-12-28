@@ -58,11 +58,13 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is é�
   code moet hier dus worden nagekeken (nagekeken op 28 december: `SnapshotBuilder.cs` leest geen klok
   en de upload van die dag bevat geen echte tijd en geen paginacode).
 - **Het token:** 256 bits willekeurig. De dienst bewaart alleen `sha256("share:"+token)`. De site
-  zet het token in het fragment (`#`) van haar eigen adres. Richting de dienst staat het in het pad,
-  dus het komt in de logs als Workers Logs aan staat.
+  zet het token in het fragment (`#`) van haar eigen adres. Richting de dienst staat het in het pad;
+  daarom staat Workers Logs in `wrangler.toml` uit (`[observability] enabled = false`). Zet het niet aan.
 - **Wanneer de link stopt:** er is één link per pagina. Een nieuwe link, uitzetten, het wachtwoord
   wijzigen of de pagina wissen maakt de vorige direct ongeldig. Een browser kan nog tot 30 seconden
-  een oude kopie tonen (`private, max-age=30`). Verder verloopt de link niet.
+  een oude kopie tonen (`private, max-age=30`). Verder verloopt de link niet. De link
+  wordt alleen opgeslagen als het wachtwoord nog dat van het inlogtoken is, zodat een gestolen token
+  tijdens een wachtwoordwissel niets overhoudt.
 - **Ingrijpen door de beheerder:**
   `npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET share_hash = NULL WHERE id = '<paginacode>'"`.
   Een portret weghalen:
@@ -139,8 +141,9 @@ boven de 60 uitkomen.
 ## Kosten van een bezoek aan een deellink (28 december)
 
 Eén bezoek is één `GET` zonder `Authorization` of andere eigen headers, dus zonder preflight zolang de
-site er geen toevoegt: **1 Worker-verzoek**, **3 gelezen rijen** in D1 (pagina via `share_hash`,
-nieuwste sessie, portret; `meta.rows_read` in lokale D1 is 1 per query) en **0 geschreven rijen**.
+site er geen toevoegt: **1 Worker-verzoek**, **3 tot 4 gelezen rijen** in D1 (pagina via `share_hash`,
+nieuwste sessie, portret; `meta.rows_read` in lokale D1 is meestal 1 per query; de
+review mat in totaal soms 4) en **0 geschreven rijen**.
 Een onbekend token leest niets uit `sessions`.
 
 D1 knipt de snapshot met `json_extract` uit de rij; de Worker plakt de tekst in het antwoord zonder
@@ -162,7 +165,7 @@ productie niet bij de CPU van de Worker hoort. Dat laatste is niet in productie 
 |---|---|---|
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Een bezoek aan een deellink, van wie dan ook, kost er 1 (zie "Kosten van een bezoek aan een deellink") |
 | D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
-| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn". Een deellink openen leest er 3 |
+| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn". Een deellink openen leest er 3 tot 4 |
 | D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte upload is hooguit ongeveer 1,1 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | **Een upload zit er in productie boven** (14 tot 87 ms, zie "Rekentijd van een upload" hieronder). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |

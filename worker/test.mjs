@@ -1378,6 +1378,26 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   tok = await login('ander-wachtwoord-9');
   link = await newLink();
 
+  // het wachtwoord wisselt tussen de tokencontrole en het opslaan van de link: geen link, 401
+  {
+    const prepare = DB.prepare;
+    const before = sqlite.prepare('SELECT share_hash FROM pages WHERE id = ?').get(P).share_hash;
+    let swapped = false;
+    DB.prepare = (sql) => {
+      if (sql.startsWith('UPDATE pages SET share_hash = ?')) {
+        sqlite.prepare('UPDATE pages SET view_hash = ? WHERE id = ?').run(viewHash(P, 'derde-wachtwoord-3'), P);
+        swapped = true;
+      }
+      return prepare(sql);
+    };
+    try { r = await call('POST', '/v1/share', { auth: tok }); } finally { DB.prepare = prepare; }
+    assert.ok(swapped, 'de wissel zat ertussen');
+    assert.equal(r.status, 401);
+    assert.deepEqual(Object.keys(r.data), ['error'], 'geen token in het antwoord');
+    assert.equal(sqlite.prepare('SELECT share_hash FROM pages WHERE id = ?').get(P).share_hash, before, 'niets geschreven');
+    sqlite.prepare('UPDATE pages SET view_hash = ? WHERE id = ?').run(viewHash(P, 'ander-wachtwoord-9'), P);
+  }
+
   // geen of kapotte snapshot: leeg, geen 500
   const stored = sqlite.prepare('SELECT data, summary FROM sessions WHERE page_id = ?').get(P);
   const broken = ['{kapot', '', '[]', 'null', '5', '{}', '{"snapshot":null}', '{"snapshot":[1]}', '{"snapshot":"tekst"}', '{"snapshot":7}', '{"session":{"events":[]}}'];

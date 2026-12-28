@@ -986,8 +986,11 @@ async function shareCreate(env, page) {
   const bytes = crypto.getRandomValues(new Uint8Array(32)); // 256 bit
   const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   // Overschrijft de vorige hash: de oude link is daarmee meteen ongeldig. Alleen de hash wordt bewaard.
-  await env.DB.prepare('UPDATE pages SET share_hash = ?, share_created_at = ? WHERE id = ?')
-    .bind(await sha256(`share:${token}`), unix(), page.id).run();
+  // Alleen als het wachtwoord nog hetzelfde is als bij de controle van het inlogtoken: komt er intussen een
+  // upload met een nieuw wachtwoord binnen, dan houdt een oud (gestolen) token geen werkende link over.
+  const res = await env.DB.prepare('UPDATE pages SET share_hash = ?, share_created_at = ? WHERE id = ? AND view_hash = ?')
+    .bind(await sha256(`share:${token}`), unix(), page.id, page.view_hash).run();
+  if (res.meta.changes !== 1) throw new HttpError(401, 'niet ingelogd');
   return json({ token, path: `/v1/shared/${token}` });
 }
 

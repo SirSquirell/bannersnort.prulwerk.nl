@@ -6,6 +6,10 @@ compatibility_date = "2026-06-01"
 # en die blijft uit op die zone.
 workers_dev = true
 
+# Geen Workers Logs: het token van een deellink staat in het pad en zou anders in de logs komen.
+[observability]
+enabled = false
+
 [vars]
 ALLOWED_ORIGINS = "https://bannersnort.prulwerk.nl"
 # Noodrem: zet op "1" om alle uploads te weigeren (bijvoorbeeld als de gratis limiet in zicht komt).
