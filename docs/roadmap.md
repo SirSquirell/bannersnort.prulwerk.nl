@@ -25,7 +25,7 @@ nog eens per 10 minuten. Dit gaat voor alles, want zonder ruimte in de dienst ka
 
 Volgorde binnen de ronde: 1 en 5 samen, dan 2, dan 3 en 4, dan 6.
 
-## Ronde 6: van negen tabs naar zes
+## Ronde 6: van acht tabs naar zes
 
 Sessions, History en Family zijn samen drie dunne schermen; clanleden staan nu op drie plekken.
 
