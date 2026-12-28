@@ -34,7 +34,7 @@ namespace BannerSnort
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
         /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
-        /// clans, places; via TryPos). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
+        /// clans, places; via TryPos) en de plek van een leger (TryArmyPlace). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
@@ -211,6 +211,7 @@ namespace BannerSnort
             Try(o, "fiefs", () => Fiefs());
             Try(o, "workshops", () => Workshops());
             Try(o, "caravans", () => Caravans());
+            Try(o, "clanParties", () => ClanParties());
             Try(o, "fleet", () => Fleet());
             Try(o, "kingdom", () => KingdomBlock());
             Try(o, "wars", () => Wars());
@@ -225,6 +226,8 @@ namespace BannerSnort
             Try(o, "decisions", () => Decisions());
             Try(o, "warPairs", () => WarPairs());
             Try(o, "warStatus", () => WarStatus());
+            Try(o, "armies", () => Armies());
+            Try(o, "sieges", () => Sieges());
             if (heavy) Try(o, "world", () => World());
             else RememberPrizeHere();
             return o;
@@ -578,9 +581,46 @@ namespace BannerSnort
                 // Was de top 3; nu alle skills boven nul, nog steeds hoogste eerst.
                 Try(o, "skills", () => AllSkills(hero));
                 Try(o, "focus", () => Focus(hero));
+                TryUnspent(o, hero);
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Wat een volwassen clanlid nog te verdelen heeft (sinds 0.9.0): unspentFocus, unspentAttributes en
+        /// unspentPerks, ook als het 0 is, zodat de site 0 van "oude mod" kan onderscheiden. Kinderen krijgen
+        /// geen van drie. Dit staat in het spel op het karakterscherm (CharacterDeveloperHeroItemVM:
+        /// OrgUnspentFocusPoints, OrgUnspentAttributePoints, GetNumberOfUnselectedPerks).
+        /// 1.5.7: Hero.HeroDeveloper; HeroDeveloper.UnspentFocusPoints en UnspentAttributePoints → int
+        /// (openbare getters). Rond 55 B per lid.
+        /// </summary>
+        private static void TryUnspent(JObject o, Hero hero)
+        {
+            Try(o, "unspentFocus", () => hero.IsChild || hero.HeroDeveloper == null ? null : (JToken)hero.HeroDeveloper.UnspentFocusPoints);
+            Try(o, "unspentAttributes", () => hero.IsChild || hero.HeroDeveloper == null ? null : (JToken)hero.HeroDeveloper.UnspentAttributePoints);
+            Try(o, "unspentPerks", () => hero.IsChild ? null : (JToken)UnspentPerks(hero));
+        }
+
+        /// <summary>
+        /// Hoeveel perkkeuzes nog openstaan: de skill is hoog genoeg en van het paar is nog niets gekozen.
+        /// Een paar telt één keer, een perk zonder alternatief ook. 1.5.7: PerkObject.All
+        /// (MBReadOnlyList&lt;PerkObject&gt;), PerkObject.Skill, RequiredSkillValue (float) en AlternativePerk;
+        /// Hero.GetPerkValue(PerkObject) → bool. Geen aanroep van een methode die zelf perks kiest.
+        /// </summary>
+        private static int UnspentPerks(Hero h)
+        {
+            var pairDone = new HashSet<PerkObject>();
+            var open = 0;
+            foreach (var p in PerkObject.All)
+            {
+                if (p == null || p.Skill == null || pairDone.Contains(p)) continue;
+                if (h.GetSkillValue(p.Skill) < p.RequiredSkillValue) continue;
+                var other = p.AlternativePerk;
+                if (other != null) pairDone.Add(other);
+                if (!h.GetPerkValue(p) && (other == null || !h.GetPerkValue(other))) open++;
+            }
+            return open;
         }
 
         private static JArray Fiefs()
@@ -607,20 +647,27 @@ namespace BannerSnort
                 Try(o, "foodChange", () => Math.Round(town.FoodChange, 2));
                 Try(o, "militia", () => R(town.Militia));
                 Try(o, "garrison", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.MemberRoster.TotalManCount);
+                Try(o, "garrisonWage", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.TotalWage);
+                Try(o, "income", () => FiefIncome(town));
                 Try(o, "governor", () => town.Governor == null ? null : S(town.Governor.Name));
                 Try(o, "building", () => town.CurrentBuilding == null ? null : S(town.CurrentBuilding.Name));
                 Try(o, "underSiege", () => town.Settlement.IsUnderSiege);
                 Try(o, "villages", () =>
                 {
                     var v = new JArray();
-                    foreach (var village in town.Settlement.BoundVillages)
+                    foreach (var bound in town.Settlement.BoundVillages)
                     {
-                        v.Add(new JObject
+                        var village = bound;
+                        var row = new JObject
                         {
                             ["name"] = S(village.Name),
                             ["hearth"] = Math.Round(village.Hearth),
                             ["state"] = S(village.VillageState)
-                        });
+                        };
+                        // Zie FiefIncome: ook hier applyWithdrawals altijd false.
+                        Try(row, "income", () => Campaign.Current.Models.ClanFinanceModel.CalculateVillageIncome(
+                            Clan.PlayerClan, village, applyWithdrawals: false));
+                        v.Add(row);
                     }
                     return v;
                 });
@@ -628,6 +675,30 @@ namespace BannerSnort
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>
+        /// Wat een leengoed per dag opbrengt (sinds 0.9.0): { tax, tariffs, projects }, hele denar. De
+        /// dorpen staan per dorp in villages[].income, het loon van het garnizoen in garrisonWage. Samen zijn
+        /// dat de regels die het clanscherm per leengoed toont (ClanSettlementItemVM.ProfitItemProperties;
+        /// ProfitItemPropertyVM.PropertyType kent Tax, Tariff, Garrison, Village en Governor; waar projects daar onder valt is niet te zien). tax plus
+        /// tariffs plus projects plus de dorpen, over alle leengoederen, hoort uit te komen op de regel
+        /// "Settlement Income" in finance; die rekent met dezelfde modellen.
+        /// 1.5.7: SettlementTaxModel.CalculateTownTax(Town, bool includeDescriptions) → ExplainedNumber;
+        /// ClanFinanceModel.CalculateTownIncomeFromTariffs(Clan, Town, bool applyWithdrawals) →
+        /// ExplainedNumber; CalculateTownIncomeFromProjects(Town) → int; CalculateVillageIncome(Clan,
+        /// Village, bool applyWithdrawals) → int. applyWithdrawals = true boekt het geld af: hier altijd
+        /// false, met de naam erbij. Finance() laat het model dezelfde berekeningen al doen, ook voor de
+        /// kaart klaar is. Rond 75 B per leengoed plus 14 B per dorp.
+        /// </summary>
+        private static JObject FiefIncome(Town town)
+        {
+            var models = Campaign.Current.Models;
+            var o = new JObject();
+            Try(o, "tax", () => models.SettlementTaxModel.CalculateTownTax(town, includeDescriptions: false).RoundedResultNumber);
+            Try(o, "tariffs", () => models.ClanFinanceModel.CalculateTownIncomeFromTariffs(Clan.PlayerClan, town, applyWithdrawals: false).RoundedResultNumber);
+            Try(o, "projects", () => models.ClanFinanceModel.CalculateTownIncomeFromProjects(town));
+            return o.Count == 0 ? null : o;
         }
 
         /// <summary>
@@ -772,10 +843,47 @@ namespace BannerSnort
                 // Handelskapitaal dat de karavaan meedraagt, geen inkomen; zie caravanGold in Key().
                 Try(o, "gold", () => caravan.MobileParty.PartyTradeGold);
                 Try(o, "troops", () => caravan.MobileParty.MemberRoster.TotalManCount);
+                // Loon per dag, net als party.wage (sinds 0.9.0).
+                Try(o, "wage", () => caravan.MobileParty.TotalWage);
                 Try(o, "target", () => caravan.MobileParty.TargetSettlement == null ? null : S(caravan.MobileParty.TargetSettlement.Name));
                 arr.Add(o);
             }
             return arr;
+        }
+
+        private const int MaxClanParties = 40;
+
+        /// <summary>
+        /// De andere parties van de clan met hun loon per dag (sinds 0.9.0): [{ name, leader?, troops, wage }],
+        /// duurste eerst. De hoofdparty staat in party.wage, karavanen in caravans[].wage en garnizoenen in
+        /// fiefs[].garrisonWage. Zichtbaar op het clanscherm, tab Parties (ClanPartyItemVM.ExpenseItem →
+        /// ClanFinanceExpenseItemVM.CurrentWage). 1.5.7: Clan.WarPartyComponents
+        /// (MBReadOnlyList&lt;WarPartyComponent&gt;), PartyComponent.MobileParty, MobileParty.TotalWage → int.
+        /// Patrouilles (PatrolPartyComponent) zijn geen WarPartyComponent en staan er dus niet in.
+        /// Rond 95 B per party.
+        /// </summary>
+        private static JArray ClanParties()
+        {
+            var rows = new List<JObject>();
+            foreach (var c in Clan.PlayerClan.WarPartyComponents.ToList())
+            {
+                var party = c == null ? null : c.MobileParty;
+                if (party == null || party == MobileParty.MainParty) continue;
+                var o = new JObject();
+                Try(o, "name", () => S(party.Name));
+                TryC(o, "leader", () => HeroName(party.LeaderHero));
+                Try(o, "troops", () => party.MemberRoster.TotalManCount);
+                Try(o, "wage", () => party.TotalWage);
+                rows.Add(o);
+            }
+            return new JArray(rows.OrderByDescending(x => (int?)x["wage"] ?? 0).Take(MaxClanParties));
+        }
+
+        /// <summary>Een echte null zonder held (geen string-JValue zonder waarde), zodat TryC het veld weglaat.</summary>
+        private static JToken HeroName(Hero h)
+        {
+            var name = h == null ? null : S(h.Name);
+            return name == null ? null : (JToken)name;
         }
 
         /// <summary>
@@ -993,6 +1101,169 @@ namespace BannerSnort
                     if (wePay > 0) o["tributeWePay"] = wePay;
                     if (theyPay > 0) o["tributeTheyPay"] = theyPay;
                     if (wePay > 0 || theyPay > 0) TryC(o, "tributeDaysLeft", () => link.GetRemainingTributePaymentCount());
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        private const int MaxArmies = 20;
+        private const int MaxSieges = 20;
+
+        /// <summary>
+        /// De legers van het eigen rijk (sinds 0.9.0), eigen leger eerst, dan het grootste:
+        /// [{ name, leader?, mine?, parties, men, objective?, target?, targetId?, x?, y?, near? }].
+        /// Zonder rijk ontbreekt het blok, zonder legers is het een lege lijst.
+        /// Alleen wat het koninkrijkscherm (tab Armies) elk lid van het rijk toont, KingdomArmyItemVM:
+        /// ArmyName, Leader, LordCount (parties), Strength (men), Behavior (objective) en Location (near), met
+        /// de knop "show on map" (KingdomArmyVM.ExecuteShowOnMap: x en y). Of Strength daar het aantal
+        /// soldaten is, is zonder methodebody niet te zien; men is hier altijd het aantal. Legers van andere rijken en de
+        /// samenhang gaan niet mee.
+        /// 1.5.7: Kingdom.Armies; Army.Name, LeaderParty, Parties; Army.GetLongTermBehaviorText(bool
+        /// setWithLink) → TextObject; Army.AiBehaviorObject → IMapPoint. target alleen als dat een
+        /// nederzetting is waarvan de naam ook in objective staat: dan heeft het spel het doel zelf genoemd.
+        /// In talen die plaatsnamen verbuigen kan target daardoor ontbreken; objective staat er dan nog.
+        /// Rond 230 B per leger.
+        /// </summary>
+        private static JArray Armies()
+        {
+            var k = Clan.PlayerClan.Kingdom;
+            if (k == null) return null;
+            var arr = new JArray();
+            foreach (var a in k.Armies.Where(x => x != null && x.LeaderParty != null)
+                         .OrderByDescending(x => x.LeaderParty == MobileParty.MainParty)
+                         .ThenByDescending(x => Men(x))
+                         .Take(MaxArmies))
+            {
+                var army = a;
+                var leader = a.LeaderParty;
+                TryAdd(arr, "army", () =>
+                {
+                    var o = new JObject();
+                    Try(o, "name", () => S(army.Name));
+                    TryC(o, "leader", () => HeroName(leader.LeaderHero));
+                    TryC(o, "mine", () => leader == MobileParty.MainParty);
+                    Try(o, "parties", () => army.Parties.Count);
+                    Try(o, "men", () => Men(army));
+                    TryC(o, "objective", () => Objective(army));
+                    TryArmyTarget(o, army);
+                    TryArmyPlace(o, leader);
+                    return o;
+                });
+            }
+            return arr;
+        }
+
+        private static int Men(Army a)
+        {
+            return a.Parties.Sum(p => p == null || p.MemberRoster == null ? 0 : p.MemberRoster.TotalManCount);
+        }
+
+        private static JToken Objective(Army a)
+        {
+            var text = S(a.GetLongTermBehaviorText(false));
+            return string.IsNullOrWhiteSpace(text) ? null : (JToken)text;
+        }
+
+        private static void TryArmyTarget(JObject o, Army army)
+        {
+            try
+            {
+                var place = army.AiBehaviorObject as Settlement;
+                var name = place == null ? null : S(place.Name);
+                var said = (string)o["objective"];
+                if (string.IsNullOrEmpty(name) || said == null || !said.Contains(name)) return;
+                o["target"] = name;
+                o["targetId"] = Id(place.StringId);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field army target", e);
+            }
+        }
+
+        /// <summary>
+        /// x, y en near van een leger, samen onder één sleutel in MapValue, zodat ze altijd bij elkaar
+        /// horen; bij het afsluiten gaat dus de laatst gelezen plek mee. near is de nederzetting waar de
+        /// leider in staat, anders de dichtstbijzijnde stad, kasteel of dorp in een rechte lijn (geen
+        /// schuilplaatsen: die kan de speler nog niet kennen).
+        /// </summary>
+        private static void TryArmyPlace(JObject o, MobileParty leader)
+        {
+            try
+            {
+                var place = MapValue("army:" + leader.StringId, () =>
+                {
+                    var at = Pos(leader.Position);
+                    if (at == null) return null;
+                    var p = new JObject { ["x"] = R(at.Value.x), ["y"] = R(at.Value.y) };
+                    TryC(p, "near", () => PlaceName(leader.CurrentSettlement ?? Nearest(at.Value)));
+                    return p;
+                }) as JObject;
+                if (place != null) o.Merge(place);
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("field army position", e);
+            }
+        }
+
+        private static Settlement Nearest(TaleWorlds.Library.Vec2 at)
+        {
+            Settlement best = null;
+            var bestDistance = float.MaxValue;
+            foreach (var s in Settlement.All)
+            {
+                if (s == null || !(s.IsTown || s.IsCastle || s.IsVillage)) continue;
+                var p = Pos(s.Position);
+                if (p == null) continue;
+                var dx = p.Value.x - at.x;
+                var dy = p.Value.y - at.y;
+                var d = dx * dx + dy * dy;
+                if (d >= bestDistance) continue;
+                bestDistance = d;
+                best = s;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Belegeringen waarbij het eigen rijk (of zonder rijk de eigen clan) belegerd wordt of belegert
+        /// (sinds 0.9.0): [{ settlement, settlementId, attacking?, mine?, by?, byFaction?, byFactionId? }].
+        /// attacking: het eigen rijk is de aanvaller; mine: het leengoed is van de eigen clan. Alleen wie
+        /// waar belegert: dat meldt het spel zelf bij het begin (BesiegeSettlementLogEntry is een
+        /// IChatNotification, IEncyclopediaLog en IWarLog met BesiegerHero, Settlement en BesiegerFaction).
+        /// Sterkte, machines en verloop van de vijand gaan niet mee.
+        /// 1.5.7: Campaign.SiegeEventManager.SiegeEvents; SiegeEvent.BesiegedSettlement en BesiegerCamp
+        /// (openbare velden); BesiegerCamp.LeaderParty en MapFaction. Rond 150 B per belegering.
+        /// </summary>
+        private static JArray Sieges()
+        {
+            var mine = Clan.PlayerClan.MapFaction;
+            if (mine == null) return null;
+            var arr = new JArray();
+            foreach (var s in Campaign.Current.SiegeEventManager.SiegeEvents.ToList())
+            {
+                if (arr.Count >= MaxSieges) break;
+                var siege = s;
+                TryAdd(arr, "siege", () =>
+                {
+                    if (siege == null || siege.BesiegedSettlement == null || siege.BesiegerCamp == null) return null;
+                    var place = siege.BesiegedSettlement;
+                    var by = siege.BesiegerCamp.MapFaction;
+                    if (place.MapFaction != mine && by != mine) return null;
+                    var leader = siege.BesiegerCamp.LeaderParty;
+                    var o = new JObject();
+                    Try(o, "settlement", () => S(place.Name));
+                    Try(o, "settlementId", () => Id(place.StringId));
+                    TryC(o, "attacking", () => by == mine);
+                    TryC(o, "mine", () => IsMine(place));
+                    TryC(o, "by", () => HeroName(leader == null ? null : leader.LeaderHero));
+                    if (by != null)
+                    {
+                        Try(o, "byFaction", () => S(by.Name));
+                        Try(o, "byFactionId", () => Id(by.StringId));
+                    }
                     return o;
                 });
             }

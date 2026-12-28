@@ -168,7 +168,11 @@ namespace BannerSnort
                 {
                     Say("BannerSnort is only saving locally (uploading is off).");
                 }
-                Flush(false);
+                // Met uploaden aan wacht de eerste upload tot de eerste uur-tick (_dirty staat al aan): dan is
+                // de kaart klaar en is hij meteen compleet. Tot 0.8.1 ging er hier ook een, zonder posities
+                // en world.places, met een minuut later nog een volle. De site toont zolang wat er stond,
+                // meestal precies de save die net geladen is.
+                if (!cfg.UploadEnabled) Flush(false);
             });
         }
 
@@ -182,7 +186,7 @@ namespace BannerSnort
                 StringComparison.OrdinalIgnoreCase);
             var where =
                 "BannerSnort can send the state of your clan (gold, troops, fiefs, battles, trade) and of the world around you " +
-                "(lords and their relation with you, clans, kingdoms, towns and castles)" +
+                "(lords and their relation with you, clans, kingdoms, armies, towns and castles)" +
                 (isDefault ? "" : " to " + cfg.Endpoint) + ", so you can view it at " + Config.SiteUrl + ".";
             var text =
                 where +

@@ -1107,3 +1107,53 @@ Chronicle vervangt Sessions en History: van zeven tabs naar zes. Alleen in de si
 - Jaren op de tijdas komen uit het laatste getal in de datum van het spel; staat er geen, dan begin- en einddatum.
 - Hoe een leengoed van eigenaar wisselde (`BySiege`, `ByKingDecision` en zo) is een vaste waarde uit het spel. Een onbekende toont niets.
 - Events van mods staan onder Other, met hun eigen tekst.
+
+## Ronde 7, mod 0.9.0 (28 december)
+
+`0.9.0-alpha`: gebouwd tegen de referentiebestanden van 1.5.7.125802, nog niet in het spel gestart. Nog steeds `schema: 1`, alles
+optioneel, en geen nieuwe toestemmingsronde (de vraag in het spel noemt nu ook legers). Alles gaat mee in de lichte én de volle upload:
+samen rond 2,5 kB (0,4 kB gecomprimeerd) op de upload van 28 december. De vijf zware blokken zijn dezelfde gebleven.
+
+**Waar gaat je goud heen.** Bedragen per dag, uit de modellen van het spel (dus ook die van een andere mod).
+
+| Veld | Wat | Waar de speler het ziet |
+|---|---|---|
+| `fiefs[].garrisonWage` | loon van het garnizoen, 0 zonder garnizoen | clanscherm, Parties en per leengoed |
+| `fiefs[].income` | `{ tax, tariffs, projects }` | clanscherm, winst per leengoed |
+| `fiefs[].villages[].income` | opbrengst van het dorp | idem |
+| `caravans[].wage` | loon van de karavaan | clanscherm, Parties |
+| `clanParties[]` | `{ name, leader, troops, wage }` van de andere parties, duurste eerst, hooguit 40 | idem |
+
+- Het loon van de hoofdparty stond al in `party.wage` en staat daarom niet in `clanParties`.
+- Controle: `tax`, `tariffs`, `projects` en de dorpen samen horen op "Settlement Income" in `finance.lines` uit te komen (op een paar
+  denar afronding na). De lonen samen hoeven niet precies "Garrison and Party Expenses" te zijn: hoe het spel verrekent met het goud
+  dat een party zelf draagt is zonder methodebodies niet na te gaan.
+- Elke aanroep met de vlag `applyWithdrawals` krijgt `false`; met `true` boekt het spel het geld af.
+
+**Onbesteed.** `members[].unspentFocus`, `unspentAttributes` en `unspentPerks`, alleen bij volwassenen en ook als het 0 is (ontbreekt het,
+dan is de mod ouder). `unspentPerks` telt perkparen waarvan de skill hoog genoeg is en waar nog niets gekozen is.
+
+**Legers en belegeringen**, alleen van het eigen rijk:
+- `armies[]`: `{ name, leader, mine, parties, men, objective, target, targetId, x, y, near }`, eigen leger eerst, hooguit 20. Zonder rijk
+  ontbreekt het blok, zonder legers is het `[]`. Bron is wat de tab Armies op het koninkrijkscherm toont. `men` is het
+  aantal soldaten; of "Strength" op dat scherm hetzelfde getal is, moet in het spel blijken. `objective` is de vertaalde zin
+  uit het spel. `target` alleen als die zin de plaats zelf noemt; in talen die plaatsnamen verbuigen kan het dus ontbreken. `near` is
+  de dichtstbijzijnde stad, kasteel of dorp in een rechte lijn. `x`, `y` en `near` pas na het eerste uur speeltijd.
+- `sieges[]`: `{ settlement, settlementId, attacking, mine, by, byFaction, byFactionId }`, hooguit 20. `attacking`: het eigen rijk belegert;
+  `mine`: het leengoed is van de eigen clan. Alleen wie waar belegert, want dat meldt het spel zelf. Zonder rijk geldt de eigen clan.
+
+**Laden.** Met uploaden aan gaat de eerste upload pas bij het eerste uur speeltijd weg, meteen compleet. Tot 0.8.1 ging er bij het laden
+ook een, zonder posities en `world.places`, en een minuut later nog een volle; de zin "na het laden gaan er dus twee volle" bij Lichte
+uploads geldt niet meer. Tot dat eerste uur toont de site wat er al stond. Dat scheelt één volle upload per keer laden; de volle die
+overblijft kost de dienst nog steeds meer dan 10 ms. Zonder uploaden schrijft de mod de lokale kopie nog wel meteen.
+
+**Bewust niet**
+- Legers van andere rijken, sterkte van belegeraars, stand van de machines en duur van een beleg: niet zeker dat de speler dat ziet.
+- Samenhang van een leger: staat wel op het scherm, maar er is nog geen vraag die het beantwoordt.
+- Inkomen per karavaan en loon van patrouilles. Of een patrouille de clan iets kost is niet te zien in de referentiebestanden.
+
+**Aannames per speler**
+- Geen leengoed: geen bedragen per leengoed. Geen rijk: geen `armies`. Huurling: de legers van het rijk waarvoor hij vecht.
+- Spel zonder War Sails: niets hiervan hangt aan schepen. Sandbox: niets hiervan hangt aan het verhaal.
+- Held gevangen: de rest van de clan gaat gewoon mee. Overleden leden staan niet in `members`.
+- Een mod met een eigen geldmodel dat andere posten toevoegt: die staan in `finance.lines`, niet per leengoed.
