@@ -1194,3 +1194,41 @@ geplunderde dorpen werken ook op uploads van 0.8.1.
 - Zonder rijk: geen legers, wel belegeringen van de eigen clan. Huurling: de legers van het rijk waarvoor hij vecht.
 
 **Nog niet gezien:** echte data van 0.9.0. Getest met de demo en een zelf aangevulde kopie van een echte upload.
+
+## Mod 0.9.1, werkplaatsen (28 december)
+
+`0.9.1-alpha`: gebouwd tegen de referentiebestanden van 1.5.7.125802, nog niet in het spel gestart. `schema: 1`, alles optioneel. Vraag van
+Mathijs: "als ik workshops moet omzetten, laat het me weten".
+
+**Per eigen werkplaats** (`workshops[]`, elke upload, ook `false` en 0; ontbreekt een veld, dan is het niet gelezen):
+
+| Veld | Wat |
+|---|---|
+| `typeId` | zelfde id als in `world.workshopTypes` |
+| `initialCapital`, `lowLimit`, `expense` | startkapitaal, ondergrens van de kas, kosten per dag |
+| `idleDays` | dagen sinds de laatste productie, 1 decimaal |
+| `rebellious` | de stad is in opstand (de vlag van het spel, niet zelf uit loyalty afgeleid) |
+| `inputsInMarket` | genoeg grondstof op de markt van de stad |
+| `inputsFromWarehouse`, `toWarehouse` | grondstof uit het magazijn; deel van de productie naar het magazijn |
+
+Het clanscherm kent vijf teksten voor de status: draait, ligt stil, geen grondstof, geen winst, opstand. De tekst zelf is niet te lezen (privé), de
+gegevens erachter wel. Volgorde voor de site: `rebellious`, dan geen `inputsInMarket`, en anders bij stilstand "geen winst" als
+vermoeden, niet als feit.
+
+**`world.workshopTypes`** (volle upload): `[{ id, name, cost, lines: [{ speed, inputs, outputs }] }]`, met inputs en outputs als
+`[{ category, name, count, items? }]`. `cost` is wat omzetten naar dat type kost.
+- Een productielijn noemt een categorie, geen voorwerp. `items` zijn de goederen van die categorie met de ids van `world.trade.items`, zwaarste
+  eerst, zodat ijzererts vóór de staven staat en hardhout vóór houtskool. Reken met de eerste.
+- Zonder `items` (wapens, kleding, of meer dan 8 voorwerpen) is er geen marge: toon dan "unknown", geen 0.
+- `speed` is de basis, zonder perks en gebouwen. Marge per dag is dus een schatting: `speed` × (opbrengst − grondstof), min `expense`.
+- De dienst moet `workshopTypes` nog doorlaten in `cleanWorld`; tot dan valt de tabel weg.
+
+**Gezien in de uploads van 21 tot 28 december:** staat de kas onder 5.000, dan rekent het spel "Workshop Expense" 100 per werkplaats bij de
+clan. Brewery en Tannery in Varcheg gingen allebei van 6.400 naar 5.000 terwijl de loyalty bij beide metingen onder 25 zat (7,7 en 23,6).
+Opstand is dus de eerste verdachte; omzetten helpt daar niet tegen.
+
+**Nakijken in het spel:** `idleDays` van een draaiende werkplaats (hoe vaak zet het spel die tijd?), `toWarehouse` tegen het percentage op het
+clanscherm (verwacht 0 tot 1), `cost` tegen het venster Manage, `items` bij Smithy en Wood Workshop, en geen `field …`, `element workshop …`
+of `workshop items` in `bannersnort.log`.
+
+**Bewust niet:** hoe vol het magazijn is, voorraad en dagverandering per werkplaats, en de snelheid met perks. Kan later uit dezelfde bron.

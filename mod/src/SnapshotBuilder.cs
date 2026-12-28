@@ -11,6 +11,7 @@ using TaleWorlds.CampaignSystem.Issues;
 using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.CampaignSystem.Settlements.Workshops;
 using TaleWorlds.CampaignSystem.TournamentGames;
 using TaleWorlds.Core;
 
@@ -813,22 +814,66 @@ namespace BannerSnort
             return arr;
         }
 
+        /// <summary>
+        /// De werkplaatsen van de speler: [{ type, typeId, town, profit, capital, initialCapital, lowLimit, expense,
+        /// idleDays, rebellious, inputsInMarket, inputsFromWarehouse, toWarehouse }]. Vanaf typeId sinds 0.9.1.
+        /// Samen zijn dat de gegevens achter de status op het clanscherm (ClanFinanceWorkshopItemVM.GetWorkshopStatus:
+        /// draait, ligt stil, geen grondstof, geen winst, opstand in de stad); de tekst zelf is privé in dat scherm.
+        /// 1.5.7: Workshop.InitialCapital, Workshop.Expense → int; WorkshopModel.CapitalLowLimit → int;
+        /// Workshop.LastRunCampaignTime → CampaignTime; Town.InRebelliousState (openbaar veld, bool). Uit
+        /// IWorkshopWarehouseCampaignBehavior alleen de lezers, nooit de twee Set-methoden:
+        /// - IsRawMaterialsSufficientInTownMarket(Workshop) → bool: genoeg grondstof op de markt van de stad;
+        /// - IsGettingInputsFromWarehouse(Workshop) → bool: grondstof komt uit het eigen magazijn;
+        /// - GetStockProductionInWarehouseRatio(Workshop) → float: deel van de productie dat naar het magazijn
+        ///   gaat in plaats van naar de markt.
+        /// Alles gaat mee, ook false en 0: ontbreekt een veld, dan is het niet gelezen. Rond 200 B extra per werkplaats.
+        /// </summary>
         private static JArray Workshops()
         {
+            IWorkshopWarehouseCampaignBehavior warehouse = null;
+            try
+            {
+                warehouse = Campaign.Current.GetCampaignBehavior<IWorkshopWarehouseCampaignBehavior>();
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("workshop warehouse", e);
+            }
             var arr = new JArray();
             foreach (var w in Hero.MainHero.OwnedWorkshops)
             {
                 var ws = w;
                 var o = new JObject();
                 Try(o, "type", () => S(ws.WorkshopType.Name));
+                // Zelfde id als in world.workshopTypes.
+                Try(o, "typeId", () => Id(ws.WorkshopType.StringId));
                 Try(o, "town", () => S(ws.Settlement.Name));
                 // Opgespaarde winst in de werkplaats (Capital - InitialCapital), geen bedrag per dag;
                 // zie workshopIncome in Key().
                 Try(o, "profit", () => ws.ProfitMade);
                 Try(o, "capital", () => ws.Capital);
+                Try(o, "initialCapital", () => ws.InitialCapital);
+                Try(o, "lowLimit", () => Campaign.Current.Models.WorkshopModel.CapitalLowLimit);
+                Try(o, "expense", () => ws.Expense);
+                Try(o, "idleDays", () => IdleDays(ws.LastRunCampaignTime));
+                Try(o, "rebellious", () => ws.Settlement.Town.InRebelliousState);
+                if (warehouse != null)
+                {
+                    Try(o, "inputsInMarket", () => warehouse.IsRawMaterialsSufficientInTownMarket(ws));
+                    Try(o, "inputsFromWarehouse", () => warehouse.IsGettingInputsFromWarehouse(ws));
+                    Try(o, "toWarehouse", () => Math.Round(warehouse.GetStockProductionInWarehouseRatio(ws), 2));
+                }
                 arr.Add(o);
             }
             return arr;
+        }
+
+        /// <summary>Dagen sinds dat moment; null als het nooit gezet is (nul) of in de toekomst ligt (CampaignTime.Never).</summary>
+        private static JToken IdleDays(CampaignTime last)
+        {
+            var at = last.ToDays;
+            var days = CampaignTime.Now.ToDays - at;
+            return at <= 0 || days < 0 ? null : (JToken)Math.Round(days, 1);
         }
 
         private static JArray Caravans()
@@ -1903,6 +1948,7 @@ namespace BannerSnort
             Try(o, "towns", () => Towns());
             Try(o, "places", () => Places());
             Try(o, "workshopSlots", () => WorkshopSlots());
+            Try(o, "workshopTypes", () => WorkshopTypes());
             RememberPositions();
             return o;
         }
@@ -2361,6 +2407,108 @@ namespace BannerSnort
             Try(o, "owned", () => Hero.MainHero.OwnedWorkshops.Count);
             Try(o, "max", () => wm.GetMaxWorkshopCountForClanTier(Clan.PlayerClan.Tier));
             return o.Count == 0 ? null : o;
+        }
+
+        private const int MaxWorkshopTypes = 30;
+        private const int MaxWorkshopLines = 20;
+        private const int MaxWorkshopGoods = 6;
+        private const int MaxCategoryItems = 8;
+
+        /// <summary>
+        /// De soorten werkplaatsen waaruit de speler kan kiezen (sinds 0.9.1), zodat de site per stad de marge kan
+        /// uitrekenen uit de prijzen in world.trade: [{ id, name, cost, lines: [{ speed, inputs, outputs }] }], met
+        /// inputs en outputs als [{ category, name, count, items? }]. Zichtbaar in het spel in het venster "Manage" van
+        /// een werkplaats (ClanFinanceWorkshopItemVM.GetManageWorkshopItems en GetWorkshopTypeProductionTexts).
+        /// 1.5.7: WorkshopType.All (MBReadOnlyList&lt;WorkshopType&gt;), zonder IsHidden (zie Towns);
+        /// WorkshopModel.GetConvertProductionCost(WorkshopType) → int, de kosten om naar dit type om te zetten;
+        /// WorkshopType.Productions (MBReadOnlyList&lt;WorkshopType.Production&gt;) met ConversionSpeed → float (de
+        /// basis, zonder perks en gebouwen) en Inputs en Outputs (MBReadOnlyList&lt;(ItemCategory, int)&gt;).
+        /// Een productielijn noemt dus een categorie en geen voorwerp. items is de koppeling met
+        /// world.trade.items: de voorwerpen van die categorie, zie ItemsByCategory. Ontbreekt items, dan is
+        /// er geen eenduidig handelsgoed (wapens, kleding) en valt er geen marge uit te rekenen.
+        /// </summary>
+        private static JArray WorkshopTypes()
+        {
+            var types = WorkshopType.All.Where(t => t != null && !t.IsHidden).Take(MaxWorkshopTypes).ToList();
+            var items = ItemsByCategory();
+            var arr = new JArray();
+            foreach (var t0 in types)
+            {
+                var type = t0;
+                TryAdd(arr, "workshop type", () =>
+                {
+                    var id = Id(type.StringId);
+                    if (id == null) return null;
+                    var o = new JObject { ["id"] = id };
+                    Try(o, "name", () => S(type.Name));
+                    Try(o, "cost", () => Campaign.Current.Models.WorkshopModel.GetConvertProductionCost(type));
+                    Try(o, "lines", () =>
+                    {
+                        var lines = new JArray();
+                        foreach (var p0 in type.Productions.Take(MaxWorkshopLines))
+                        {
+                            var p = p0;
+                            // Bewust geen Try per veld: een lijn zonder al zijn grondstoffen geeft een verkeerde marge.
+                            TryAdd(lines, "workshop line", () => new JObject
+                            {
+                                ["speed"] = Math.Round(p.ConversionSpeed, 3),
+                                ["inputs"] = WorkshopGoods(p.Inputs, items),
+                                ["outputs"] = WorkshopGoods(p.Outputs, items)
+                            });
+                        }
+                        return lines;
+                    });
+                    return o;
+                });
+            }
+            return arr.Count == 0 ? null : arr;
+        }
+
+        private static JArray WorkshopGoods(IEnumerable<ValueTuple<ItemCategory, int>> goods, Dictionary<ItemCategory, List<ItemObject>> items)
+        {
+            var arr = new JArray();
+            foreach (var g in goods)
+            {
+                // Past een lijn niet binnen de grens, dan valt hij weg (TryAdd in WorkshopTypes), niet half.
+                if (arr.Count >= MaxWorkshopGoods) throw new InvalidOperationException("more than " + MaxWorkshopGoods + " goods in one line");
+                var o = new JObject { ["category"] = Id(g.Item1.StringId), ["name"] = S(g.Item1.GetName()), ["count"] = g.Item2 };
+                if (items.TryGetValue(g.Item1, out var list) && list.Count <= MaxCategoryItems)
+                    o["items"] = new JArray(list.OrderByDescending(x => x.Weight).Select(x => Id(x.StringId)));
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        /// <summary>
+        /// Per handelscategorie de voorwerpen die in een stad te koop kunnen zijn. Een id van een categorie is niet
+        /// altijd het id van het goed (er is een voorwerp "hardwood" en een categorie Wood), dus de koppeling loopt
+        /// via ItemObject.ItemCategory, net als in Trade. 1.5.7: TaleWorlds.CampaignSystem.Extensions.Items.All
+        /// (MBReadOnlyList&lt;ItemObject&gt;), ItemCategory.IsTradeGood, ItemObject.StringId en Weight.
+        /// Multiplayer-voorwerpen, voorwerpen die niet te koop zijn en eigen smeedwerk tellen niet mee.
+        /// Zwaarste eerst (in WorkshopGoods): deelt een grondstof zijn categorie met smeedmateriaal (staven, houtskool),
+        /// dan staat de grondstof zelf voorop.
+        /// </summary>
+        private static Dictionary<ItemCategory, List<ItemObject>> ItemsByCategory()
+        {
+            var map = new Dictionary<ItemCategory, List<ItemObject>>();
+            try
+            {
+                foreach (var x in TaleWorlds.CampaignSystem.Extensions.Items.All)
+                {
+                    var cat = x == null ? null : x.ItemCategory;
+                    if (cat == null || !cat.IsTradeGood || x.StringId == null) continue;
+                    if (x.MultiplayerItem || x.NotMerchandise || x.IsCraftedByPlayer) continue;
+                    if (!map.TryGetValue(cat, out var list)) map[cat] = list = new List<ItemObject>();
+                    list.Add(x);
+                }
+            }
+            catch (Exception e)
+            {
+                // Een halve koppeling is erger dan geen: zonder items rekent de site niets uit.
+                map.Clear();
+                Log.ErrorOnce("workshop items", e);
+            }
+            return map;
         }
 
         private const int MaxTradeTowns = 60;
