@@ -1,0 +1,87 @@
+# Roadmap
+
+Vastgesteld op 28 december 2026 door de regisseur, op basis van de live site met de echte upload van
+22 december en de 15 opgeslagen sessies. Dit vervangt de backlog in `plan.md`; daar blijft staan hoe
+iets gebouwd is en waarom. Volgorde is van belang: per ronde komt er iets af dat je kunt gebruiken.
+
+Meetlat voor elk idee: helpt het je binnen tien seconden beslissen wat je nu in het spel doet, of wil je
+het na het spelen teruglezen? Zo niet, dan komt het er niet in.
+
+## Loopt nu: minder rekentijd (mod 0.8.1 en dienst)
+
+Een upload kost de dienst 14 tot 87 ms, het gratis plan staat 10 ms toe. De mod stuurt de grote blokken
+nog eens per 10 minuten. Dit gaat voor alles, want zonder ruimte in de dienst kan er geen data bij.
+
+## Ronde 5: beter maken wat er is (geen nieuwe mod nodig)
+
+| # | Wat | Waarom, met wat er nu te zien is | Klaar als |
+|---|---|---|---|
+| 1 | **Fief doctor.** Per fief in de problemen de keten van oorzaken en wat elke stap oplevert | Varcheg staat op loyalty 8. De site noemt Owner Culture (-3) als grootste oorzaak, maar daar doe je zonder andere governor weinig aan. De stad verhongert ook (-2) en verliest 0,23 loyalty per dag: zonder honger is dat +1,77. Er is 17,5 voedsel per dag te weinig en het garnizoen eet er 22,5 | Elke fief in de problemen toont tekort, grootste eter en het effect op loyalty, alleen gerekend uit posten die het spel zelf geeft |
+| 2 | **Your vassals.** Voor de vorst: elke clan in je rijk met tier, fiefs, sterkte en relatie, met bovenaan wie de volgende fief verdient en wie kan weglopen | De data is er al, maar staat verspreid. Vezhoving is tier 5 en heeft 0 fiefs; Throsniring heeft met 66 de laagste relatie en is de sterkste vazal | Eén kaart op Realm; huurlingen apart; dezelfde volgorde in de briefing |
+| 3 | **Plans wordt een werklijst.** Knop "Add to plan" bij advies, clans om te werven, oorlogsdoelen en governors; op Plans vink je af | Plans is nu een leeg tekstvak naast een herhaling van Attention en Quests van Now | Regels staan als `- [ ]` in de bestaande notities, dus geen wijziging in de dienst en ze gaan vanzelf mee in de briefing |
+| 4 | **Welcome back.** Bovenaan Now na een pauze: wat er in de vorige sessie gebeurde en wat er nog open staat | Na een week weet je niet meer waar je was. Now toont alleen de stand | Hooguit vijf regels (oorlog en vrede, fiefs erbij en eraf, grootste slag, goud), verdwijnt bij de volgende sessie |
+| 5 | **Advies dat klopt met de situatie** | "Target Khuzait, your weakest enemy" terwijl het de enige vijand is; drie losse meldingen "has no governor" vullen de telefoon | Eén vijand krijgt een andere zin; gelijke meldingen worden één regel |
+| 6 | **Op je beginscherm.** Webmanifest en iconen, zodat de site op de telefoon als app opent | Naast het spel scheelt dat de adresbalk en het zoeken van het tabblad | Geen service worker en geen offline opslag |
+
+Volgorde binnen de ronde: 1 en 5 samen, dan 2, dan 3 en 4, dan 6.
+
+## Ronde 6: van negen tabs naar zes
+
+Sessions, History en Family zijn samen drie dunne schermen; clanleden staan nu op drie plekken.
+
+| Nieuw | Vervangt | Inhoud |
+|---|---|---|
+| **Chronicle** | Sessions, History | Eén tijdlijn van je hele campagne: oorlogen, fiefs, grote slagen, geboortes en huwelijken, met de grafiek op dezelfde tijdas erboven. Tik op een moment en je ziet die sessie |
+| **Clan** | Family, Companions | Leden, kinderen, governors en rollen bij elkaar |
+
+- Er is genoeg om te vertellen: 15 sessies met 867 events en 612 dagpunten, van herfst 1088 tot winter 1095.
+- De dienst krijgt een route die alleen events en dagpunten van een campagne geeft. Nu moet de browser
+  elke oude sessie apart ophalen. Vraagt een test in `test.mjs` en een veiligheidsreview.
+- Elke sessie bewaart hooguit 500 events en de dienst 40 sessies. Wat daarbuiten valt is weg; de tijdlijn
+  zegt dan waar hij begint.
+
+## Ronde 7: mod 0.9.0, nieuwe data
+
+Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
+
+| # | Wat | Waarom | Zekerheid |
+|---|---|---|---|
+| 1 | **Waar gaat je goud heen?** Loon per garnizoen, per party en per karavaan, inkomsten per fief | 24.900 van de 25.166 goud kosten per dag is nu één regel. Je ziet niet welke fief geld kost | `TotalWage` en `GarrisonParty` staan in de referentiebestanden; inkomsten per fief nog uitzoeken |
+| 2 | **Onbesteed.** Clanleden met vrije focus- en attribuutpunten | Leden in karavanen en als governor spreek je zelden, dus hun punten blijven liggen | `UnspentFocusPoints` en `UnspentAttributePoints` bestaan; vrije perks nog uitzoeken |
+| 3 | **Belegeringen en legers van je eigen rijk**, op de War-kaart | Maakt de kaart van een overzicht tot iets waar je tijdens een oorlog naar kijkt | Alleen wat het spel de speler ook laat zien; eerst uitzoeken wat dat is |
+
+## Ronde 8: klaar voor de Workshop
+
+1. Eerste keer goed: uitleg op de startpagina, wat je ziet vóór je eerste upload, de vraag in het spel ook
+   in het Nederlands, privacytekst voor de Workshop.
+2. Deellink in de site ("bekijk mijn clan"). De dienst kan het al. Dit is de beste reclame voor de mod, dus
+   het hoort bij de release en niet erna.
+3. Misbruik: meldpunt, een pagina kunnen blokkeren, tokens intrekken bij uitloggen.
+4. Grenzen: opslag in D1, zip-bom meten, rekentijd opnieuw meten met 0.8.1.
+5. Regels van TaleWorlds en Steam nakijken.
+6. `MAX_PAGES` openzetten, als laatste.
+
+## Wat alleen Mathijs kan
+
+- Een sessie spelen met 0.8.1 (opent de War-kaart en ronde 7).
+- Enforce HTTPS in GitHub (Settings, Pages).
+- Het portret in het spel testen.
+
+## Bewust niet
+
+- **Pushmeldingen:** de stand verandert alleen terwijl je speelt, en dan zit je al achter het scherm.
+- **Een eigen AI-chat in de site:** kost geld of een daglimiet; de knoppen naar Claude en ChatGPT doen dit.
+- **Iets in het spel laten doen door de mod:** hij leest alleen mee.
+- **Achievements en ranglijsten:** geen beslissing die er beter van wordt.
+- **Smeden, schepen buiten de hoofdparty, nieuwe looks:** pas als iemand erom vraagt.
+
+## Aannames die per speler verschillen
+
+- Vazallenkaart alleen voor de vorst; een vazal ziet zijn eigen plek in het rijk, een losse clan niets.
+- Fief doctor rekent met de namen van posten uit het spel, en die zijn vertaald. Herkennen gaat daarom niet
+  op naam. Hoe dan wel, bepaalt de bouwer eerst; tot die tijd werkt het alleen op een Engels spel. Bij een
+  post die de site niet herkent valt het advies weg, niet de cijfers.
+- Een kleiner garnizoen scheelt voedsel, maar kan een opstand makkelijker maken. Hoe het spel dat weegt is
+  niet nagekeken, dus de site noemt het tekort en de eter en raadt dit niet blind aan bij lage loyalty.
+- Een nieuwe speler heeft één sessie: Chronicle en Welcome back moeten daar niet leeg uitzien.
+- Mods kunnen eigen events, posten en clans toevoegen: die staan er als tekst, zonder advies.
