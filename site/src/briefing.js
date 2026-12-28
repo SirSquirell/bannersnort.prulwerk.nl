@@ -7,11 +7,13 @@
 import { T } from './text.js';
 import { obj, arr, str, plot, yes, plural } from './format.js';
 import { alerts, advice, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
-import { bestRoleSkill } from './companions.js';
+import { bestRoleSkill, governorPlan } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { recruitTargets, whereText } from './recruit.js';
 import { recruitTour } from './tour.js';
 import { warTargets } from './wartargets.js';
+import { vassalView } from './vassals.js';
+import { fiefDoctor, doctorLine } from './doctor.js';
 import { flat, tok, notablesMarkdown, tradeMarkdown, routeMarkdown, marriageMarkdown, issuesMarkdown } from './tables.js';
 import { marriageView, captivesView, heldText, tournamentsView, issuesView, townsView, mentorsView } from './extras.js';
 import { tradeView } from './trade.js';
@@ -139,13 +141,17 @@ function policiesSection(snap) {
 const sg = (v) => `${v > 0 ? '+' : ''}${num(v)}`;
 
 // Opbouw van loyaliteit, veiligheid, voedsel, welvaart en militie per leengoed, als platte regels
-// (de tooltips uit het spel). null zonder explain (oude mod). Elke regel gaat door item().
+// (de tooltips uit het spel), en bij een probleem wat de fief doctor zegt. null zonder explain (oude mod). Elke regel gaat door item().
 function fiefSection(snap) {
   const lines = [];
+  const plan = governorPlan(snap);
   arr(snap.fiefs).filter((f) => str(f.name)).forEach((f) => {
-    explainView(f).forEach((e) => {
+    const parts = explainView(f);
+    parts.forEach((e) => {
       lines.push(item(B().fiefLine(f.name, T.fief.explainKinds[e.key], sg(e.total), e.lines.map((r) => `${r.name} ${sg(r.value)}`).join(', '))));
     });
+    const d = parts.length ? fiefDoctor(snap, f, plan) : null;
+    if (d) lines.push(item(B().fiefDoctor(f.name, doctorLine(d))));
   });
   return lines.length ? [`## ${B().fiefs}`, B().fiefsNote, lines.join('\n')].join('\n\n') : null;
 }
@@ -192,6 +198,20 @@ function politicsSection(snap) {
     parts.push(`${head}\n${g.key === 'mercs' ? `${P.mercNote}\n` : ''}${lines.length ? lines.join('\n') : B().noEvents}`);
   });
   return parts.join('\n\n');
+}
+
+// Vazallen (vassals.js), alleen voor de vorst: de twee antwoorden van de kaart op Realm. Tier, sterkte en relatie van elke clan
+// staan al onder Kingdom politics, dus hier alleen de eersten.
+const VASSALS = 5;
+function vassalsSection(snap) {
+  const v = vassalView(snap);
+  if (!v || !v.vassals.length) return null;
+  const sgn = (x) => `${x > 0 ? '+' : ''}${num(x)}`;
+  const lines = [
+    v.next.length ? item(B().vassalsNext(v.next.slice(0, VASSALS).map((c) => B().vassalFacts(tok(c.name), num(c.tier), plural(c.fiefs, 'fief'), c.strength === null ? null : num(c.strength))).join(', '))) : null,
+    v.low ? item(B().vassalsLow(v.low.clans.slice(0, 3).map((c) => `${tok(c.name)} ${sgn(c.relation)}`).join(', '), v.low.level === 'calm' && v.low.all)) : null,
+  ].filter(Boolean);
+  return lines.length ? `## ${B().vassals}\n${B().vassalsNote}\n\n${lines.join('\n')}` : null;
 }
 
 // Clans to invite (recruit.js), alleen voor de vorst: dezelfde groepen en volgorde als de kaart op Realm.
@@ -379,6 +399,7 @@ function prepare(s, extra) {
     advice: `## ${B().advice}\n${adv.length ? `${B().adviceNote}\n${adv.join('\n')}` : B().noAdvice}`,
     finance: interest ? `## ${B().finance}\n${item(B().interest(num(interest.perDay), String(Math.round(interest.rate * 1e5) / 1e3)))}` : null,
     politics: politicsSection(s),
+    vassals: vassalsSection(s),
     policies: policiesSection(cleaned),
     recruit: recruitSection(s),
     tour: tourSection(s),
@@ -464,7 +485,7 @@ function prepare(s, extra) {
 }
 
 // Secties die het vangnet als laatste redmiddel in deze volgorde weglaat.
-const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'politics', 'targets', 'marriage', 'captives', 'towns', 'policies', 'notables', 'fiefs'];
+const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'towns', 'policies', 'notables', 'fiefs'];
 const CORE = ['key', 'hero', 'clan', 'kingdom', 'wars', 'members', 'fiefs'];
 const NAMES = [40, 24];
 

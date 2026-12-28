@@ -3,7 +3,8 @@
 import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
-import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, loyaltyWhy, governorPlan, sameCulture } from './companions.js';
+import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, governorPlan } from './companions.js';
+import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice } from './doctor.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
 
@@ -183,14 +184,15 @@ export const WEEK = 7;
 // Naast level en text (voor Plans en de briefing) heeft een melding soms:
 //   - go: waar het antwoord staat (zie canOpen in parts.js). Een melding zonder `go` blijft tekst: van een quest
 //     of een leeg bouwplan weet de site niet meer dan wat de melding al zegt;
-//   - fief en part: het leengoed zelf en de korte vorm, voor de samengevoegde regel op Now (alertRows).
+//   - fief en part: het leengoed zelf en de korte vorm, voor de samengevoegde regel (alertRows);
+//   - same: een melding zonder getal, die voor elk leengoed hetzelfde zegt. Die gaan over leengoederen heen in één regel.
 export function alerts(snap) {
   const out = [];
   const p = obj(snap.party);
   const add = (level, text, more) => out.push({ level, text, ...more });
   const party = { go: { page: 'now', part: 'party' } };
   const money = { go: { page: 'now', part: 'money' } };
-  if (isNum(p.foodDays) && p.foodDays <= 3) add('bad', T.alert.food(plural(p.foodDays, 'day')), party);
+  if (isNum(p.foodDays) && p.foodDays <= 3) add('bad', T.alert.food(plural(Math.max(0, p.foodDays), 'day')), party);
   else if (isNum(p.foodDays) && p.foodDays <= 7) add('warn', T.alert.food(plural(p.foodDays, 'day')), party);
   if (isNum(p.morale) && p.morale < 30) add('bad', T.alert.morale(n(p.morale)), party);
   if (isNum(p.wounded) && isNum(p.troops) && p.troops > 0 && p.wounded / p.troops > 0.3) add('warn', T.alert.wounded(n(p.wounded), n(p.troops)), party);
@@ -212,19 +214,19 @@ export function alerts(snap) {
     if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
     else if (isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && isNum(f.loyaltyChange) && f.loyaltyChange < 0
       && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
-    if (isNum(f.food) && f.food <= 0 && isNum(f.foodChange) && f.foodChange < 0) add('bad', T.alert.fiefStarving(name), detail(S.starving));
-    else if (isNum(f.food) && isNum(f.foodChange) && f.foodChange < 0) {
-      const days = f.food / -f.foodChange;
-      const left = plural(Math.round(days), 'day');
-      if (days < 10) add(days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, left), detail(S.food(left)));
+    const food = foodShortage(f);
+    if (food && food.days === 0) add('bad', T.alert.fiefStarving(name), detail(S.starving));
+    else if (food && food.days < FOOD_SOON) {
+      const left = plural(food.left, 'day');
+      add(food.days < 4 ? 'bad' : 'warn', T.alert.fiefFood(name, left), detail(S.food(left)));
     }
     if (isNum(f.security) && f.security < 30) add('warn', T.alert.security(name, n(f.security)), detail(S.security(n(f.security))));
-    if ('governor' in f && !f.governor) add('warn', T.alert.governor(name), governor(S.governor));
-    if ('building' in f && !f.building) add('warn', T.alert.building(name), { fief: f, part: S.building });
+    if ('governor' in f && !f.governor) add('warn', T.alert.governor(name), { ...governor(S.governor), same: 'governor' });
+    if ('building' in f && !f.building) add('warn', T.alert.building(name), { fief: f, part: S.building, same: 'building' });
   });
   arr(snap.members).forEach((x) => { if (yes(x.prisoner)) add('bad', T.alert.prisoner(txt(x.name)), { go: { dialog: 'member', item: x } }); });
   arr(snap.quests).forEach((q) => {
-    if (isNum(q.daysLeft) && q.daysLeft < 5) add('warn', T.alert.quest(txt(q.title), n(q.daysLeft, 1)));
+    if (isNum(q.daysLeft) && q.daysLeft < 5) add('warn', T.alert.quest(txt(q.title), q.daysLeft < 1 ? null : n(q.daysLeft, 1)));
   });
   const ei = enemyInfo(snap);
   const wars = { go: { page: 'realm', part: 'overview', focus: 'card-wars' } };
@@ -242,29 +244,46 @@ export function alerts(snap) {
 export const fiefAnchor = (i) => `governor-fief-${i}`;
 const governorPlace = (i) => ({ page: 'companions', focus: fiefAnchor(i) });
 
-// De meldingen voor Now: alles over één leengoed in één regel, op de plek en met het doel van de ernstigste.
+// De meldingen voor Now en Plans. Alles over één leengoed staat in één regel, op de plek en met het doel van de ernstigste.
+// Zeggen twee of meer leengoederen alleen hetzelfde (`same`: geen governor, niets in aanbouw), dan is dat samen één regel;
+// een leengoed met nog een andere melding houdt zijn eigen regel. De briefing gebruikt alerts en houdt dus alles.
+// fiefs: over welke leengoederen de regel gaat.
 export function alertRows(list) {
-  const rows = [];
+  const own = [];
   const byFief = new Map();
   list.forEach((a) => {
     const row = a.fief ? byFief.get(a.fief) : null;
-    if (row) { row.list.push(a); return; }
-    const fresh = { list: [a] };
-    rows.push(fresh);
+    if (row) { row.push(a); return; }
+    const fresh = [a];
+    own.push(fresh);
     if (a.fief) byFief.set(a.fief, fresh);
   });
-  return rows.map(({ list: l }) => ({
-    level: l[0].level,
-    fief: l[0].fief || null,
-    text: l.length > 1 ? T.alert.fiefLine(txt(l[0].fief.name), l.map((a) => a.part)) : l[0].text,
-    go: (l.find((a) => a.go) || {}).go || null,
-  }));
+  const rows = [];
+  const bySame = new Map();
+  own.forEach((l) => {
+    const same = l.every((a) => a.same) ? l.map((a) => a.same).join() : null;
+    const row = same ? bySame.get(same) : null;
+    if (row) { row.fiefs.push(l[0].fief); return; }
+    const fresh = { list: l, fiefs: l[0].fief ? [l[0].fief] : [] };
+    rows.push(fresh);
+    if (same) bySame.set(same, fresh);
+  });
+  return rows.map(({ list: l, fiefs }) => {
+    const go = (l.find((a) => a.go) || {}).go || null;
+    if (fiefs.length > 1) {
+      const names = fiefs.slice(0, SAME_NAMES).map((f) => txt(f.name));
+      // Hier is het antwoord de hele tabel, niet één leengoed.
+      return { level: l[0].level, fiefs, text: T.alert.sameLine(names, fiefs.length - names.length, l.map((a) => T.alert.same[a.same])), go: go && { ...go, focus: 'card-governors' } };
+    }
+    return { level: l[0].level, fiefs, text: l.length > 1 ? T.alert.fiefLine(txt(l[0].fief.name), l.map((a) => a.part)) : l[0].text, go };
+  });
 }
+const SAME_NAMES = 3;
 
 // De bovenste adviezen voor Now, zonder die over een leengoed dat al in de meldingen staat.
 export const NEXT_STEPS = 3;
 export function nextSteps(snap, rows) {
-  const seen = new Set(rows.map((r) => r.fief).filter(Boolean));
+  const seen = new Set(rows.flatMap((r) => r.fiefs));
   return advice(snap).filter((t) => !t.fief || !seen.has(t.fief)).slice(0, NEXT_STEPS);
 }
 
@@ -472,6 +491,9 @@ export function policyView(snap) {
 
 /* ---------------------------------------------------------------- relaties */
 
+// Voor een vorst: wat de leider van een clan in zijn rijk van hem vindt. null als het onbekend is.
+export const relationToRuler = (c) => (plot(c.leaderRelation) ? c.leaderRelation : plot(c.leaderRelationWithRuler) ? c.leaderRelationWithRuler : null);
+
 // Vriend, neutraal of vijand volgens de drempels uit het spel (vriend: boven friendAbove,
 // vijand: onder enemyBelow, zoals Hero.IsFriend en IsEnemy). Zonder drempels: null.
 export function relLimits(snap) {
@@ -515,76 +537,24 @@ export function recruitInfo(x) {
 
 /* ---------------------------------------------------------------- advies */
 
-// De grootste negatieve post; null als er geen is.
-function worstPost(lines) {
-  let worst = null;
-  lines.forEach((r) => { if (r.value < 0 && (!worst || r.value < worst.value)) worst = r; });
-  return worst;
-}
-
-// Bij de post over cultuur: wie governor moet worden (governorPlan, dezelfde naam als op Companions) en waarom. Zonder
-// zo iemand alleen de cultuur waar je naar zoekt, tenzij de governor die al heeft.
-function cultureTip(snap, f) {
-  const A = T.advice;
-  const c = obj(governorPlan(snap).get(f)).clan;
-  if (c) return A.tipGovernor(c.name, T.companions.reason[c.why]);
-  const gov = arr(snap.members).find((x) => str(x.name) && x.name === f.governor);
-  return gov && sameCulture(gov, f) ? A.tipCultureDone : A.tipCulture(str(f.culture));
-}
-
-// Korte tip bij een post, op trefwoord in de naam (de namen komen uit het spel, in de taal van de speler;
-// een onbekende naam krijgt de algemene tip).
-function loyaltyTip(post, f, snap) {
-  const k = post.name.toLowerCase();
-  const A = T.advice;
-  if (/cultur/.test(k)) return cultureTip(snap, f);
-  if (/polic/.test(k)) return A.tipPolicy;
-  if (/secur/.test(k)) return A.tipSecurity;
-  if (/food|starv|hunger/.test(k)) return A.tipFood;
-  return A.tipGeneric;
-}
-
-// De grootste pluspost die een ander leengoed van hetzelfde type (stad of kasteel) heeft en dit leengoed
-// niet, bijvoorbeeld een gebouw. Is het type van een van beide onbekend, dan telt het andere niet mee:
-// een stadsgebouw past niet in een kasteel. De drift (naar het evenwicht) is geen zet en telt niet; de
-// naam komt uit het spel, dus in een andere taal valt hij niet weg (dan staat er een drift, geen fout).
-function plusElsewhere(snap, f) {
-  if (!str(f.type)) return null;
-  const own = new Set(loyaltyWhy(f).map((r) => r.name.toLowerCase()));
-  let best = null;
-  arr(snap.fiefs).forEach((o) => {
-    if (o === f || !str(o.name) || o.type !== f.type) return;
-    loyaltyWhy(o).forEach((r) => {
-      if (r.value > 0 && !/drift/i.test(r.name) && !own.has(r.name.toLowerCase()) && (!best || r.value > best.value)) best = { fief: o.name, name: r.name, value: r.value };
-    });
-  });
-  return best;
-}
-
-// Het leengoed met de laagste loyaliteit onder LOYALTY_LOW dat daalt of onder LOYALTY_REBEL staat, met de
-// grootste negatieve post, een tip en wat een ander leengoed van hetzelfde type wel heeft.
+// Het leengoed met de laagste loyaliteit onder LOYALTY_LOW dat daalt of onder LOYALTY_REBEL staat: wat er eerst moet, volgens
+// de fief doctor (doctor.js).
 export function loyaltyAdvice(snap) {
+  const plan = governorPlan(snap);
   const list = arr(snap.fiefs)
     .filter((f) => str(f.name) && inTrouble(f))
     .sort((a, b) => a.loyalty - b.loyalty);
   for (const f of list) {
-    const post = worstPost(loyaltyWhy(f));
-    if (post) {
-      const plus = plusElsewhere(snap, f);
-      const elsewhere = plus ? T.advice.elsewhere(plus.fief, signed(plus.value, 1), plus.name, f.name) : null;
-      return {
-        text: T.advice.loyaltyDrop(f.name, n(f.loyalty), perDay(f.loyaltyChange), post.name, signed(post.value, 1), loyaltyTip(post, f, snap), elsewhere),
-        basis: T.advice.basisLoyalty,
-        fief: f,
-        go: governorPlace(arr(snap.fiefs).indexOf(f)),
-      };
-    }
+    const d = fiefDoctor(snap, f, plan);
+    const text = d && doctorAdvice(d);
+    if (text) return { text, basis: T.advice.basisLoyalty, fief: f, go: governorPlace(arr(snap.fiefs).indexOf(f)) };
   }
   return null;
 }
 
 // Oorlog: vrede met de sterkste vijand als de vijanden samen sterker zijn (alleen wie stemt), en de
-// zwakste vijand met leengoederen als doel als die zwakker is dan je rijk.
+// zwakste vijand met leengoederen als doel als die zwakker is dan je rijk. Hoe hij heet ("only", "weakest") hangt af van
+// wat we van de andere vijanden weten.
 function warAdvice(snap, voter) {
   const ei = enemyInfo(snap);
   if (ei.own === null || !ei.known.length) return null;
@@ -598,7 +568,11 @@ function warAdvice(snap, voter) {
   let text = null;
   if (strong && weak && weak !== strong) text = A.warBoth(strong.name, n(strong.strength), weak.name, bits(weak), count, n(ei.total), n(ei.own));
   else if (strong) text = A.warPeace(strong.name, n(strong.strength), count, n(ei.total), n(ei.own));
-  else if (weak) text = A.warTarget(weak.name, bits(weak), n(ei.own));
+  else if (weak) {
+    const others = ei.enemies.filter((e) => e !== weak);
+    const kind = !others.length ? 'only' : others.some((e) => e.strength === null) ? 'weaker' : others.some((e) => e.strength < weak.strength) ? 'weakestFiefs' : 'weakest';
+    text = A.warTarget(weak.name, A.warKind[kind], bits(weak), n(ei.own));
+  }
   return text ? { text, basis: A.basisWar, go: { page: 'realm', part: 'war' } } : null;
 }
 
@@ -637,7 +611,10 @@ function routeAdvice(snap) {
   const first = r.stages[0];
   const A = T.advice;
   const days = r.days === null ? null : plural(Math.max(1, Math.round(r.days)), 'day');
-  const text = first.sellTown ? A.route(first.buyTown, first.sellTown, n(r.gain), days) : A.routeSell(first.buyTown, n(r.gain));
+  // De winst telt alle etappes en de lading die je al hebt, dus dat staat erbij.
+  const many = r.stages.length > 1;
+  const cargo = r.stages.some((p) => p.sellA.length || p.sellB.some((l) => l.cargo));
+  const text = first.sellTown || many ? A.route(first.buyTown, first.sellTown, n(r.gain), days, many ? n(r.stages.length) : null, cargo) : A.routeSell(first.buyTown, n(r.gain));
   return { text, basis: A.basisRoute, go: { page: 'trade', part: 'route' } };
 }
 
@@ -720,14 +697,14 @@ export function advice(snap) {
     }
   }
 
-  // 7. Vorst: clans in je rijk waarvan de leider jou niet mag; die kunnen overlopen.
+  // 7. Vorst: vazallen waarvan de leider jou niet mag; die kunnen overlopen. Dezelfde relatie als op Your vassals (vassals.js).
   if (role === 'ruler') {
     const unhappy = arr(world.clans)
-      .filter((x) => myKid && x.kingdomId === myKid && !yes(x.isPlayer) && isNum(x.leaderRelationWithRuler) && x.leaderRelationWithRuler < 0)
-      .sort((a, b) => a.leaderRelationWithRuler - b.leaderRelationWithRuler)
+      .filter((x) => myKid && x.kingdomId === myKid && !yes(x.isPlayer) && !yes(x.isMercenary) && relationToRuler(x) < 0)
+      .sort((a, b) => relationToRuler(a) - relationToRuler(b))
       .slice(0, 3)
-      .map((x) => `${txt(x.name)} (${signed(x.leaderRelationWithRuler)})`);
-    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy, go: { page: 'realm', part: 'clans' } });
+      .map((x) => `${txt(x.name)} (${signed(relationToRuler(x))})`);
+    if (unhappy.length) out.push({ text: T.advice.unhappy(joinNames(unhappy)), basis: T.advice.basisUnhappy, go: { page: 'realm', part: 'clans', focus: 'card-vassals' } });
   }
 
   // 8. Vazal: clanleiders in je rijk met een negatieve relatie, voor de volgende stemming.

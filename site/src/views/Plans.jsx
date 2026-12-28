@@ -7,15 +7,15 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
-import { SectionCard, Lines, SR_ONLY, TOUCH } from '../components/bits.jsx';
+import { SectionCard, Lines, Empty, SR_ONLY, TOUCH } from '../components/bits.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
-import { WarnIcon, ErrorIcon, OpenInNewIcon } from '../components/icons.js';
+import { OpenInNewIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { messageOf } from '../api.js';
-import { strs, obj } from '../format.js';
-import { alerts } from '../model.js';
-import { questItems, QuestMentors } from './Now.jsx';
+import { strs, obj, arr } from '../format.js';
+import { alerts, alertRows } from '../model.js';
+import { questItems, QuestMentors, AlertList, MemberDialog, FiefDialog, latestOf } from './Now.jsx';
 import { briefing } from '../briefing.js';
 
 // Vaste adressen van een nieuw gesprek. Geen ?q=: de briefing is te lang voor een URL.
@@ -25,20 +25,25 @@ const CHATS = [
 ];
 
 export default function Plans() {
-  const { snap, data, sessions, notes, saveNotes } = useApp();
-  const [text, setText] = useState(notes);
+  const { snap, data, sessions, notes, draft, saveNotes, open } = useApp();
+  const [text, setText] = useState(draft.current ?? notes);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [aiStatus, setAiStatus] = useState('');
   const [fallback, setFallback] = useState('');
   const decisions = strs(snap.decisions);
-  const list = alerts(snap);
+  // Dezelfde regels als op Now, met hetzelfde doel; de briefing houdt elke melding apart.
+  const rows = alertRows(alerts(snap));
+  const [detail, setDetail] = useState(null);
+  const onGo = (go) => (go.dialog ? setDetail(go) : open(go));
+  const shown = (kind, list) => (detail?.dialog === kind ? latestOf(arr(list), detail.item) : null);
 
   const save = async () => {
     setBusy(true);
     setStatus(T.plans.saving);
     try {
       await saveNotes(text);
+      if (draft.current === text) draft.current = null;
       setStatus(T.plans.saved);
     } catch (e) {
       setStatus(T.plans.notSaved(messageOf(e)));
@@ -57,20 +62,12 @@ export default function Plans() {
     copying.then(() => setAiStatus(T.plans.copied), () => setFallback(brief));
   };
 
-  const attention = list.map((a, i) => ({
-    key: i,
-    main: a.text,
-    icon: a.level === 'bad'
-      ? <ErrorIcon sx={{ fontSize: 18, color: 'error.main', flexShrink: 0 }} aria-label={T.alert.urgent} />
-      : <WarnIcon sx={{ fontSize: 18, color: 'warning.main', flexShrink: 0 }} aria-label={T.alert.warning} />,
-  }));
-
   return (
     <Grid container spacing={2} alignItems="flex-start">
       <Grid item xs={12} md={6}>
         <SectionCard title={T.plans.heading} subheader={T.plans.sub} titleId="card-notes" sx={TOUCH}>
           <TextField
-            multiline minRows={10} fullWidth value={text} onChange={(e) => setText(e.target.value)}
+            multiline minRows={10} fullWidth value={text} onChange={(e) => { setText(e.target.value); draft.current = e.target.value; }}
             placeholder={T.plans.placeholder} inputProps={{ maxLength: 20000, 'aria-label': T.plans.label }}
           />
           <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 2 }}>
@@ -96,7 +93,7 @@ export default function Plans() {
       <Grid item xs={12} md={6}>
         <Stack spacing={2}>
           <SectionCard title={T.plans.attention} titleId="card-attention">
-            <Lines items={attention} empty={T.alert.nothing} />
+            {rows.length ? <AlertList items={rows} snap={snap} onGo={onGo} /> : <Empty>{T.alert.nothing}</Empty>}
           </SectionCard>
           {decisions.length ? (
             <SectionCard title={T.plans.openDecisions} titleId="card-open-decisions">
@@ -108,6 +105,8 @@ export default function Plans() {
             <QuestMentors snap={snap} />
           </SectionCard>
         </Stack>
+        <MemberDialog open={detail?.dialog === 'member'} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
+        <FiefDialog open={detail?.dialog === 'fief'} f={shown('fief', snap.fiefs)} snap={snap} onClose={() => setDetail(null)} />
       </Grid>
     </Grid>
   );

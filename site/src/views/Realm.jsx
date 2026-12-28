@@ -32,12 +32,15 @@ import { T } from '../text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words, pct } from '../format.js';
 import { warInfo, warStatusView, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { RecruitCell } from '../components/Recruits.jsx';
+import { RelValue, relTone } from '../components/RelValue.jsx';
+import VassalsCard from '../components/Vassals.jsx';
 import CaptivesCard from '../components/Captives.jsx';
 import MarriageCard from '../components/Marriage.jsx';
 import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
-import { recruitTargets, whereText, leaderOf } from '../recruit.js';
+import { vassalView } from '../vassals.js';
+import { recruitTargets, whereText, leaderOf, ownKingdom } from '../recruit.js';
 import { recruitTour } from '../tour.js';
 import { where } from '../route.js';
 import { warTargets } from '../wartargets.js';
@@ -213,22 +216,30 @@ function WarPart({ snap }) {
   );
 }
 
-// Voor een vorst begint dit met waar je heen moet (de tour), dan de clans; op een breed scherm staat de tour ernaast in
-// de zijkolom. In de tour is niets met het toetsenbord te kiezen, dus de volgorde van de code klopt ook daar. Daaronder
-// Kingdom politics naast de clans per rijk, vanaf lg.
+// Voor een vorst eerst zijn eigen clans (Your vassals), dan wie hij erbij kan halen: de tour en de clans, op een breed scherm
+// met de tour ernaast in de zijkolom. Een vazal of huurling krijgt Kingdom politics, vanaf lg naast de clans per rijk.
 function ClansPart({ snap }) {
   const tour = useMemo(() => recruitTour(snap), [snap]);
-  const politics = useMemo(() => Boolean(kingdomPolitics(snap)), [snap]);
+  const vassals = useMemo(() => vassalView(snap), [snap]);
+  const ruler = playerRole(snap) === 'ruler';
+  const politics = useMemo(() => !ruler && Boolean(kingdomPolitics(snap)), [snap, ruler]);
   return (
     <Stack spacing={2} useFlexGap>
-      <Box sx={tour ? { ...COLUMNS, alignItems: 'start' } : undefined}>
-        {tour ? <Box sx={{ [WIDE_UP]: { gridColumn: 2, gridRow: 1 } }}><RecruitTour t={tour} snap={snap} /></Box> : null}
-        <Box sx={{ minWidth: 0 }}><RecruitCard snap={snap} /></Box>
-      </Box>
-      <Grid container spacing={2} alignItems="flex-start">
-        {politics ? <Grid item xs={12} lg={7}><PoliticsCard snap={snap} /></Grid> : null}
-        <Grid item xs={12} lg={politics ? 5 : 12}><ClansCard snap={snap} /></Grid>
-      </Grid>
+      {vassals ? <VassalsCard v={vassals} snap={snap} /> : null}
+      {ruler ? (
+        <Box sx={tour ? { ...COLUMNS, alignItems: 'start' } : undefined}>
+          {tour ? <Box sx={{ [WIDE_UP]: { gridColumn: 2, gridRow: 1 } }}><RecruitTour t={tour} snap={snap} /></Box> : null}
+          <Stack spacing={2} useFlexGap sx={{ minWidth: 0 }}>
+            <RecruitCard snap={snap} />
+            <ClansCard snap={snap} skipOwn={Boolean(vassals)} />
+          </Stack>
+        </Box>
+      ) : (
+        <Grid container spacing={2} alignItems="flex-start">
+          {politics ? <Grid item xs={12} lg={7}><PoliticsCard snap={snap} /></Grid> : null}
+          <Grid item xs={12} lg={politics ? 5 : 12}><ClansCard snap={snap} /></Grid>
+        </Grid>
+      )}
     </Stack>
   );
 }
@@ -466,37 +477,6 @@ function OldRelations({ snap }) {
         </Box>
       ) : <Empty />}
     </SectionCard>
-  );
-}
-
-// Kleur van een relatie: met drempels vriend/vijand, zonder drempels alleen het teken voor de balk.
-const relTone = (v, limits) => {
-  const st = standing(v, limits);
-  return st === 'friend' ? 'up' : st === 'enemy' ? 'down' : null;
-};
-
-// Balkje van -100 tot +100 met het midden als nul. Pas vanaf md: daaronder kost het te veel breedte.
-function RelBar({ value, tone }) {
-  if (!isNum(value)) return null;
-  const v = Math.max(-100, Math.min(100, value));
-  const color = tone === 'up' ? 'success.main' : tone === 'down' ? 'error.main' : 'text.secondary';
-  return (
-    <Box aria-hidden="true" sx={{ position: 'relative', width: 64, height: 6, borderRadius: 3, bgcolor: 'action.hover', flexShrink: 0, display: { xs: 'none', md: 'block' } }}>
-      <Box sx={{ position: 'absolute', left: '50%', top: -2, bottom: -2, width: '1px', bgcolor: 'divider' }} />
-      <Box sx={{ position: 'absolute', top: 0, bottom: 0, borderRadius: 3, bgcolor: color, left: v < 0 ? `${50 + v / 2}%` : '50%', width: `${Math.abs(v) / 2}%` }} />
-    </Box>
-  );
-}
-
-function RelValue({ value, limits, bar = true }) {
-  const tone = relTone(value, limits);
-  return (
-    <Stack direction="row" alignItems="center" spacing={1} justifyContent="flex-end">
-      {bar ? <RelBar value={value} tone={tone ?? (isNum(value) && value > 0 ? 'up' : isNum(value) && value < 0 ? 'down' : null)} /> : null}
-      <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, minWidth: 32, textAlign: 'right', color: toneColor(tone) }} aria-label={isNum(value) ? T.rel.relationAria(signed(value)) : undefined}>
-        {isNum(value) ? signed(value) : T.dash}
-      </Typography>
-    </Stack>
   );
 }
 
@@ -977,7 +957,7 @@ function RelationsTable({ snap }) {
 /* ---------------------------------------------------------------- rijkspolitiek */
 
 // Kleur van de kop per groep: jouw kant groen, de andere kant rood, de rest gewoon.
-const GROUP_TONE = { backYou: 'up', loyal: 'up', rulerSide: 'down', against: 'down' };
+const GROUP_TONE = { backYou: 'up', rulerSide: 'down' };
 
 // Relatie met de vorst zoals in de relatietabel: alleen onder 0 een waarschuwingskleur. Groen zou
 // hier lezen als "goed voor jou", en een vriend van de vorst is dat juist niet.
@@ -988,7 +968,7 @@ const RECRUIT_FIRST = 5; // per groep: met drie groepen en de tour eronder bleef
 
 const clanSub = (c, ruling) => [str(c.leader), c.name === ruling ? T.politics.rulingClan : null, yes(c.isMercenary) ? T.politics.mercenary : null].filter(Boolean).join(' · ');
 // Karaktertrekken van de leider, kort; gevonden op naam in relations.lords (world.clans heeft alleen de naam).
-const leaderTraits = (c, byName) => (str(c.leader) && byName.has(c.leader) ? traitText(byName.get(c.leader), { short: true }) : '');
+const leaderTraits = (c, byName) => traitText(byName.get(c.leader), { short: true });
 
 // Uitleg onder een lijst; de ene zin die je vooraf nodig hebt staat erboven.
 const FOOT = { px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' };
@@ -1008,7 +988,8 @@ function GroupHead({ g }) {
   );
 }
 
-// Alleen voor een speler in een rijk (zie politics.js). Zonder rijk, oude mod of zonder andere clans: niets.
+// Alleen voor een vazal of huurling (zie politics.js); een vorst krijgt Your vassals. Zonder rijk, oude mod of zonder andere
+// clans: niets.
 function PoliticsCard({ snap }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
@@ -1016,16 +997,15 @@ function PoliticsCard({ snap }) {
   const byName = useMemo(() => traitsByName(obj(snap.relations).lords), [snap]);
   if (!p) return null;
   const P = T.politics;
-  const ruler = p.mode === 'ruler';
   const limits = p.limits;
   const groups = [...p.groups, p.mercs].filter((g) => g.clans.length);
   const empty = p.groups.filter((g) => !g.clans.length).map((g) => P.groups[g.key]);
   const f = limits ? limits.friendAbove : 0;
-  const cols = ruler ? ['clan', 'tier', 'strength', 'you'] : ['clan', 'tier', 'strength', 'you', 'ruler'];
+  const cols = ['clan', 'tier', 'strength', 'you', 'ruler'];
   const tip = (id) => (id === 'you' ? P.tip.you(limits) : P.tip[id]);
 
   return (
-    <SectionCard title={P.heading} subheader={ruler ? P.subRuler(p.kingdom) : P.sub(p.kingdom)} noPad titleId="card-politics">
+    <SectionCard title={P.heading} subheader={P.sub(p.kingdom)} noPad titleId="card-politics">
       <Box sx={{ px: 2, pb: 1.5 }}>
         <Box sx={{ px: 1.5, py: 1, mb: 1.5, borderRadius: 1, bgcolor: 'tint.bg', color: 'tint.on' }}>
           <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{txt(p.me.name)} ({P.you})</Typography>
@@ -1037,7 +1017,7 @@ function PoliticsCard({ snap }) {
           ) : null}
         </Box>
         <Typography variant="body2" sx={{ ...NUM, fontWeight: 500 }}>
-          {ruler ? P.compareRuler(n(p.yours), n(p.theirs)) : P.compare(n(p.yours), n(p.theirs))}
+          {P.compare(n(p.yours), n(p.theirs))}
         </Typography>
       </Box>
 
@@ -1060,11 +1040,9 @@ function PoliticsCard({ snap }) {
                     <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
                       {T.rel.leaderRel} {isNum(c.leaderRelation) ? signed(c.leaderRelation) : T.dash}
                     </Typography>
-                    {!ruler ? (
-                      <Typography variant="caption" component="div" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.secondary') }}>
-                        {T.rel.leaderRuler} {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
-                      </Typography>
-                    ) : null}
+                    <Typography variant="caption" component="div" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.secondary') }}>
+                      {T.rel.leaderRuler} {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
+                    </Typography>
                   </Box>
                 </Stack>
               )}</ShowAll>
@@ -1100,13 +1078,11 @@ function PoliticsCard({ snap }) {
                     <TableCell align="right" sx={NUM}>{n(c.tier)}</TableCell>
                     <TableCell align="right" sx={NUM}>{n(c.strength)}</TableCell>
                     <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} /></TableCell>
-                    {!ruler ? (
-                      <TableCell align="right">
-                        <Typography variant="body2" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.primary') }}>
-                          {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
-                        </Typography>
-                      </TableCell>
-                    ) : null}
+                    <TableCell align="right">
+                      <Typography variant="body2" sx={{ ...NUM, color: rulerTone(c.leaderRelationWithRuler, 'text.primary') }}>
+                        {isNum(c.leaderRelationWithRuler) ? signed(c.leaderRelationWithRuler) : T.dash}
+                      </Typography>
+                    </TableCell>
                   </TableRow>
                 )}</ShowAll>
               </TableBody>
@@ -1116,7 +1092,7 @@ function PoliticsCard({ snap }) {
       )}
       <Box sx={FOOT}>
         {empty.length ? <Typography variant="body2" component="p" sx={{ m: 0, mb: 0.75 }}>{P.emptyGroups(empty)}</Typography> : null}
-        <Note>{ruler ? P.ruleRuler(f, limits ? limits.enemyBelow : 0) : P.rule(f)}</Note>
+        <Note>{P.rule(f)}</Note>
         <Note>{P.noForecast}</Note>
       </Box>
     </SectionCard>
@@ -1319,7 +1295,8 @@ function NotablesCard({ notables }) {
 
 /* ---------------------------------------------------------------- clans per rijk */
 
-function ClansCard({ snap }) {
+// skipOwn: het eigen rijk staat al in Your vassals.
+function ClansCard({ snap, skipOwn }) {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const world = obj(snap.world);
@@ -1332,6 +1309,7 @@ function ClansCard({ snap }) {
     groups.get(key).push(c);
   });
   const kOf = (key) => kingdoms.find((k) => k.id === key) || {};
+  if (skipOwn) groups.delete(ownKingdom(snap).id);
   const order = [...groups.keys()].sort((a, b) => {
     if (a === b) return 0;
     if (a === '') return 1;
@@ -1343,12 +1321,14 @@ function ClansCard({ snap }) {
 
   // Eén lijst, met de kop van het rijk bij de eerste clan. Zo telt "Show all" over de rijken heen.
   const list = order.flatMap((key) => groups.get(key).map((c, i) => ({ c, key, head: i === 0 })));
+  if (!list.length) return null;
+  const title = skipOwn ? T.rel.clansElsewhere : T.rel.clansByKingdom;
 
   return (
-    <SectionCard title={T.rel.clansByKingdom} subheader={T.rel.clansSub} noPad titleId="card-clans">
+    <SectionCard title={title} subheader={T.rel.clansSub} noPad titleId="card-clans">
       {/* Op de telefoon geen eigen scrollgebied, maar de eerste acht en een knop. */}
       <Box sx={phone ? undefined : { maxHeight: '70vh', overflowY: 'auto', pb: 1 }}>
-        <ShowAll items={list} first={phone ? 8 : Infinity} label={T.rel.clansByKingdom}>
+        <ShowAll items={list} first={phone ? 8 : Infinity} label={title}>
           {({ c, key, head }, i) => (
             <Box key={i}>
               {head ? <KingdomHead id={key} k={kOf(key)} mine={Boolean(key) && key === myKid} /> : null}

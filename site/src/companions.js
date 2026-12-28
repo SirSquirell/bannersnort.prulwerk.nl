@@ -89,6 +89,7 @@ function candidate(x, map, ids, focus, source) {
     price: isNum(x.price) && x.price >= 0 ? x.price : null,
     level: isNum(x.level) ? x.level : null,
     governorOf: str(x.governorOf),
+    leads: yes(x.leadsParty),
     source,
   };
 }
@@ -167,7 +168,7 @@ const STEWARD = norm('Steward');
 const stewardOf = (p) => (p.map.has(STEWARD) ? p.map.get(STEWARD).value : null);
 export const sameCulture = (x, f) => Boolean(str(x.cultureId)) && x.cultureId === f.cultureId;
 // Een oude mod stuurt het veld `governor` niet: dan is onbekend of er iemand zit.
-const noGovernor = (f) => 'governor' in f && !str(f.governor);
+export const noGovernor = (f) => 'governor' in f && !str(f.governor);
 const byLoyalty = (a, b) => (isNum(b.loyalty) - isNum(a.loyalty)) || (isNum(a.loyalty) ? a.loyalty - b.loyalty : 0);
 
 // De beste kandidaat uit de pool voor dit leengoed. Onder LOYALTY_LOW gaat de cultuur van het leengoed voor;
@@ -235,9 +236,8 @@ function governorOf(f, all) {
 
 // Per eigen leengoed alles voor de tab Companions, probleemgevallen eerst: in de problemen, dan zonder governor, dan de
 // rest, steeds de laagste loyaliteit voorop. `index` is de plek in de upload (voor fiefAnchor in model.js), `key`
-// blijft gelijk na een verversing, ook als de volgorde verandert.
-export function governorView(snap) {
-  const plan = governorPlan(snap);
+// blijft gelijk na een verversing, ook als de volgorde verandert. plan: de uitkomst van governorPlan.
+export function governorView(snap, plan) {
   const all = clanPool(snap, () => true);
   const seen = new Map();
   return arr(snap.fiefs).map((f, index) => {

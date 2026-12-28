@@ -213,6 +213,27 @@ tot 1,6 kB). Daarom meet de mod de payload vóór het versturen: boven 350 kB va
 events weg, daarna zo nodig de oudste dagpunten, met één regel per sessie in `bannersnort.log`.
 Alleen de upload wordt ingekort, niet de sessie in het geheugen.
 
+Lichte uploads (vanaf mod `0.8.1-alpha`, 28 december, gebouwd, nog niet in het spel gestart; nog steeds
+`schema: 1`): de dienst heeft op het gratis plan 10 ms rekentijd per upload, en vrijwel alles daarvan zat in vijf
+grote blokken die weinig veranderen.
+- **Licht**: zonder `snapshot.world`, `snapshot.policyInfo`, `snapshot.captives`, `snapshot.relations.lords` en
+  `snapshot.relations.notables`, met `"heavy": false` op het hoogste niveau. De mod rekent die blokken dan
+  ook niet uit. **Vol**: zoals altijd, zonder dat veld.
+- De dienst antwoordt `"heavy": true` als hij de blokken voor deze sessie heeft. Ontbreekt dat (oudere
+  dienst, eigen `Endpoint`), dan blijft elke upload vol.
+- Licht mag alleen als het laatste geslaagde antwoord `heavy: true` was en de laatste geslaagde volle upload korter
+  dan 10 minuten geleden begon (`mod/src/HeavyGate.cs`, klok: `Stopwatch`). Vol dus na het laden van een campagne of
+  save, bij Ctrl+Shift+U, bij het afsluiten, na een mislukte of geweigerde volle upload en na `heavy: false`. Een
+  volle upload van vóór het eerste uur speeltijd telt niet mee, want daarin ontbreken de posities en `world.places`:
+  na het laden gaan er dus twee volle.
+- Een lichte upload onthoudt nog wel de toernooiprijs in de stad waar de speler is. De posities van alle
+  nederzettingen leest de mod één keer, bij de eerste volle upload met een klare kaart, zodat de laatste upload
+  bij het afsluiten compleet blijft.
+- `last-upload.json` is altijd de laatste volle stand: tijdens het spelen rond 10 minuten oud (ouder als uploads mislukken), na het
+  afsluiten de eindstand. Een lichte upload komt in `last-upload-light.json`. Zonder uploaden is elke stand vol.
+- `bannersnort.log` krijgt één regel per upload: `upload ok (light, 62 kB, 9 kB compressed), service has the large
+  lists: yes`. Bij een weigering of fout staat `full` of `light` met de grootte er ook bij.
+
 Alle teksten die de speler of de site ziet (eventteksten, de toestemmingsvraag, meldingen,
 logregels) zijn Engels, omdat de mod publiek gaat.
 
@@ -563,6 +584,8 @@ gebruikt dan maar een klein deel van het goud). Pas daarna bijstellen, niet voor
 
 ## Backlog (bijgewerkt 15 december)
 
+**Vervangen op 28 december door `docs/roadmap.md`.** Wat hieronder staat is de stand van toen.
+
 Volgorde gekozen door de regisseur. **M** = Mathijs moet iets doen, de rest doet de regisseur met de agents.
 
 Gedaan sinds 12 december:
@@ -830,7 +853,8 @@ en Companions, dus overal dezelfde naam)
 - Minder kandidaten dan fiefs: het fief met de laagste loyaliteit krijgt er een, de rest zegt dat er niemand vrij is.
 - Dubbele namen (mods): `governorOf` bij het lid bepaalt wie bezet is. Ontbreekt dat veld (oude mod), dan telt iedereen
   met de naam van de governor als bezet.
-- Tussen 600 en 1400 px kan de tabel Relations binnen zijn eigen kader horizontaal schuiven.
+- De tabel Relations past vanaf 600 px in zijn kader. Lange namen van heren breken af; clan, rijk en plek worden afgekapt
+  en staan voluit in de tooltip van de naam.
 - Het partyadvies ("Free to lead one") kijkt niet naar het voorstel voor een fief en kan dus dezelfde persoon noemen.
 
 ## Kaart (24 december)
@@ -867,7 +891,40 @@ getekend in SVG (`site/src/components/PlaceMap.jsx`), zonder beeld van TaleWorld
 - Geen eigen positie: de handelsroute begint bij stop 1; de tour is er dan niet, zoals voorheen. Een party buiten het gebied
   van de steden en kastelen staat niet op de War-kaart.
 - De mod stuurt hooguit 250 plekken; op een grotere modkaart ontbreken er dus kastelen.
-- Eén plek met een absurd grote coördinaat (kapotte mod) drukt de rest van de War-kaart samen. De site filtert dat niet.
+- Een plek met een absurde coördinaat (kapotte mod) staat niet op de War-kaart en telt daar niet mee: verder buiten de
+  middelste helft dan 20 keer de spreiding daarvan (minstens 100), vanaf acht plekken. De route heeft die grens niet: ligt
+  een stop van de tour absurd ver, dan vallen de andere stops samen in één marker. De lijst eronder blijft kloppen.
+
+## Ronde 5 (28 december)
+
+Punten 1, 2 en 5 uit `docs/roadmap.md`, alleen in de site.
+
+- **Fief doctor** (`site/src/doctor.js`): voor een leengoed in de problemen of zonder voedsel de stappen op volgorde: wat er mis
+  is, wat het per dag kost, de loyaliteit zonder die post en wat je kunt doen. Eén berekening voor Companions, de dialoog van het
+  leengoed, het advies en de briefing.
+- **Volgorde:** voedsel eerst als de loyaliteit zonder honger stijgt, als honger de grootste post is, of als je aan de andere post
+  niets kunt doen. Dat laatste geldt voor cultuur en voor een post die al je leengoederen betalen.
+- **Herkennen zonder namen:** dorpen op naam, het garnizoen als -garnizoen/20, de welvaart als -welvaart/40 (klopt op alle zes de
+  leengoederen van de echte upload). Honger alleen op trefwoord. De site raadt nooit aan het garnizoen te verkleinen.
+- **Cultuur is die van de eigenaar:** in de referentiebestanden van 1.5.7 is alleen een effect van de cultuur van de eigenaar
+  gevonden, geen van de governor. Het advies legt dat verband dus niet meer. `governorPlan` zet dezelfde cultuur onder 50
+  loyaliteit nog wel voorop; dat is een open keuze.
+- **Your vassals** (`site/src/vassals.js`, Realm > Clans, alleen voor de vorst): wie het volgende leengoed toekomt (clantier min
+  leengoederen, dan sterkte) en wie kan weglopen (laagste relatie). Een volgorde van de site, geen regel uit het spel; de kaart
+  zegt dat. Huurlingen staan apart. De kaart vervangt voor de vorst Kingdom politics, en de lijst per rijk toont dan alleen de
+  andere rijken.
+- **Meldingen:** leengoederen met alleen dezelfde melding staan samen op één regel, op Now en op Plans. Een leengoed met iets
+  ernstigers houdt zijn eigen regel. De briefing houdt elke melding apart. Getypte notities blijven staan als je op Plans een
+  melding aantikt.
+
+**Aannames per speler**
+
+- Spel in een andere taal: de zin over honger valt weg als het woord er niet op lijkt; de cijfers en de volgorde blijven.
+- Een mod met een andere factor voor voedsel: de site noemt de post dan met de naam uit het spel.
+- Oude mod zonder `explain`: alleen het tekort, het bouwproject en de governor.
+- Geen vorst, geen `world.clans` of geen andere clans in het rijk: geen vazallenkaart.
+- Een clan zonder bekende tier of leengoederen staat onderaan, zonder plaats in de volgorde.
+- Zonder vriend-drempel uit het spel geldt een relatie boven 0 als goed.
 
 ## Briefing ingekort (22 december)
 

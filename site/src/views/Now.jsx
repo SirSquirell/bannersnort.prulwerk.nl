@@ -30,6 +30,7 @@ import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
 import DetailDialog from '../components/DetailDialog.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
+import FiefDoctor from '../components/FiefDoctor.jsx';
 import LoyaltyNow from '../components/LoyaltyNow.jsx';
 import { HereNowCard } from '../components/Recruits.jsx';
 import { SectionCard, KV, Row, Line, Lines, Delta, Metric, FocusBlocks, SmallButton, Empty, NUM, DENSE, TOUCH, WIDE_UP, COLUMNS, SIDE, toneColor } from '../components/bits.jsx';
@@ -45,6 +46,7 @@ import { alerts, alertRows, nextSteps, tierInfo, where, memberRole, memberWhere,
 import { NOW_PARTS, canOpen } from '../parts.js';
 import { openPart } from '../navigate.js';
 import { mentorsView } from '../extras.js';
+import { fiefDoctor } from '../doctor.js';
 
 // Alleen een echt getal kan te laag zijn; null < 25 is in JavaScript waar.
 const below = (v, limit) => isNum(v) && v < limit;
@@ -81,7 +83,7 @@ function AlertRow({ a, onGo }) {
   );
 }
 
-function AlertList({ items, snap, onGo, sx }) {
+export function AlertList({ items, snap, onGo, sx }) {
   return (
     <Box component="ul" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.75, m: 0, p: 0, listStyle: 'none', ...sx }}>
       {items.map((a, i) => <li key={i}><AlertRow a={a} onGo={canOpen(snap, a.go) ? onGo : null} /></li>)}
@@ -118,7 +120,7 @@ function Alerts({ list, snap, mobile, onGo }) {
 }
 
 // Hetzelfde lid of leengoed in de nieuwste upload: na een verversing blijft een open dialoog staan, met de nieuwe stand.
-const latestOf = (list, x) => (list.includes(x) ? x : list.find((y) => y.name === x.name) || x);
+export const latestOf = (list, x) => (list.includes(x) ? x : list.find((y) => y.name === x.name) || x);
 
 export default function Now({ mobile }) {
   const { snap, data, portrait, open } = useApp();
@@ -156,7 +158,7 @@ export default function Now({ mobile }) {
       ]} />
 
       <MemberDialog open={detail?.kind === 'member' && !wide} m={shown('member', snap.members)} snap={snap} onClose={() => setDetail(null)} />
-      <FiefDialog open={detail?.kind === 'fief'} f={shown('fief', snap.fiefs)} onClose={() => setDetail(null)} />
+      <FiefDialog open={detail?.kind === 'fief'} f={shown('fief', snap.fiefs)} snap={snap} onClose={() => setDetail(null)} />
     </Stack>
   );
 }
@@ -171,7 +173,7 @@ function OverviewPart({ snap, data, mobile, onGo }) {
   // Op de telefoon staan de oorlogen als één regel in de clankaart.
   const warCard = !mobile && wars.enemies.length > 0;
   // Leengoederen met een melding eerst, dringend vooraan.
-  const rank = new Map(rows.filter((r) => r.fief).map((r) => [r.fief, r.level === 'bad' ? 0 : 1]));
+  const rank = new Map(rows.flatMap((r) => r.fiefs.map((f) => [f, r.level === 'bad' ? 0 : 1])));
   const rankOf = (f) => rank.get(f) ?? 2;
   const fiefs = arr(snap.fiefs).slice().sort((a, b) => rankOf(a) - rankOf(b));
   return (
@@ -513,7 +515,7 @@ function MembersPane({ snap, members, picked, onPick }) {
   );
 }
 
-function MemberDialog({ open, m, snap, onClose }) {
+export function MemberDialog({ open, m, snap, onClose }) {
   if (!m) return <DetailDialog open={false} onClose={onClose} title="" />;
   return <DetailDialog open={open} onClose={onClose} title={txt(m.name)} sub={memberRole(m)}><MemberDetail m={m} snap={snap} /></DetailDialog>;
 }
@@ -647,12 +649,13 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
   );
 }
 
-function FiefDialog({ open, f, onClose }) {
+export function FiefDialog({ open, f, snap, onClose }) {
   if (!f) return <DetailDialog open={false} onClose={onClose} title="" />;
   const perDay = (v) => (plot(v) ? T.fief.perDay(signed(v, 1)) : null);
   const vil = arr(f.villages);
   return (
     <DetailDialog open={open} onClose={onClose} title={txt(f.name)} sub={(fiefType(f) || T.fief.fief) + (f.underSiege === true ? ' · ' + T.fief.underSiege : '')}>
+      <FiefDoctor d={fiefDoctor(snap, f)} />
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
         <KV title={T.fief.state} rows={[
           [T.fief.prosperity, n(f.prosperity), null, perDay(f.prosperityChange)],

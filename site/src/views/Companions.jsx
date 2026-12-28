@@ -20,12 +20,14 @@ import { useTheme } from '@mui/material/styles';
 import { SectionCard, Metric, FocusBlocks, Empty, NUM, DENSE, TOUCH, toneColor, displaySx } from '../components/bits.jsx';
 import ShowAll from '../components/ShowAll.jsx';
 import LoyaltyNow from '../components/LoyaltyNow.jsx';
+import FiefDoctor from '../components/FiefDoctor.jsx';
 import { NoGovernorIcon, ExpandIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
-import { n, signed } from '../format.js';
+import { arr, n, signed, perDay } from '../format.js';
 import { fiefAnchor, tone } from '../model.js';
-import { governorView, roleView, hasWanderers, skillLabel } from '../companions.js';
+import { governorPlan, governorView, roleView, hasWanderers, skillLabel } from '../companions.js';
+import { fiefDoctor } from '../doctor.js';
 
 const C = () => T.companions;
 
@@ -94,6 +96,19 @@ const reasonOf = (c) => (c.source === 'clan' || c.why === 'culture' ? C().reason
 const reasonTag = (c) => (reasonOf(c) ? { label: reasonOf(c), strong: c.why === 'culture' } : null);
 const drainText = (d) => `${d.name} ${signed(d.value, 1)}`;
 
+// De grootste minpost, of de honger als die eerst moet (doctor.js): dan staat erbij wat het zonder zou zijn.
+function DrainCell({ f }) {
+  const [first] = f.doctor ? f.doctor.steps : [];
+  const hunger = first && first.key === 'food' && first.post ? first : null;
+  const post = hunger ? hunger.post : f.drain;
+  return (
+    <>
+      <Typography variant="body2" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{post ? drainText(post) : T.dash}</Typography>
+      {hunger && hunger.without !== null ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{C().withoutIt(perDay(hunger.without))}</Typography> : null}
+    </>
+  );
+}
+
 // Voorstel in een tabelcel: naam, Steward met de reden, en wat hij nu doet of waar hij te werven is.
 function Suggestion({ c, steward, none }) {
   if (!c) return <Typography variant="body2" color="text.secondary">{none || T.dash}</Typography>;
@@ -123,7 +138,7 @@ const noneText = (f) => (f.noGovernor ? C().noClanCandidate : null);
 // schermlezers, en is het doel van een melding (fiefAnchor); zijn klik borrelt op naar de rij.
 function FiefRow({ f, open, onToggle, steward, wanderers, wide, cols }) {
   const id = useId();
-  const can = f.why.length > 0 || (wanderers && !wide);
+  const can = f.why.length > 0 || Boolean(f.doctor) || (wanderers && !wide);
   const name = <Typography variant="body2" component="span" sx={{ display: 'block', fontWeight: 500, overflowWrap: 'anywhere' }}>{f.name}</Typography>;
   const sub = [f.type, f.culture].filter(Boolean).join(' · ');
   return (
@@ -140,7 +155,7 @@ function FiefRow({ f, open, onToggle, steward, wanderers, wide, cols }) {
           {sub ? <Typography variant="caption" color="text.secondary" component="div" sx={{ pl: 3.5 }}>{sub}</Typography> : null}
         </TableCell>
         <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={tone(f.loyalty, 25, 50) === 'down'} warn={tone(f.loyalty, 25, 50) === 'warn'} /></TableCell>
-        <TableCell sx={{ overflowWrap: 'anywhere', ...NUM }}>{f.drain ? drainText(f.drain) : T.dash}</TableCell>
+        <TableCell><DrainCell f={f} /></TableCell>
         <TableCell><GovernorCell f={f} steward={steward} wide={wide} /></TableCell>
         <TableCell><Suggestion c={f.clan} steward={steward} none={noneText(f)} /></TableCell>
         {wanderers && wide ? <TableCell><Suggestion c={f.wanderer} steward={steward} /></TableCell> : null}
@@ -148,7 +163,8 @@ function FiefRow({ f, open, onToggle, steward, wanderers, wide, cols }) {
       {open && can ? (
         <TableRow>
           <TableCell id={id} colSpan={cols} sx={{ '&&&': { pl: 5.5, pb: 2, pt: 0 } }}>
-            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 340px))' }}>
+            <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: f.doctor ? 'minmax(0, 3fr) minmax(200px, 2fr)' : 'repeat(auto-fit, minmax(240px, 340px))' }}>
+              <FiefDoctor d={f.doctor} skip="governor" />
               {f.why.length ? <Box><Overline>{C().why}</Overline><WhyList rows={f.why} /></Box> : null}
               {wanderers && !wide ? <Box><Overline>{C().bestWanderer}</Overline><Suggestion c={f.wanderer} steward={steward} /></Box> : null}
             </Box>
@@ -180,6 +196,7 @@ function FiefLine({ f, open, onToggle, wanderers, first }) {
       {open ? (
         <Box id={id} sx={{ px: 2, pb: 2 }}>
           {about ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, mb: 1 }}>{about}</Typography> : null}
+          {f.doctor ? <Box sx={{ mb: 1 }}><FiefDoctor d={f.doctor} level="h4" skip="governor" /></Box> : null}
           {f.clan || f.noGovernor ? (
             <>
               <Overline level="h4">{C().bestClan}</Overline>
@@ -202,7 +219,9 @@ function FiefLine({ f, open, onToggle, wanderers, first }) {
 function GovernorsCard({ snap, wanderers, mobile }) {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
-  const fiefs = governorView(snap);
+  const plan = governorPlan(snap);
+  const raw = arr(snap.fiefs);
+  const fiefs = governorView(snap, plan).map((f) => ({ ...f, doctor: fiefDoctor(snap, raw[f.index], plan) }));
   const steward = skillLabel(snap, 'Steward');
   // Wat open staat, op de vaste sleutel van een leengoed: een verversing verandert er niets aan. Op de telefoon begint
   // alleen het ergste probleem open; de tabel begint dicht.

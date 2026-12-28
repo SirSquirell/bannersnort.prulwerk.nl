@@ -109,6 +109,8 @@ export default function App() {
   const [camp, setCamp] = useState({ data: null, lastUploadAt: 0, portrait: null });
   const [sessionData, setSessionData] = useState({});
   const [notes, setNotes] = useState('');
+  // Getypte, nog niet bewaarde notities: een melding op Plans brengt je naar een andere tab, en dan mogen ze niet weg zijn.
+  const draft = useRef(null);
   const [loadingAll, setLoadingAll] = useState(false);
   const [loadError, setLoadError] = useState('');
   // Campagne wisselen: de shell blijft staan, alleen de inhoud wacht (switching) en komt daarna
@@ -197,6 +199,7 @@ export default function App() {
       latestRef.current = obj(await pState);
       const nt = await pNotes;
       setNotes(typeof nt.notes === 'string' ? nt.notes : '');
+      draft.current = null;
       await showCampaign(chosen);
     } catch (e) {
       fail(e);
@@ -295,6 +298,7 @@ export default function App() {
 
   const signOut = (notice = '') => {
     runRef.current += 1;
+    draft.current = null;
     store.del('bs.token');
     setLoginMessage('');
     setLoginNotice(notice);
@@ -380,7 +384,7 @@ export default function App() {
     const Tab = TABS[page];
     const ctx = {
       snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
-      notes, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
+      notes, draft, saveNotes, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
     };
     const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
     content = (

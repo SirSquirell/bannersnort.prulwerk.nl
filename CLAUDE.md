@@ -106,6 +106,15 @@ en per speler `config.json` op hun eigen pc.
   december). **0.8.0 heeft nog niet in het spel gedraaid.** Na de eerste sessie, vanaf een uur speeltijd: ongeveer 133 plekken in de
   upload, `mine` bij de eigen fiefs, en in `bannersnort.log` geen `field places`, `place filter`, `element place` of
   `field place position`. Vóór deellinks in de site komen: een grens op x en y in de dienst (nu kan 1e300 erdoor).
+- **Roadmap** (28 december): `docs/roadmap.md` vervangt de backlog in `docs/plan.md`.
+- **Lichte uploads** (28 december, mod `a0.8.1` en dienst uitgerold): een upload kostte in productie 14 tot 87 ms CPU, het
+  gratis plan staat 10 ms toe. De mod stuurt `world`, `policyInfo`, `captives`, `relations.lords` en `relations.notables`
+  hooguit eens per 10 minuten (`HeavyGate.cs`, veld `heavy: false`); D1 zet ze terug uit dezelfde sessie. Ook grenzen op
+  coördinaten, diepte en opgeslagen grootte. **0.8.1 heeft nog niet in het spel gedraaid.** Na de eerste sessie: in
+  `bannersnort.log` twee keer `full`, dan `light`, na ±10 minuten weer `full`, met `large lists: yes`; en de CPU-tijd per
+  verzoek opnieuw meten via de GraphQL-API van Cloudflare. Meet lokaal altijd koud (nieuw proces per meting).
+- **Fief doctor en Your vassals** (28 december): `site/src/doctor.js` en `vassals.js`, één berekening voor tab, dialoog,
+  advies en briefing. Posten herkennen op getal of eigennaam, want de namen komen vertaald uit het spel.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 
