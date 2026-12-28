@@ -1146,6 +1146,9 @@ dan is de mod ouder). `unspentPerks` telt perkparen waarvan de skill hoog genoeg
 ook een, zonder posities en `world.places`, en een minuut later nog een volle; de zin "na het laden gaan er dus twee volle" bij Lichte
 uploads geldt niet meer. Tot dat eerste uur toont de site wat er al stond. Dat scheelt één volle upload per keer laden; de volle die
 overblijft kost de dienst nog steeds meer dan 10 ms. Zonder uploaden schrijft de mod de lokale kopie nog wel meteen.
+- Laden en weer afsluiten zonder dat er een uur verliep of iets gebeurde: geen upload, zodat de site de kaart houdt.
+- Een gevecht of Ctrl+Shift+U vóór het eerste uur, of afsluiten na een event (een handel), stuurt wel een volle, zonder posities. Speel je
+  door, dan volgt bij de eerste uur-tick na de rem een complete. Sluit je af, dan komt de kaart pas de volgende keer spelen terug.
 
 **Bewust niet**
 - Legers van andere rijken, sterkte van belegeraars, stand van de machines en duur van een beleg: niet zeker dat de speler dat ziet.

@@ -71,6 +71,9 @@ namespace BannerSnort
         // Statisch: herladen van dezelfde campagne binnen één spelstart blijft dezelfde sessie.
         private static Session _session;
         private static bool _dirty;
+        // Of er sinds het laden van deze save een event bij kwam. _session.Events zegt dat niet: na herladen
+        // binnen dezelfde sessie staan daar ook de events van daarvoor nog in.
+        private static bool _eventSinceLoad;
 
         // Het toernooi waarin de hoofdheld zich inschreef. Alleen in het geheugen.
         private static Settlement _joinedTournament;
@@ -126,6 +129,7 @@ namespace BannerSnort
                 // vorige save gelden niet meer.
                 SnapshotBuilder.ResetMap();
                 Uploader.ResetHeavy();
+                _eventSinceLoad = false;
                 var cfg = Config.Current;
                 var campaignId = Campaign.Current.UniqueGameId;
                 var now = SnapshotBuilder.Key();
@@ -171,7 +175,8 @@ namespace BannerSnort
                 // Met uploaden aan wacht de eerste upload tot de eerste uur-tick (_dirty staat al aan): dan is
                 // de kaart klaar en is hij meteen compleet. Tot 0.8.1 ging er hier ook een, zonder posities
                 // en world.places, met een minuut later nog een volle. De site toont zolang wat er stond,
-                // meestal precies de save die net geladen is.
+                // meestal precies de save die net geladen is. Alleen een gevecht, de sneltoets of afsluiten na
+                // een event kan eerder komen; zie _dirty in Flush en FlushOnExit.
                 if (!cfg.UploadEnabled) Flush(false);
             });
         }
@@ -235,11 +240,17 @@ namespace BannerSnort
         /// De kaart wordt dan al afgebroken (MobileParty.Speed en Town.SecurityChange gaven een
         /// NullReferenceException), dus eerst MapReady uit: velden die de kaart raken krijgen hun
         /// laatst gelezen waarde.
+        /// Met uploaden aan gaat er niets weg als er sinds het laden geen uur verliep en niets gebeurde: die
+        /// stand mist de posities en world.places, en de dienst zou er de complete van de vorige keer voor
+        /// weggooien. Na een event (een handel) wel, anders is dat event kwijt. De lokale kopie zonder
+        /// uploaden wordt altijd bijgewerkt.
         /// </summary>
         public static void FlushOnExit()
         {
+            var played = SnapshotBuilder.MapReady;
             SnapshotBuilder.MapReady = false;
             if (_session == null || Campaign.Current == null) return;
+            if (!played && !_eventSinceLoad && Config.Current.UploadEnabled) return;
             try { Flush(true); } catch (Exception e) { Log.Error("exit", e); }
         }
 
@@ -276,7 +287,9 @@ namespace BannerSnort
             };
             if (light) payload["heavy"] = false; // een volle upload heeft dit veld niet
             var json = Trim(payload);
-            _dirty = false;
+            // Was de kaart nog niet klaar, dan maakt de eerste uur-tick hem alsnog compleet. Dat herhaalt niet:
+            // alleen OnHourlyTick kijkt naar _dirty, en die zet MapReady eerst aan.
+            _dirty = !complete;
 
             try
             {
@@ -375,6 +388,7 @@ namespace BannerSnort
             _session.Events.Add(e);
             if (_session.Events.Count > MaxEvents) _session.Events.RemoveAt(0);
             _dirty = true;
+            _eventSinceLoad = true;
         }
 
         private void OnMapEventEnded(MapEvent mapEvent)
