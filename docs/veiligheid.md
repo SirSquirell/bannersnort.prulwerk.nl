@@ -93,15 +93,22 @@ npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET blocked
 ```
 
 Van een gemelde deellink is de paginacode niet bekend. Zoek hem op met de hash van het token (het deel
-achter `#` in het adres); controleer dat het token alleen uit letters, cijfers, `-` en `_` bestaat:
+achter `#` in het adres). Controleer eerst dat het token precies 43 tekens is, alleen letters, cijfers,
+`-` en `_`, en plak niets anders in een commando:
 
 ```
-node -e "console.log(require('crypto').createHash('sha256').update('share:'+process.argv[1]).digest('hex'))" <token>
+node -e "console.log(require('crypto').createHash('sha256').update('share:'+process.argv[1]).digest('hex'))" -- '<token>'
 npx wrangler d1 execute bannersnort --remote --command "SELECT id FROM pages WHERE share_hash = '<hash>'"
 ```
 
-Heeft de speler de link intussen vervangen, zoek dan op de clannaam:
-`SELECT page_id FROM sessions WHERE json_extract(summary, '$.clan') = '<naam>'`.
+Heeft de speler de link intussen vervangen, zoek dan op de clannaam. **Plak een clannaam nooit in een
+shell- of SQL-commando:** hij is door de speler gekozen, en een clan die `$(commando)` heet voert dat uit
+op de pc van de beheerder. Haal de lijst op en zoek met het oog (`$.clan` blijft in bash tussen dubbele
+aanhalingstekens letterlijk staan):
+
+```
+npx wrangler d1 execute bannersnort --remote --command "SELECT DISTINCT page_id, json_extract(summary, '$.clan') FROM sessions"
+```
 
 Wat een geblokkeerde pagina doet:
 
@@ -110,12 +117,30 @@ Wat een geblokkeerde pagina doet:
 | Deellink | 404; een browser kan nog 30 seconden een oude kopie tonen |
 | Uploaden, portret, inloggen | 403 `This page has been blocked by the service owner.`, zonder schrijfactie. Alleen met de juiste sleutel of het juiste wachtwoord, anders de gewone foutmelding |
 | Al ingelogd (token, hooguit 30 dagen) | De eigenaar kan zijn eigen gegevens nog zien en wissen |
-| Wissen door de eigenaar | Alles gaat weg, maar de rij blijft met paginacode, hash van de uploadsleutel en de blokkade. Dezelfde code is dus niet opnieuw te gebruiken |
+| Wissen door de eigenaar | Sessies, notities, portret, deellink en wachtwoordhash gaan weg. Er blijft: de paginacode, de hash van de uploadsleutel, de blokkade, `created_at`, `last_upload_at` en de tellers in `limits` tot hun afloop (de nachtelijke opruiming wist ze). Dezelfde code is niet opnieuw te gebruiken |
 | Na 120 dagen zonder upload | De nachtelijke opruiming wist de inhoud; de blokkade blijft |
 
 De blokkade geldt voor de paginacode, niet voor de persoon: een nieuwe code met een nieuwe `config.json`
 is een nieuwe pagina, alleen geremd door de grenzen op nieuwe pagina's. De mod toont de melding niet in
 het spel (alleen `HTTP 403` in `bannersnort.log`). Een geblokkeerde rij telt mee voor `MAX_PAGES`.
+
+**Een geblokkeerde eigenaar zonder geldig token** kan niet inloggen en dus niet zelf wissen. Op zijn
+verzoek doet de beheerder dat; de blokkade blijft:
+
+```
+npx wrangler d1 execute bannersnort --remote --command "DELETE FROM sessions WHERE page_id IN (SELECT id FROM pages WHERE id = '<paginacode>' AND blocked != 0); UPDATE pages SET notes = '', portrait = NULL, portrait_campaign = NULL, portrait_at = NULL, share_hash = NULL, share_created_at = NULL, latest_session = NULL, view_hash = '' WHERE id = '<paginacode>' AND blocked != 0"
+```
+
+Beide opdrachten doen niets bij een pagina die niet geblokkeerd is.
+
+**Terugdraaien naar een oudere Worker heft alle blokkades op**: die kent de kolom niet. Deellink, uploaden
+en inloggen werken dan weer. Zet daarom eerst de deellinks van geblokkeerde pagina's uit:
+
+```
+npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET share_hash = NULL, share_created_at = NULL WHERE blocked != 0"
+```
+
+Uploaden en inloggen (en dus een nieuwe link) zijn daarmee niet dicht; rol zo snel mogelijk weer vooruit.
 
 ## Dreigingen en maatregelen
 

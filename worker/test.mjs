@@ -1595,6 +1595,36 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.equal((await send()).status, 200, 'na vrijgeven kan de eigenaar verder');
   assert.equal((await login()).status, 200);
 
+  // een wissel tussen de controle en het schrijven: de database beslist
+  const during = async (start, change, request) => {
+    const prepare = DB.prepare;
+    let done = false;
+    DB.prepare = (sql) => {
+      if (!done && sql.startsWith(start)) { done = true; change(); }
+      return prepare(sql);
+    };
+    try { return await request(); } finally { DB.prepare = prepare; assert.ok(done, `de wissel zat ertussen: ${start}`); }
+  };
+  const tok3 = (await login()).data.token;
+  sqlite.prepare('UPDATE pages SET portrait = NULL, portrait_at = NULL WHERE id = ?').run(P);
+  await refused(during('UPDATE pages SET portrait = ?', () => block(1), portrait), 'blokkade tijdens een portret');
+  assert.equal(row().portrait, null, 'niets opgeslagen');
+  block(0);
+  r = await during('UPDATE pages SET portrait = ?', () => sqlite.prepare('UPDATE pages SET portrait_at = ? WHERE id = ?').run(Math.floor(Date.now() / 1000), P), portrait);
+  assert.equal(r.status, 429, 'een gelijktijdig portret blijft 429');
+
+  await call('PUT', '/v1/notes', { auth: tok3, body: { notes: 'VOOR' } });
+  r = await during('UPDATE pages SET notes', () => sqlite.prepare('UPDATE pages SET view_hash = ? WHERE id = ?').run(viewHash(P, 'nieuw-wachtwoord-4'), P),
+    () => call('PUT', '/v1/notes', { auth: tok3, body: { notes: 'NA' } }));
+  assert.deepEqual([r.status, row().notes], [401, 'VOOR'], 'oud token schrijft geen notities na de wissel');
+  sqlite.prepare('UPDATE pages SET view_hash = ? WHERE id = ?').run(vh, P);
+
+  r = await during('DELETE FROM sessions', () => block(1), () => call('DELETE', '/v1/page', { auth: tok3 }));
+  assert.equal(r.status, 200);
+  assert.deepEqual([row() && row().blocked, row() && row().notes, row() && row().view_hash], [1, '', ''], 'blokkade tijdens het wissen blijft staan');
+  block(0);
+  assert.equal((await send()).status, 200);
+
   // de nachtelijke opruiming: inhoud weg, blokkade blijft, en daarna schrijft ze niets meer
   const tok2 = (await login()).data.token;
   await call('PUT', '/v1/notes', { auth: tok2, body: { notes: 'OUD' } });

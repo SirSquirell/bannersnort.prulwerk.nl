@@ -314,9 +314,14 @@ async function putPortrait(request, env, url) {
   // Eén atomaire UPDATE: twee gelijktijdige uploads kunnen de rem niet allebei passeren.
   const res = await env.DB.prepare(
     `UPDATE pages SET portrait = ?, portrait_campaign = ?, portrait_at = ?
-     WHERE id = ? AND upload_hash = ? AND (portrait_at IS NULL OR portrait_at <= ?)`
+     WHERE id = ? AND upload_hash = ? AND blocked = 0 AND (portrait_at IS NULL OR portrait_at <= ?)`
   ).bind(toBase64(bytes), campaign, now, pageId, uploadHash, now - PORTRAIT_INTERVAL).run();
-  if (!res || !res.meta || res.meta.changes !== 1) throw new HttpError(429, 'te snel', { 'Retry-After': String(PORTRAIT_INTERVAL) });
+  if (!res || !res.meta || res.meta.changes !== 1) {
+    // Niets gewijzigd: intussen geblokkeerd, of een gelijktijdige upload was eerst. Alleen dan een extra leesactie.
+    const after = await env.DB.prepare('SELECT blocked FROM pages WHERE id = ?').bind(pageId).first();
+    if (after && after.blocked) throw new HttpError(403, BLOCKED);
+    throw new HttpError(429, 'te snel', { 'Retry-After': String(PORTRAIT_INTERVAL) });
+  }
   return json({ ok: true });
 }
 
@@ -1064,15 +1069,19 @@ async function chronicle(env, page, campaign) {
 async function putNotes(request, env, page) {
   const body = await readJson(request, MAX_NOTES * 4 + 1024);
   if (typeof body.notes !== 'string' || body.notes.length > MAX_NOTES) throw new HttpError(400, 'notities zijn te lang');
-  await env.DB.prepare('UPDATE pages SET notes = ? WHERE id = ?').bind(body.notes, page.id).run();
+  // Zelfde voorwaarde als bij shareCreate: na een wachtwoordwissel schrijft een oud token niets meer.
+  const res = await env.DB.prepare('UPDATE pages SET notes = ? WHERE id = ? AND view_hash = ?').bind(body.notes, page.id, page.view_hash).run();
+  if (res.meta.changes !== 1) throw new HttpError(401, 'niet ingelogd');
   return json({ ok: true });
 }
 
 async function deletePage(env, page) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE page_id = ?').bind(page.id),
-    // Geblokkeerd: de rij blijft zonder inhoud, zodat wissen en opnieuw uploaden de blokkade niet omzeilt.
-    env.DB.prepare(page.blocked ? `UPDATE pages SET ${WIPE_PAGE} WHERE id = ?` : 'DELETE FROM pages WHERE id = ?').bind(page.id),
+    // Geblokkeerd: de rij blijft zonder inhoud, zodat wissen en opnieuw uploaden de blokkade niet omzeilt. De
+    // database beslist welke van de twee het wordt: een blokkade van na de tokencontrole telt ook.
+    env.DB.prepare('DELETE FROM pages WHERE id = ? AND blocked = 0').bind(page.id),
+    env.DB.prepare(`UPDATE pages SET ${WIPE_PAGE} WHERE id = ? AND blocked != 0`).bind(page.id),
   ]);
   return json({ ok: true });
 }
