@@ -6,6 +6,7 @@ import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { keyframes } from '@mui/material/styles';
 import { GoIcon } from './icons.js';
+import { useHeaderHeight } from './useHeaderHeight.js';
 import { usePart, choosePart, takeArrival, arriveAt } from '../navigate.js';
 
 const fadeIn = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
@@ -32,21 +33,12 @@ export default function Sections({ id, label, sections }) {
   // De schakelaar reageert meteen; een zwaar onderdeel (honderden rijen) volgt zodra het klaar is.
   const shown = useDeferredValue(picked);
   const [switched, setSwitched] = useState(false);
-  const [top, setTop] = useState(0); // hoogte van de kopbalk; de schakelaar plakt daaronder
+  const top = useHeaderHeight(); // de schakelaar plakt onder de kopbalk
   const uid = useId();
   const tabsRef = useRef(null);
   const panelRef = useRef(null);
   const [more, setMore] = useState({ left: false, right: false }); // aan welke kant onderdelen buiten beeld staan
   const find = (key) => list.find((s) => s.key === key) || list[0];
-
-  useLayoutEffect(() => {
-    const bar = document.querySelector('header');
-    if (!bar) return undefined;
-    const ro = new ResizeObserver(() => setTop(bar.offsetHeight));
-    ro.observe(bar);
-    setTop(bar.offsetHeight);
-    return () => ro.disconnect();
-  }, []);
 
   const count = list.length;
   useLayoutEffect(() => {

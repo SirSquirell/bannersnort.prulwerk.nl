@@ -3,6 +3,7 @@
 import { API as RAW_API } from './config.js';
 import { T } from './text.js';
 import { arr, obj, plural, yes } from './format.js';
+import { campaignKey } from './model.js';
 
 const API = String(RAW_API || '').replace(/\/+$/, '');
 const params = new URLSearchParams(window.location.search);
@@ -26,7 +27,7 @@ export class AuthError extends Error {}
 // Fout van de dienst, al vertaald naar een Engelse zin. De tekst die de dienst zelf meestuurt
 // (Nederlands, voor de beheerder) tonen we nooit.
 export class ApiError extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, wait = null) { super(message); this.status = status; this.wait = wait; }
 }
 
 // Retry-After in seconden (of een datum) naar "3 minutes". Leest de browser hem niet, dan null.
@@ -79,7 +80,7 @@ export async function api(path, opts = {}) {
     throw new AuthError('401');
   }
   if (!res.ok) {
-    throw new ApiError(res.status, errorText(res.status, { login: Boolean(opts.noAuth), retryAfter: res.headers.get('Retry-After') }));
+    throw new ApiError(res.status, errorText(res.status, { login: Boolean(opts.noAuth), retryAfter: res.headers.get('Retry-After') }), waitText(res.headers.get('Retry-After')));
   }
   try { return obj(await res.json()); } catch { return {}; }
 }
@@ -97,6 +98,8 @@ export const getState = () => api('/v1/state');
 export const getCampaignState = (id) => api('/v1/state?campaign=' + encodeURIComponent(id));
 export const getSession = (id) => api('/v1/session?id=' + encodeURIComponent(id));
 export const getSessions = () => api('/v1/sessions');
+// Events en dagpunten van een campagne. Ook met een lege sleutel: dat zijn de sessies zonder campaignId.
+export const getChronicle = (key) => api('/v1/chronicle?campaign=' + encodeURIComponent(key));
 // Met een tijdslimiet: zonder antwoord moet de speler zien dat het niet bewaard is (useNotes.js).
 const NOTES_TIMEOUT = 20000;
 export const getNotes = () => api('/v1/notes', { timeout: NOTES_TIMEOUT });
@@ -166,6 +169,10 @@ async function demoApi(path, opts) {
     const data = dataOf(qs.get('id'));
     if (!data) throw new ApiError(404, errorText(404));
     return { data };
+  }
+  if (p === '/v1/chronicle') {
+    const own = list.filter((s) => typeof s.id === 'string' && campaignKey(s.campaignId) === qs.get('campaign'));
+    return { sessions: own.map((s) => { const { events, series } = obj(obj(dataOf(s.id)).session); return { ...s, events, series }; }) };
   }
   if (p === '/v1/notes') {
     if (opts && opts.method === 'PUT') d.notes = opts.body.notes;

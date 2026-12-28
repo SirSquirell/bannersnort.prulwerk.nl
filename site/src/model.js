@@ -1,4 +1,4 @@
-// Afgeleide gegevens: waarschuwingen, oorlogen, gevechten, logboek, grafiekpunten, campagnes.
+// Afgeleide gegevens: waarschuwingen, oorlogen, gevechten, logboek, campagnes.
 // Alles hier leest onbetrouwbare data en geeft platte tekst terug; React zet die als tekst neer.
 import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
@@ -380,59 +380,6 @@ export function eventDetail(e) {
     if (typeof by === 'string' && by) bits.push(L.by(by));
   }
   return bits.length ? bits.join(' · ') : null;
-}
-
-/* ---------------------------------------------------------------- grafieken */
-
-export const METRICS = [
-  { id: 'gold', series: ['gold', 'netWorth', 'bank'] },
-  { id: 'troops', series: ['troops'] },
-  { id: 'renown', series: ['renown'] },
-  { id: 'influence', series: ['influence'] },
-  { id: 'income', series: ['workshopIncome', 'caravanGold'] },
-  { id: 'wage', series: ['wage'] },
-  { id: 'food', series: ['food'] },
-  { id: 'morale', series: ['morale'] },
-  { id: 'prosperity', series: ['prosperity'] },
-  { id: 'fiefs', fief: true },
-];
-export const MAX_EXTRA = 10;
-
-// Alle punten: sessie-eindes uit de lijst, plus reeks en stand van elke geladen sessie.
-export function historyPoints(sessions, sessionData) {
-  const map = new Map();
-  const add = (pt) => {
-    const p = obj(pt);
-    if (!plot(p.day)) return;
-    const k = Math.round(p.day * 10);
-    const cur = map.get(k) || {};
-    // __proto__ uit de data zou het prototype van cur zetten; die sleutel slaan we over.
-    Object.keys(p).forEach((f) => { if (f !== '__proto__' && !has(cur[f])) cur[f] = p[f]; });
-    map.set(k, cur);
-  };
-  sessions.forEach((s) => {
-    const d = sessionData[s.id];
-    if (!d) return;
-    arr(obj(obj(d).session).series).forEach(add);
-    add(obj(obj(d).snapshot).key);
-  });
-  sessions.forEach((s) => { add(s.start); add(s.end); });
-  return [...map.values()].sort((a, b) => a.day - b.day);
-}
-
-export function extraKeys(points) {
-  const keys = [];
-  points.forEach((p) => {
-    const x = obj(p.extra);
-    Object.keys(x).forEach((k) => { if (!keys.includes(k) && keys.length < MAX_EXTRA && isNum(x[k])) keys.push(k); });
-  });
-  return keys;
-}
-
-export function fiefNames(points) {
-  const names = [];
-  points.forEach((p) => arr(p.fiefStats).forEach((f) => { if (typeof f.name === 'string' && f.name && !names.includes(f.name)) names.push(f.name); }));
-  return names;
 }
 
 /* ---------------------------------------------------------------- positie en beleid */

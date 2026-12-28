@@ -7,7 +7,6 @@ import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Drawer from '@mui/material/Drawer';
 import Collapse from '@mui/material/Collapse';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
@@ -23,7 +22,7 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Line, Lines, Empty, NUM, DENSE, PLAN_CELL, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE, displaySx } from '../components/bits.jsx';
+import { SectionCard, KV, Line, Lines, Empty, NUM, DENSE, PLAN_CELL, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE } from '../components/bits.jsx';
 import { AdviceCard } from '../components/Advice.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, DoneIcon, ReverseIcon, FilterIcon, CloseIcon } from '../components/icons.js';
@@ -45,6 +44,7 @@ import AddToPlan from '../components/AddToPlan.jsx';
 import { recruitTour } from '../tour.js';
 import { where } from '../route.js';
 import { warTargets } from '../wartargets.js';
+import FilterDrawer from '../components/FilterDrawer.jsx';
 import RecruitTour from '../components/RecruitTour.jsx';
 import WarTargets from '../components/WarTargets.jsx';
 import { WarMapCard } from '../components/PlaceMap.jsx';
@@ -675,29 +675,6 @@ const LordLine = memo(function LordLine({ x, id: key, open, onToggle, limits, fi
   );
 });
 
-// Telefoon: de filters in een lade van onderen. Alles werkt meteen; de knop onderaan telt mee en sluit de lade.
-function FilterDrawer({ open, onClose, count, onClear, canClear, children }) {
-  const { transitions } = useTheme();
-  const calm = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const id = useId();
-  return (
-    <Drawer anchor="bottom" open={open} onClose={onClose}
-      transitionDuration={calm ? 0 : { enter: transitions.duration.standard, exit: transitions.duration.leavingScreen }}
-      SlideProps={{ easing: transitions.easing.easeOut }}
-      PaperProps={{ role: 'dialog', 'aria-modal': true, 'aria-labelledby': id, sx: { ...TOUCH, bgcolor: 'background.paper', maxHeight: '85vh', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ pl: 2, pr: 1, pt: 1 }}>
-        <Typography component="h2" id={id} sx={displaySx({ fontSize: '1.25rem', lineHeight: 1.3 })}>{T.rel.filters}</Typography>
-        <IconButton onClick={onClose} aria-label={T.closeLabel} sx={{ color: 'text.secondary' }}><CloseIcon /></IconButton>
-      </Stack>
-      <Stack spacing={2} sx={{ px: 2, pt: 1.5, pb: 2, overflowY: 'auto' }}>{children}</Stack>
-      <Stack direction="row" spacing={1} sx={{ p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))', borderTop: 1, borderColor: 'divider' }}>
-        <Button variant="outlined" color="inherit" onClick={onClear} disabled={!canClear} sx={{ borderColor: 'border.main' }}>{T.rel.clear}</Button>
-        <Button variant="contained" disableElevation onClick={onClose} sx={{ flex: 1, ...NUM }}>{T.rel.showLords(count, n(count))}</Button>
-      </Stack>
-    </Drawer>
-  );
-}
-
 // Vaste sleutel per heer, zodat een uitgeklapte regel na sorteren of verversen bij dezelfde heer blijft. Namen kunnen
 // dubbel zijn (mods), dan telt de clan mee en anders een volgnummer.
 function lordKeys(lords) {
@@ -873,7 +850,7 @@ function RelationsTable({ snap }) {
               ))}
             </Stack>
           ) : null}
-          <FilterDrawer open={drawer} onClose={() => setDrawer(false)} count={shown.length} canClear={active.length > 0}
+          <FilterDrawer open={drawer} onClose={() => setDrawer(false)} done={T.rel.showLords(shown.length, n(shown.length))} canClear={active.length > 0}
             onClear={() => { setKingdom('*'); setStand('all'); clearAge(); setLeaders(false); setWar(false); }}>
             {kingdomField({ mt: 0.75 })}
             {standField()}

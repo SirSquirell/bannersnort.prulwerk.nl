@@ -1,19 +1,14 @@
-// Clan > Family: volwassenen en kinderen van de clan, plus geboorte, huwelijk en overlijden uit de sessies.
+// Clan > Family: volwassenen en kinderen van de clan, met een knop naar de familie in Chronicle.
 import Box from '@mui/material/Box';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
-import Card from '@mui/material/Card';
-import CardHeader from '@mui/material/CardHeader';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
-import { SectionCard, Line, Empty } from './bits.jsx';
-import { EventList } from './EventLog.jsx';
-import LoadMore from './LoadMore.jsx';
+import { SectionCard, SmallButton, Line, Empty, TOUCH } from './bits.jsx';
 import ShowAll from './ShowAll.jsx';
+import { GoIcon } from './icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, obj, arr, txt, str, yes, n } from '../format.js';
-import { eventText } from '../model.js';
 import { traitText } from '../traits.js';
 import { marriageView } from '../extras.js';
 
@@ -35,7 +30,7 @@ function FamilyCard({ title, titleId, members, lineOf, onOpen }) {
 }
 
 export default function Family({ onOpen }) {
-  const { snap, sessions, sessionData } = useApp();
+  const { snap, open } = useApp();
   const all = arr(snap.members).filter((m) => !yes(m.isCompanion));
   const adults = all.filter((m) => !yes(m.isChild));
   const kids = all.filter((m) => yes(m.isChild));
@@ -56,45 +51,14 @@ export default function Family({ onOpen }) {
     tone: yes(m.prisoner) ? 'down' : null,
   });
 
-  // Tijdlijn uit alle geladen sessies van deze campagne, zonder dubbelen.
-  const seen = new Set();
-  const items = [];
-  sessions.forEach((s) => {
-    arr(obj(obj(obj(sessionData[s.id]).session)).events).forEach((e) => {
-      if (e.type !== 'birth' && e.type !== 'marriage' && e.type !== 'death') return;
-      const key = `${e.type}|${e.day}|${eventText(e)}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      items.push(e);
-    });
-  });
-  items.sort((a, b) => (isNum(b.day) ? b.day : 0) - (isNum(a.day) ? a.day : 0));
-  const label = { birth: T.family.born, marriage: T.family.married, death: T.family.died };
-
   return (
-    <Grid container spacing={2} alignItems="flex-start">
-      <Grid item xs={12} md={5}>
-        <Stack spacing={2}>
-          {adults.length ? (
-            <FamilyCard title={T.family.family} titleId="card-family" members={adults} lineOf={lineOf} onOpen={onOpen} />
-          ) : null}
-          {kids.length ? (
-            <FamilyCard title={T.family.children} titleId="card-children" members={kids} lineOf={lineOf} onOpen={onOpen} />
-          ) : null}
-          {!all.length ? <SectionCard title={T.family.family} titleId="card-family"><Empty>{T.family.none}</Empty></SectionCard> : null}
-        </Stack>
-      </Grid>
-      <Grid item xs={12} md={7}>
-        <Stack spacing={2}>
-          <Card component="section" aria-labelledby="card-timeline">
-            <CardHeader title={T.family.timeline} subheader={T.family.timelineSub} titleTypographyProps={{ component: 'h2', id: 'card-timeline' }} />
-            {items.length
-              ? <EventList events={items} tagOf={(e) => label[e.type] + (typeof e.date === 'string' && e.date ? ' · ' + e.date : '')} />
-              : <Box sx={{ px: 2, pb: 2 }}><Empty>{T.family.noTimeline}</Empty></Box>}
-          </Card>
-          <LoadMore what={T.sessions.whatEvents} />
-        </Stack>
-      </Grid>
-    </Grid>
+    <Stack spacing={2} alignItems="flex-start">
+      <Box sx={{ width: '100%', display: 'grid', gap: 2, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        {adults.length ? <FamilyCard title={T.family.family} titleId="card-family" members={adults} lineOf={lineOf} onOpen={onOpen} /> : null}
+        {kids.length ? <FamilyCard title={T.family.children} titleId="card-children" members={kids} lineOf={lineOf} onOpen={onOpen} /> : null}
+        {!all.length ? <SectionCard title={T.family.family} titleId="card-family"><Empty>{T.family.none}</Empty></SectionCard> : null}
+      </Box>
+      <Box sx={TOUCH}><SmallButton onClick={() => open({ page: 'chronicle', part: 'family' })} endIcon={<GoIcon sx={{ fontSize: 18 }} />}>{T.family.timeline}</SmallButton></Box>
+    </Stack>
   );
 }

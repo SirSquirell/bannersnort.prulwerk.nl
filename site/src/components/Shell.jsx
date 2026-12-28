@@ -27,7 +27,7 @@ import { Logo } from './Badge.jsx';
 import Ornament from './Ornament.jsx';
 import { NUM, displaySx, clampLines, TierProgress, toneColor } from './bits.jsx';
 import {
-  NowIcon, SessionsIcon, RealmIcon, ClanIcon, TradeIcon, PlansIcon, HistoryIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
+  NowIcon, RealmIcon, ClanIcon, TradeIcon, PlansIcon, ChronicleIcon, MoreIcon, LightIcon, DarkIcon, LogoutIcon, DeleteIcon,
   ExpandIcon, CheckIcon, CampaignIcon, GoldIcon, InfluenceIcon, TroopsIcon, FoodIcon, MoraleIcon, HealthIcon,
 } from './icons.js';
 import { DEMO_OLD, DEMO_BAD, DEMO_RULER } from '../api.js';
@@ -37,17 +37,16 @@ import { tone, goldInfo } from '../model.js';
 
 export const NAV = [
   { key: 'now', Icon: NowIcon },
-  { key: 'sessions', Icon: SessionsIcon },
   { key: 'realm', Icon: RealmIcon },
   { key: 'clan', Icon: ClanIcon },
   { key: 'trade', Icon: TradeIcon },
   { key: 'plans', Icon: PlansIcon },
-  { key: 'history', Icon: HistoryIcon },
+  { key: 'chronicle', Icon: ChronicleIcon },
 ];
 // Telefoon: vier tabs in de onderbalk, de rest onder More (meer knoppen passen niet op 390 breed). Vooraan staat wat
 // een speler tijdens het spelen vraagt; terugkijken staat onder More. Clan ook: de meldingen op Now springen er al heen.
 const PRIMARY_TABS = ['now', 'realm', 'trade', 'plans'];
-const MORE_TABS = ['clan', 'sessions', 'history'];
+const MORE_TABS = ['clan', 'chronicle'];
 const DRAWER = 256;
 
 export function ModeToggle({ mode, setMode }) {

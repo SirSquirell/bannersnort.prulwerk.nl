@@ -217,7 +217,7 @@ function PartyPart({ snap }) {
 
 /* ---------------------------------------------------------------- kerncijfers */
 
-// Eén kaart met zes vakken: op een rij vanaf 1400 pixels, daaronder drie bij twee. De grafieken staan op History.
+// Eén kaart met zes vakken: op een rij vanaf 1400 pixels, daaronder drie bij twee. De grafieken staan op Chronicle.
 // Op de telefoon zijn de vakken smal: grote bedragen kort, een maximum onder het getal in plaats van ernaast.
 function Kpis({ snap, data, mobile }) {
   const p = obj(snap.party);

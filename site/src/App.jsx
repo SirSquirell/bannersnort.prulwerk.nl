@@ -1,4 +1,4 @@
-// De app: inloggen, laden, campagnes, look en de zeven tabs.
+// De app: inloggen, laden, campagnes, look en de zes tabs.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -21,6 +21,7 @@ import { obj, arr, txt, n, shortDate } from './format.js';
 import { groupCampaigns, campaignKey, EARLIER, tierInfo } from './model.js';
 import { useRefresh } from './refresh.js';
 import { useNotes } from './useNotes.js';
+import { useChronicle } from './useChronicle.js';
 import { planItems, onPlan, addPlan, tickPlan, clearPlans, saveText, mergeText, planText, gameDate } from './plan.js';
 import { openPart, arriveAt } from './navigate.js';
 import { NavDrawer, TopBar, PhoneNav, CampaignMenu, DemoNote, Footer, Notice } from './components/Shell.jsx';
@@ -30,12 +31,11 @@ import ErrorBoundary, { CrashPanel } from './components/ErrorBoundary.jsx';
 import { RetryIcon } from './components/icons.js';
 import Login from './views/Login.jsx';
 import Now from './views/Now.jsx';
-import Sessions from './views/Sessions.jsx';
 import Realm from './views/Realm.jsx';
 import Clan from './views/Clan.jsx';
 import Trade from './views/Trade.jsx';
 import Plans from './views/Plans.jsx';
-import History from './views/History.jsx';
+import Chronicle from './views/Chronicle.jsx';
 
 const params = new URLSearchParams(window.location.search);
 const GENERIC = { kit: KITS.generic, key: 'generic', via: 'generic' };
@@ -72,7 +72,7 @@ function campaignLabel(c) {
 // Alleen sessies met een echte id: die id is een sleutel voor het laden en voor React.
 const sessionList = (r) => arr(r.sessions).filter((s) => typeof s.id === 'string' && s.id);
 
-const TABS = { now: Now, sessions: Sessions, realm: Realm, clan: Clan, trade: Trade, plans: Plans, history: History };
+const TABS = { now: Now, realm: Realm, clan: Clan, trade: Trade, plans: Plans, chronicle: Chronicle };
 
 // Laadscherm dat pas na 250 ms iets toont: een snelle lading geeft dan geen flits.
 function DelayedSpinner() {
@@ -110,12 +110,11 @@ export default function App() {
   const [camp, setCamp] = useState({ data: null, lastUploadAt: 0, portrait: null });
   const [sessionData, setSessionData] = useState({});
   const { notes, saving, change: changeNotes, reset: resetNotes } = useNotes();
+  const { entries: chronicles, load: loadChronicleOf, reset: resetChronicle } = useChronicle();
   // Getypte, nog niet bewaarde notities: { base, text, page }, met in base de tekst waar de speler vanaf typte. Ze blijven staan
   // op een andere tab en na een verlopen login, zolang het dezelfde pagina is.
   const draft = useRef(null);
   const [notice, setNotice] = useState(null); // { text, bad }: korte melding onder in beeld
-  const [loadingAll, setLoadingAll] = useState(false);
-  const [loadError, setLoadError] = useState('');
   // Campagne wisselen: de shell blijft staan, alleen de inhoud wacht (switching) en komt daarna
   // zacht in beeld (de Fade om de tab).
   const [switching, setSwitching] = useState(false);
@@ -184,7 +183,7 @@ export default function App() {
     setPhase('loading');
     setAttempt((a) => a + 1);
     setSessionData({});
-    setLoadError('');
+    resetChronicle();
     const pState = getState();
     const pSessions = getSessions();
     const pNotes = getNotes();
@@ -207,7 +206,7 @@ export default function App() {
     } catch (e) {
       fail(e);
     }
-  }, [showCampaign, applyLook, resetNotes]);
+  }, [showCampaign, applyLook, resetNotes, resetChronicle]);
 
   useEffect(() => {
     setOnExpired(() => {
@@ -264,7 +263,6 @@ export default function App() {
     if (switchingRef.current) return;
     switchingRef.current = true;
     store.set(campaignStoreKey(), key);
-    setLoadError('');
     setSwitching(true);
     try {
       await showCampaign(c);
@@ -284,25 +282,7 @@ export default function App() {
     return data;
   }, []);
 
-  // Haalt de sessies op die nog niet geladen zijn, één voor één (zuinig met de dienst).
-  const loadAll = useCallback(async () => {
-    if (loadingAll) return;
-    setLoadingAll(true);
-    setLoadError('');
-    try {
-      for (const s of campSessions) {
-        if (!dataRef.current[s.id]) {
-          // eslint-disable-next-line no-await-in-loop
-          const data = await loadSession(s.id);
-          dataRef.current = { ...dataRef.current, [s.id]: data };
-        }
-      }
-    } catch (e) {
-      if (!(e instanceof AuthError)) setLoadError(messageOf(e));
-    }
-    setLoadingAll(false);
-  }, [campSessions, loadSession, loadingAll]);
-
+  const loadChronicle = useCallback((newest) => loadChronicleOf(campKey, newest), [campKey, loadChronicleOf]);
 
   const signOut = (message = '') => {
     runRef.current += 1;
@@ -315,6 +295,8 @@ export default function App() {
     setDeleteOpen(false);
     setLook(GENERIC);
     setSessions([]);
+    setSessionData({});
+    resetChronicle();
     setCamp({ data: null, lastUploadAt: 0, portrait: null });
     setPhase('login');
   };
@@ -426,8 +408,8 @@ export default function App() {
     const sub = [clanName || null, txt(c.kingdom, '') || null, dayBit].filter(Boolean).join(' · ');
     const Tab = TABS[page];
     const ctx = {
-      snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, loadAll, loadingAll, loadError,
-      notes, draft, saveNotes, plans, lastUploadAt: camp.lastUploadAt, currentSessionId: obj(obj(camp.data).session).id, portrait: camp.portrait, open,
+      snap, data: camp.data, look, sessions: campSessions, sessionData, loadSession, chronicle: chronicles[campKey] || {}, loadChronicle,
+      notes, draft, saveNotes, plans, lastUploadAt: camp.lastUploadAt, portrait: camp.portrait, open,
     };
     const menu = <CampaignMenu campaigns={campaigns} current={campKey} onPick={pickCampaign} labelOf={campaignLabel} />;
     content = (

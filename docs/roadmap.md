@@ -9,9 +9,10 @@ het na het spelen teruglezen? Zo niet, dan komt het er niet in.
 
 ## Klaar op 28 december
 
-- **Minder rekentijd** (mod 0.8.1 en dienst): uitgerold, nog niet in het spel gedraaid. Een upload kostte de dienst 14 tot
+- **Minder rekentijd** (mod 0.8.1 en dienst): uitgerold en in het spel gezien (licht 5,9 ms, vol 28,6 en 47,3 ms, drie uploads). Een upload kostte de dienst 14 tot
   87 ms, het gratis plan staat 10 ms toe. De mod stuurt de grote blokken nog eens per 10 minuten.
 - **Ronde 5**, alle zes de punten. Hoe het gebouwd is staat in `plan.md`.
+- **Ronde 6**, tabs Clan en Chronicle met de route `/v1/chronicle`.
 
 ## Ronde 5: beter maken wat er is (klaar)
 
@@ -26,7 +27,7 @@ het na het spelen teruglezen? Zo niet, dan komt het er niet in.
 
 Volgorde binnen de ronde: 1 en 5 samen, dan 2, dan 3 en 4, dan 6.
 
-## Ronde 6: van acht tabs naar zes
+## Ronde 6: van acht tabs naar zes (klaar)
 
 Sessions, History en Family zijn samen drie dunne schermen; clanleden staan nu op drie plekken.
 
@@ -38,7 +39,7 @@ Sessions, History en Family zijn samen drie dunne schermen; clanleden staan nu o
 - Er is genoeg om te vertellen: 15 sessies met 867 events en 612 dagpunten, van herfst 1088 tot winter 1095.
 - De dienst krijgt een route die alleen events en dagpunten van een campagne geeft. Nu moet de browser
   elke oude sessie apart ophalen. Vraagt een test in `test.mjs` en een veiligheidsreview.
-- Elke sessie bewaart hooguit 500 events en de dienst 40 sessies. Wat daarbuiten valt is weg; de tijdlijn
+- Elke sessie bewaart hooguit 400 events (grens van de mod) en de dienst 40 sessies. Wat daarbuiten valt is weg; de tijdlijn
   zegt dan waar hij begint.
 
 ## Ronde 7: mod 0.9.0, nieuwe data

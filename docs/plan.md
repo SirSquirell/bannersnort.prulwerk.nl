@@ -1072,3 +1072,38 @@ Clan vervangt Family en Companions, en neemt de ledenlijst van Now over. Van ach
 - Oude mod: zonder `governorOf` telt de naam bij het leengoed; ontbreekt ook die, dan noemt de site niemand vrij.
 - Veel leden (getest met 67 volwassenen): op de telefoon de eerste 12 en "Show all"; op een breed scherm de hele lijst, met de
   details in beeld. Dubbele namen: elk een eigen regel op People, maar de dialoog toont na een verversing de eerste met die naam.
+
+## Ronde 6, tab Chronicle (28 december)
+
+Chronicle vervangt Sessions en History: van zeven tabs naar zes. Alleen in de site; heeft `/v1/chronicle` op de dienst nodig.
+
+- **Indeling:** boven een grafiek met één reeks tegelijk, eronder de momenten per sessie, nieuwste eerst. De grafiek blijft staan.
+  De streepjes erin zijn de rijen van de lijst, het getinte stuk is wat er van de lijst in beeld is. Een tik op de grafiek brengt
+  je naar het dichtstbijzijnde moment. Een moment toont ook de gekozen reeks vlak ervoor en hooguit een week erna.
+- **Desktop en telefoon:** vanaf 1400 px staan de details ernaast (een moment of de hele sessie). Daaronder klapt een rij open en
+  gaat een sessie in de dialoog; op de telefoon zitten de filters in een lade.
+- **Moment** (`momentsOf` in `site/src/chronicle.js`): oorlog, vrede, leengoed erbij of eraf, geboorte, huwelijk, dood,
+  gevangenneming, clantier en grote slagen. **Grote slag:** elk verlies, de bloedigste slag van elke sessie en het bloedigste tiende
+  deel van de campagne (gevallenen van beide kanten samen). Geen vast aantal: 70 doden is groot voor een nieuwe clan en
+  niets voor een leger. In de echte data blijven er 17 van de 117 gevechten over, en 105 van de 868 events.
+- **Samenvatting per sessie:** de rest geteld, bijvoorbeeld "12 trades (+140,812 gold), 12 smaller battles". Het goud staat er alleen
+  als van elke handel `earned` en `spent` bekend zijn.
+- **Zoeken** gaat zonder ander filter door alle events, niet alleen door de momenten.
+- **Ophalen** (de dienst staat 60 keer per uur toe): één keer per campagne, als de tab opent. De lopende sessie komt uit
+  `/v1/state`. Opnieuw alleen als er een sessie bij kwam waar de site niets van heeft, of met de knop. Mislukt het, dan staan
+  alle sessies er met hun begin- en eindstand, en is elke sessie los te laden via `/v1/session`.
+- **Gaten:** elke zin staat bij de sessie waar hij over gaat. Oudere save geladen: de grafiek volgt alleen wat telt, de events van het
+  overgedane stuk blijven bij hun sessie staan. Dagen zonder de mod (vanaf 2): geen lijn in de grafiek.
+- **Clan > Family** heeft geen eigen tijdlijn meer, maar een knop naar Chronicle met het filter Family.
+- **Geschrapt:** de reeksen naast elkaar in één grafiek (goud, bank en vermogen; werkplaatsen en karavanen), prosperity en loyalty van
+  een leengoed tegelijk in beeld, en van de hele campagne de verhouding, het winstpercentage en de eigen verliezen. Die drie staan
+  nog wel per sessie. Winst en verlies per sessie staan in de details, niet meer in de lijst.
+
+**Aannames per speler**
+
+- Nieuwe speler: één sessie zonder dagen geeft een zin in plaats van een grafiek.
+- Oude mod zonder bank: de grafiek toont de buidel. Kent alleen een deel van de sessies de bank, dan begint "Gold (purse and
+  bank)" pas daar; "Gold in purse" loopt wel door.
+- Jaren op de tijdas komen uit het laatste getal in de datum van het spel; staat er geen, dan begin- en einddatum.
+- Hoe een leengoed van eigenaar wisselde (`BySiege`, `ByKingDecision` en zo) is een vaste waarde uit het spel. Een onbekende toont niets.
+- Events van mods staan onder Other, met hun eigen tekst.

@@ -121,6 +121,9 @@ en per speler `config.json` op hun eigen pc.
   (`views/Clan.jsx`, `people.js`). Waar deze docs "tab Companions" noemen, is dat nu Clan > Governors of Roles.
 - **0.8.1 draait in het spel** (28 december): 133 plekken in de upload, `mine` op de zes eigen fiefs, zware lijsten
   compleet na een lichte upload. Productie: licht 5,9 ms CPU, vol 28,6 en 47,3 ms (drie uploads).
+- **Tab Chronicle** (28 december) vervangt Sessions en History: `chronicle.js`, `useChronicle.js`, `views/Chronicle.jsx`, op de
+  route `GET /v1/chronicle?campaign=` (uitgerold; rem van 60 per uur per pagina, dus nooit bij elke verversing ophalen; de
+  lopende sessie komt uit `/v1/state`). Zes tabs: Now, Realm, Clan, Trade, Plans, Chronicle.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

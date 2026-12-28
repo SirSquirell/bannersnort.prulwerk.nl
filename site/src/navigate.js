@@ -38,6 +38,11 @@ export function arriveAt(id, fallback) {
   target.dataset.arrived = '';
   target.addEventListener('blur', () => { delete target.dataset.arrived; }, { once: true });
   if (target.getAttribute('aria-expanded') === 'false') target.click();
+  scrollUnderBars(el);
+}
+
+// Schuif een element onder de plakkende balken, zonder animatie.
+export function scrollUnderBars(el) {
   const bars = [...document.querySelectorAll('header, [data-sticky]')]
     .reduce((sum, x) => sum + (getComputedStyle(x).position === 'sticky' ? x.offsetHeight : 0), 0);
   window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bars - 16);
