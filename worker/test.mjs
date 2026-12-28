@@ -1188,30 +1188,33 @@ st = await ingestAt({});
   // grootte: 1e20 is 4 tekens in de invoer en 21 bij het opslaan; é is 1 teken en 2 bytes
   const MAX = 560 * 1024;
   const bytes = () => Buffer.byteLength(stored());
-  const pad = (n, fill, lang) => withRaw(body({ snapshot: { big: '@@', pad: fill.repeat(lang) } }), '[' + Array(n).fill('1e20').join(',') + ']');
+  // 40 x 500 binnen de rijgrens van de snapshot; de opvulling in de sessie, want die wordt niet afgekapt.
+  const grow = '[' + Array(40).fill('[' + Array(500).fill('1e20').join(',') + ']').join(',') + ']';
+  const pad = (fill, lang) => withRaw(body({ snapshot: { big: '@@' } }, { start: { pad: fill.repeat(lang) } }), grow);
   for (const fill of ['a', 'é']) {
-    assert.equal((await send(pad(20000, fill, 0))).status, 200);
+    assert.equal((await send(pad(fill, 0))).status, 200);
     const step = Buffer.byteLength(fill);
     let lang = Math.floor((MAX - bytes()) / step);
-    assert.equal((await send(pad(20000, fill, lang))).status, 200, `net onder de grens (${fill})`);
+    assert.equal((await send(pad(fill, lang))).status, 200, `net onder de grens (${fill})`);
     assert.ok(bytes() <= MAX && bytes() > MAX - step, `${bytes()} bytes opgeslagen`);
     const clean = stored();
-    assert.ok(Buffer.byteLength(pad(20000, fill, lang + 1)) < 400 * 1024, 'invoer ruim binnen MAX_BODY');
-    r = await send(pad(20000, fill, lang + 1));
+    assert.ok(Buffer.byteLength(pad(fill, lang + 1)) < 400 * 1024, 'invoer ruim binnen MAX_BODY');
+    r = await send(pad(fill, lang + 1));
     assert.equal(r.status, 413, `net erboven (${fill})`);
     assert.equal(stored(), clean, 'niets opgeslagen');
     w = writes();
-    assert.equal((await post(pad(20000, fill, lang + 1))).status, 429, 'ook na 413 loopt de rem');
+    assert.equal((await post(pad(fill, lang + 1))).status, 429, 'ook na 413 loopt de rem');
     assert.equal(writes() - w, 0);
   }
   // kapotte UTF-8: elke byte wordt bij het opslaan 3 bytes
-  const bad = Buffer.from(JSON.stringify(body({ snapshot: { pad: '~'.repeat(200000) } })));
+  const bad = Buffer.from(JSON.stringify(body({}, { start: { pad: '~'.repeat(200000) } })));
   for (let i = 0; i < bad.length; i++) if (bad[i] === 126) bad[i] = 255;
   assert.equal((await send(bad)).status, 413, 'kapotte UTF-8 telt in bytes van de opslag');
   // een upload op de grens van de mod (480 kB) past ruim
-  assert.equal((await send(body({ snapshot: { pad: 'é'.repeat(239 * 1024) } }))).status, 413, 'ongecomprimeerd boven MAX_BODY');
+  const full = body({}, { start: { pad: 'é'.repeat(239 * 1024) } });
+  assert.equal((await send(full)).status, 413, 'ongecomprimeerd boven MAX_BODY');
   forget();
-  r = await call('POST', '/v1/ingest', { auth: K, headers: GZ, body: gzipSync(JSON.stringify(body({ snapshot: { pad: 'é'.repeat(239 * 1024) } }))) });
+  r = await call('POST', '/v1/ingest', { auth: K, headers: GZ, body: gzipSync(JSON.stringify(full)) });
   assert.equal(r.status, 200, '480 kB (limiet van de mod) past');
   assert.ok(bytes() < 480 * 1024);
   sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
@@ -1508,6 +1511,116 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.equal(r.data.heavy, true);
   const after = (await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot;
   assert.deepEqual([after.key.day, after.world.workshopTypes, after.workshops[0].idleDays], [4, [type], 9]);
+}
+
+// --- grenzen op wat ongewijzigd doorgaat: lange teksten en lange lijsten
+{
+  const x = (n) => 'x'.repeat(n);
+  const snap = async (over) => (await ingestAt({ snapshot: { key: { day: 2 }, ...over } })).data.snapshot;
+
+  const normal = { key: { day: 2, date: x(200) }, hero: { name: x(200), skills: many(500, (i) => ({ id: `s${i}`, value: i })) },
+    clan: { name: x(200) }, kingdom: { name: 'K', ruler: 'R' }, wars: many(500, () => ({ name: 'W' })), policies: ['A'], decisions: [], nieuw: null, los: 'tekst' };
+  assert.equal(JSON.stringify(await snap(normal)), JSON.stringify(normal), 'op de grens komt alles er byte voor byte gelijk uit');
+
+  let out = await snap({ hero: { name: x(400000) } });
+  assert.equal(out.hero.name, x(200));
+  out = await snap({ clan: { name: x(201), kingdom: x(5000) }, kingdom: { name: x(5000), ruler: x(5000), rulingClan: x(5000) },
+    party: { army: x(5000), roster: [{ name: x(5000) }] }, fiefs: [{ name: x(5000), villages: [{ name: x(5000) }] }],
+    policies: [x(5000)], onbekend: x(5000) });
+  for (const v of [out.clan.name, out.clan.kingdom, out.kingdom.name, out.kingdom.ruler, out.kingdom.rulingClan, out.party.army,
+    out.party.roster[0].name, out.fiefs[0].name, out.fiefs[0].villages[0].name, out.policies[0], out.onbekend]) assert.equal(v, x(200));
+
+  out = await snap({ wars: many(8000, (i) => ({ name: `w${i}` })), warPairs: many(900, () => ({ a: 'a', b: 'b' })), quests: many(600, () => ({})),
+    policies: many(600, () => 'p'), decisions: many(600, () => 1), onbekend: { diep: many(600, () => 0) }, hero: { skills: many(600, () => ({})) } });
+  for (const list of [out.wars, out.warPairs, out.quests, out.policies, out.decisions, out.onbekend.diep, out.hero.skills]) assert.equal(list.length, 500);
+  assert.equal(out.wars[499].name, 'w499', 'de eerste 500 blijven');
+
+  // __proto__ als eigen veld wordt ook afgekapt en vervuilt niets
+  forgetThrottle();
+  const raw = JSON.stringify(upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'), snapshot: { key: { day: 2 }, hero: 'H' } }))
+    .replace('"H"', `{"__proto__":"${x(900)}"}`);
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: raw });
+  assert.equal(r.status, 200);
+  out = (await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot;
+  assert.equal(Object.getOwnPropertyDescriptor(out.hero, '__proto__').value, x(200));
+}
+
+// --- een pagina blokkeren (door de beheerder, in D1)
+{
+  const P = 'BBBBBBBBBBBBBBB4', K = 'B'.repeat(40), vh = viewHash(P, PASS);
+  const body = upload({ page: P, viewHash: vh });
+  const unthrottle = () => sqlite.prepare('UPDATE pages SET last_upload_at = ? WHERE id = ? AND last_upload_at > ?').run(Math.floor(Date.now() / 1000) - 60, P, Math.floor(Date.now() / 1000) - 30);
+  const send = (key = K) => { unthrottle(); return call('POST', '/v1/ingest', { auth: key, body }); };
+  const login = (password = PASS) => call('POST', '/v1/login', { body: { page: P, password }, ip: '2.2.2.2' });
+  const portrait = () => call('PUT', `/v1/portrait?page=${P}&campaign=c1`, { auth: K, body: Uint8Array.from([0xff, 0xd8, 0xff, 1]), type: 'image/jpeg' });
+  const row = () => sqlite.prepare('SELECT * FROM pages WHERE id = ?').get(P);
+  const block = (on) => sqlite.prepare('UPDATE pages SET blocked = ? WHERE id = ?').run(on, P);
+  const changes = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
+  const MESSAGE = { error: 'This page has been blocked by the service owner.' };
+  const refused = async (res, why) => { const r2 = await res; assert.deepEqual([r2.status, r2.data], [403, MESSAGE], why); };
+
+  assert.equal((await send()).status, 200);
+  assert.equal(row().blocked, 0);
+  const tok = (await login()).data.token;
+  const link = (await call('POST', '/v1/share', { auth: tok })).data.token;
+  assert.equal((await call('GET', `/v1/shared/${link}/state`)).status, 200);
+  await call('PUT', '/v1/notes', { auth: tok, body: { notes: 'N' } });
+
+  block(1);
+  unthrottle();
+  const before = changes();
+  r = await call('GET', `/v1/shared/${link}/state`);
+  assert.equal(r.status, 404, 'deellink dicht');
+  await refused(send(), 'upload');
+  await refused(portrait(), 'portret');
+  await refused(login(), 'inloggen');
+  assert.equal(changes(), before, 'geweigerd schrijft niets');
+  assert.equal((await send('F'.repeat(40))).data.error, 'uploadsleutel hoort niet bij deze pagina', 'een vreemde hoort niets over de blokkade');
+  assert.equal((await login('fout-wachtwoord')).status, 401);
+  block(0);
+  assert.equal((await call('GET', `/v1/shared/${link}/state`)).status, 200, 'vrijgeven herstelt de link');
+
+  // wissen mag, maar de rij blijft als blokkade
+  block(1);
+  await portrait();
+  assert.equal((await call('DELETE', '/v1/page', { auth: tok })).status, 200);
+  const left = row();
+  assert.deepEqual([left.blocked, left.notes, left.portrait, left.share_hash, left.latest_session, left.view_hash], [1, '', null, null, null, '']);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(P).c, 0);
+  assert.equal((await call('GET', '/v1/state', { auth: tok })).status, 401, 'token dood na wissen');
+  await refused(send(), 'opnieuw uploaden met dezelfde paginacode');
+  assert.equal((await send('F'.repeat(40))).status, 403, 'een andere sleutel neemt de code niet over');
+  assert.equal((await login()).status, 401);
+  block(0);
+  assert.equal((await send()).status, 200, 'na vrijgeven kan de eigenaar verder');
+  assert.equal((await login()).status, 200);
+
+  // de nachtelijke opruiming: inhoud weg, blokkade blijft, en daarna schrijft ze niets meer
+  const tok2 = (await login()).data.token;
+  await call('PUT', '/v1/notes', { auth: tok2, body: { notes: 'OUD' } });
+  block(1);
+  sqlite.prepare('UPDATE pages SET last_upload_at = 1 WHERE id = ?').run(P);
+  await worker.scheduled({}, env);
+  assert.deepEqual([row().blocked, row().notes, row().view_hash], [1, '', '']);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(P).c, 0);
+  const t = changes();
+  await worker.scheduled({}, env);
+  assert.equal(changes(), t);
+  sqlite.prepare('DELETE FROM pages WHERE id = ?').run(P);
+}
+
+// --- de migratie op een bestaande database geeft dezelfde tabel als schema.sql
+{
+  const file = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const schema = file('./schema.sql');
+  const old = new DatabaseSync(':memory:');
+  old.exec(schema.replace(/,(\s*--[^\n]*)?\n\s*blocked [^\n]*/, '$1'));
+  const columns = (db) => db.prepare("SELECT name, type, \"notnull\", dflt_value FROM pragma_table_info('pages')").all();
+  assert.ok(!columns(old).some((c) => c.name === 'blocked'));
+  old.exec("INSERT INTO pages (id, upload_hash, view_hash, created_at, last_upload_at) VALUES ('a', 'u', 'v', 1, 1)");
+  old.exec(file('./migrations/0002_blocked.sql'));
+  assert.deepEqual(columns(old), columns(sqlite));
+  assert.equal(old.prepare('SELECT blocked FROM pages').get().blocked, 0, 'bestaande pagina is niet geblokkeerd');
 }
 
 // --- tijdlijn van een campagne (/v1/chronicle)

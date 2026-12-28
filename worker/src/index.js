@@ -30,6 +30,16 @@ const MAX_CHRONICLE = 1024 * 1024;
 // Vanaf zoveel events of dagpunten is een sessie vol: de mod (MaxEvents en MaxSeries in TrackerBehavior.cs)
 // houdt er 400 en gooit de oudste weg.
 const SESSION_FULL = 400;
+// Ruime grenzen op alles in de snapshot dat de dienst niet zelf opbouwt: de site (ook die van een kijker via een
+// deellink) rendert het, en een naam van 400.000 tekens of 8000 oorlogen hangt het tabblad op. Echte uploads
+// halen 37 tekens en 60 rijen.
+const MAX_TEXT = 200;
+const MAX_ROWS = 500;
+// Een door de beheerder geblokkeerde pagina (pages.blocked, zie docs/veiligheid.md).
+const BLOCKED = 'This page has been blocked by the service owner.';
+// Wat er van een pagina weg is als er alleen een blokkade overblijft. view_hash leeg: tokens en inloggen dood.
+const WIPE_PAGE = `notes = '', portrait = NULL, portrait_campaign = NULL, portrait_at = NULL, share_hash = NULL,
+  share_created_at = NULL, latest_session = NULL, view_hash = ''`;
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
 const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives'];
 // De blokken die een lichte upload ("heavy": false) met opzet weglaat; de dienst houdt ze dan vast voor
@@ -68,7 +78,9 @@ export default {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM limits WHERE reset_at < ?').bind(now),
       env.DB.prepare('DELETE FROM sessions WHERE page_id IN (SELECT id FROM pages WHERE last_upload_at < ?)').bind(cutoff),
-      env.DB.prepare('DELETE FROM pages WHERE last_upload_at < ?').bind(cutoff),
+      // Een geblokkeerde pagina houdt haar rij (anders is de paginacode weer vrij), maar niet haar inhoud.
+      env.DB.prepare('DELETE FROM pages WHERE last_upload_at < ? AND blocked = 0').bind(cutoff),
+      env.DB.prepare(`UPDATE pages SET ${WIPE_PAGE} WHERE last_upload_at < ? AND blocked != 0 AND view_hash != ''`).bind(cutoff),
     ]);
   },
 };
@@ -127,7 +139,7 @@ async function ingest(request, env) {
 
   const now = unix();
   const uploadHash = await sha256(key);
-  let page = await env.DB.prepare('SELECT id, upload_hash, last_upload_at FROM pages WHERE id = ?').bind(pageId).first();
+  let page = await env.DB.prepare('SELECT id, upload_hash, last_upload_at, blocked FROM pages WHERE id = ?').bind(pageId).first();
 
   if (!page) {
     // Eerste upload van een nieuwe pagina: de sleutel die nu meekomt is voortaan de enige geldige.
@@ -148,6 +160,7 @@ async function ingest(request, env) {
   } else if (!safeEqual(page.upload_hash, uploadHash)) {
     throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
   }
+  if (page.blocked) throw new HttpError(403, BLOCKED);
 
   const wait = page.last_upload_at + MIN_UPLOAD_INTERVAL - now;
   if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
@@ -166,7 +179,7 @@ async function ingest(request, env) {
     snapshot: cleanSnapshot(light ? withoutHeavy(body.snapshot) : body.snapshot),
   };
   // Eerst de diepte (JSON.stringify is zelf recursief), dan de grootte zoals hij wordt opgeslagen.
-  if (storedTooDeep(data)) await refuse(env, pageId, now, 400, 'te diep geneste JSON');
+  if (tooDeep(data.session, MAX_DEPTH - 1) || limitSnapshot(data.snapshot)) await refuse(env, pageId, now, 400, 'te diep geneste JSON');
   const text = JSON.stringify(data);
   if (enc.encode(text).byteLength > MAX_STORED) await refuse(env, pageId, now, 413, 'te groot om op te slaan');
   const summary = summarize(data);
@@ -214,11 +227,28 @@ async function refuse(env, pageId, now, status, message) {
   throw new HttpError(status, message);
 }
 
-// Alleen wat ongewijzigd doorgaat kan diep zijn: de sessie en de blokken van de snapshot die de dienst niet
-// zelf opbouwt. CLEANED_BLOCKS overslaan scheelt het meeste werk.
-function storedTooDeep({ session, snapshot }) {
-  if (tooDeep(session, MAX_DEPTH - 1)) return true;
-  for (const k in snapshot) if (!CLEANED_BLOCKS.has(k) && tooDeep(snapshot[k], MAX_DEPTH - 2)) return true;
+// Alleen wat ongewijzigd doorgaat kan diep, lang of breed zijn: de sessie en de blokken van de snapshot die de
+// dienst niet zelf opbouwt. CLEANED_BLOCKS overslaan scheelt het meeste werk. Kapt in de snapshot teksten en
+// lijsten af (in de blokken zelf, vers uit JSON.parse); geeft true als er iets te diep zit.
+function limitSnapshot(snapshot) {
+  for (const k in snapshot) {
+    if (CLEANED_BLOCKS.has(k)) continue;
+    const v = snapshot[k];
+    if (typeof v === 'string') { if (v.length > MAX_TEXT) snapshot[k] = v.slice(0, MAX_TEXT); }
+    else if (limit(v, MAX_DEPTH - 2)) return true;
+  }
+  return false;
+}
+
+function limit(v, left) {
+  if (v === null || typeof v !== 'object') return false;
+  if (left === 0) return true;
+  if (Array.isArray(v) && v.length > MAX_ROWS) v.length = MAX_ROWS;
+  for (const k in v) {
+    const c = v[k];
+    if (typeof c === 'string') { if (c.length > MAX_TEXT) v[k] = c.slice(0, MAX_TEXT); }
+    else if (typeof c === 'object' && limit(c, left - 1)) return true;
+  }
   return false;
 }
 
@@ -272,8 +302,9 @@ async function putPortrait(request, env, url) {
   // Sleutel en rem eerst, dan pas de body lezen. Onbekende pagina en foute sleutel zijn niet te onderscheiden.
   const now = unix();
   const uploadHash = await sha256(key);
-  const page = await env.DB.prepare('SELECT upload_hash, portrait_at FROM pages WHERE id = ?').bind(pageId).first();
+  const page = await env.DB.prepare('SELECT upload_hash, portrait_at, blocked FROM pages WHERE id = ?').bind(pageId).first();
   if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+  if (page.blocked) throw new HttpError(403, BLOCKED);
   const wait = (page.portrait_at || 0) + PORTRAIT_INTERVAL - now;
   if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
 
@@ -892,7 +923,7 @@ async function login(request, env) {
   await assertBelow(env, kIp, LOGIN_FAILS_PER_IP);
   await assertBelow(env, kPage, LOGIN_FAILS_PER_PAGE);
 
-  const page = await env.DB.prepare('SELECT id, view_hash FROM pages WHERE id = ?').bind(pageId).first();
+  const page = await env.DB.prepare('SELECT id, view_hash, blocked FROM pages WHERE id = ?').bind(pageId).first();
   const given = await sha256(`bannersnort:${pageId}:${password}`);
   // Ook zonder pagina een vergelijking doen, zodat het antwoord niet verraadt of de code bestaat.
   const ok = safeEqual(page ? page.view_hash : '0'.repeat(64), given) && !!page;
@@ -904,6 +935,8 @@ async function login(request, env) {
     }
     throw new HttpError(401, 'paginacode of wachtwoord klopt niet');
   }
+  // Pas na het wachtwoord: wie raadt, hoort niet dat een pagina geblokkeerd is.
+  if (page.blocked) throw new HttpError(403, BLOCKED);
   const exp = now + TOKEN_TTL;
   const token = await signToken(env, pageId, exp, page.view_hash);
   return json({ token, exp });
@@ -922,7 +955,7 @@ async function requireToken(request, env) {
   if (parts.length !== 3 || !RE_PAGE.test(parts[0]) || !/^\d{1,12}$/.test(parts[1])) throw new HttpError(401, 'niet ingelogd');
   const [pageId, expStr, sig] = parts;
   if (Number(expStr) < unix()) throw new HttpError(401, 'inlog verlopen');
-  const page = await env.DB.prepare('SELECT id, view_hash, latest_session, last_upload_at, notes FROM pages WHERE id = ?').bind(pageId).first();
+  const page = await env.DB.prepare('SELECT id, view_hash, latest_session, last_upload_at, notes, blocked FROM pages WHERE id = ?').bind(pageId).first();
   if (!page) throw new HttpError(401, 'niet ingelogd');
   const expected = await hmac(env.TOKEN_SECRET, `${pageId}.${expStr}.${page.view_hash}`);
   if (!safeEqual(expected, sig)) throw new HttpError(401, 'niet ingelogd');
@@ -1038,7 +1071,8 @@ async function putNotes(request, env, page) {
 async function deletePage(env, page) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE page_id = ?').bind(page.id),
-    env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(page.id),
+    // Geblokkeerd: de rij blijft zonder inhoud, zodat wissen en opnieuw uploaden de blokkade niet omzeilt.
+    env.DB.prepare(page.blocked ? `UPDATE pages SET ${WIPE_PAGE} WHERE id = ?` : 'DELETE FROM pages WHERE id = ?').bind(page.id),
   ]);
   return json({ ok: true });
 }
@@ -1076,9 +1110,9 @@ async function shared(env, token) {
   // Bewust geen rem: een token van 256 bit valt niet te raden en een rem kost schrijfacties.
   const hash = RE_SHARE.test(token) ? await sha256(`share:${token}`) : null;
   const page = hash
-    ? await env.DB.prepare('SELECT id, latest_session, share_hash FROM pages WHERE share_hash = ?').bind(hash).first()
+    ? await env.DB.prepare('SELECT id, latest_session, share_hash, blocked FROM pages WHERE share_hash = ?').bind(hash).first()
     : null;
-  if (!page || !safeEqual(page.share_hash, hash)) {
+  if (!page || !safeEqual(page.share_hash, hash) || page.blocked) {
     throw new HttpError(404, 'deellink bestaat niet (meer)');
   }
   // Eerst json_valid: op een kapotte rij faalt json_type de hele query. Geen object als snapshot = leeg.

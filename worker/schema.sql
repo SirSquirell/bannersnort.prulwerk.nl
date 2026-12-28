@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS pages (
   share_created_at INTEGER,
   portrait        TEXT,                  -- base64 van één JPEG (hooguit 60 kB), door de dienst zelf gemaakt
   portrait_campaign TEXT,                -- campagne waar het portret bij hoort
-  portrait_at     INTEGER                -- tijdstip van de laatste portretupload (rem: 1 per 10 minuten)
+  portrait_at     INTEGER,               -- tijdstip van de laatste portretupload (rem: 1 per 10 minuten)
+  blocked         INTEGER NOT NULL DEFAULT 0  -- 1 = door de beheerder geblokkeerd (docs/veiligheid.md)
 );
 
 CREATE INDEX IF NOT EXISTS pages_by_share ON pages (share_hash);

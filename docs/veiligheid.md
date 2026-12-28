@@ -70,7 +70,52 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is é�
   Een portret weghalen:
   `npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET portrait = NULL, portrait_campaign = NULL WHERE id = '<paginacode>'"`.
   Beide helpen maar kort tegen iemand die het met opzet doet: hij maakt een nieuwe link (20 per uur)
-  en zet elke 10 minuten een nieuw portret. Blokkeren van één pagina bestaat nog niet.
+  en zet elke 10 minuten een nieuw portret. Tegen opzet is er de blokkade hieronder.
+
+### Eén pagina blokkeren
+
+`pages.blocked = 1`, alleen door de beheerder via D1; er is geen beheerroute en geen beheerwachtwoord.
+
+**Uitrolvolgorde, niet omdraaien:** eerst de migratie, dan de Worker. De nieuwe Worker leest de kolom en
+geeft zonder de kolom op vrijwel elke route 500. De oude Worker werkt gewoon door met de kolom erbij.
+
+```
+cd worker
+npx wrangler d1 execute bannersnort --remote --file migrations/0002_blocked.sql
+npx wrangler deploy
+```
+
+Blokkeren en vrijgeven (vanuit `worker/`):
+
+```
+npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET blocked = 1 WHERE id = '<paginacode>'"
+npx wrangler d1 execute bannersnort --remote --command "UPDATE pages SET blocked = 0 WHERE id = '<paginacode>'"
+```
+
+Van een gemelde deellink is de paginacode niet bekend. Zoek hem op met de hash van het token (het deel
+achter `#` in het adres); controleer dat het token alleen uit letters, cijfers, `-` en `_` bestaat:
+
+```
+node -e "console.log(require('crypto').createHash('sha256').update('share:'+process.argv[1]).digest('hex'))" <token>
+npx wrangler d1 execute bannersnort --remote --command "SELECT id FROM pages WHERE share_hash = '<hash>'"
+```
+
+Heeft de speler de link intussen vervangen, zoek dan op de clannaam:
+`SELECT page_id FROM sessions WHERE json_extract(summary, '$.clan') = '<naam>'`.
+
+Wat een geblokkeerde pagina doet:
+
+| | |
+|---|---|
+| Deellink | 404; een browser kan nog 30 seconden een oude kopie tonen |
+| Uploaden, portret, inloggen | 403 `This page has been blocked by the service owner.`, zonder schrijfactie. Alleen met de juiste sleutel of het juiste wachtwoord, anders de gewone foutmelding |
+| Al ingelogd (token, hooguit 30 dagen) | De eigenaar kan zijn eigen gegevens nog zien en wissen |
+| Wissen door de eigenaar | Alles gaat weg, maar de rij blijft met paginacode, hash van de uploadsleutel en de blokkade. Dezelfde code is dus niet opnieuw te gebruiken |
+| Na 120 dagen zonder upload | De nachtelijke opruiming wist de inhoud; de blokkade blijft |
+
+De blokkade geldt voor de paginacode, niet voor de persoon: een nieuwe code met een nieuwe `config.json`
+is een nieuwe pagina, alleen geremd door de grenzen op nieuwe pagina's. De mod toont de melding niet in
+het spel (alleen `HTTP 403` in `bannersnort.log`). Een geblokkeerde rij telt mee voor `MAX_PAGES`.
 
 ## Dreigingen en maatregelen
 
@@ -82,8 +127,9 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is é�
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
 | Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
-| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. De site toont deellinks sinds 28 december: het beeld wordt daar een rondje van 56 of 88 px op ons domein. Nu afgedekt door `MAX_PAGES = "1"`: een vreemde kan geen pagina maken. Blokkeren van één pagina is een harde voorwaarde om die grens op te hogen (zie de lijst hieronder). Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
+| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. De site toont deellinks sinds 28 december: het beeld wordt daar een rondje van 56 of 88 px op ons domein. Nu afgedekt door `MAX_PAGES = "1"`: een vreemde kan geen pagina maken. De beheerder kan één pagina blokkeren (zie "Eén pagina blokkeren"); een meldpunt is er nog niet. Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
 | Kapotte of ontbrekende snapshot achter een deellink | D1 controleert met `json_valid` en `json_type` voor het uitknippen; het antwoord is dan `{"empty": true}`, geen 500 |
+| Een naam van 400.000 tekens of duizenden oorlogen hangt het tabblad van een kijker op | De dienst kapt bij de upload in alles van de snapshot dat hij niet zelf opbouwt elke tekst af op 200 tekens (`MAX_TEXT`) en elke lijst op 500 rijen (`MAX_ROWS`); de blokken die hij wel opbouwt hadden al eigen grenzen. Echte uploads halen 37 tekens en 60 rijen. Niet begrensd: sleutelnamen en het aantal velden van een object, en wat vóór deze uitrol al is opgeslagen (tot de volgende upload) |
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link; de site hoort de gedeelde pagina niet vanzelf te verversen. Uitzetten stopt het, ook door de beheerder via D1 |
@@ -93,7 +139,7 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen. Er is é�
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
 | De mod laat het spel crashen of haperen | Elke aanroep afgeschermd, netwerk buiten de game-thread, niets in de save |
 | Speler weet niet dat er data weggaat | Uploaden staat uit tot de speler in het spel ja zegt. Zonder ja schrijft de mod alleen lokaal |
-| Data blijft eeuwig staan | Pagina's zonder upload in 120 dagen worden gewist. Een speler kan zijn pagina zelf wissen (`DELETE /v1/page`) |
+| Data blijft eeuwig staan | Pagina's zonder upload in 120 dagen worden gewist (van een geblokkeerde pagina blijft alleen de lege rij met de blokkade). Een speler kan zijn pagina zelf wissen (`DELETE /v1/page`) |
 | IP-adressen in de database | Alleen als sleutel in de tellers, gehasht met het servergeheim, en na afloop gewist |
 
 ## Tijdlijn (`/v1/chronicle`, 28 december)
@@ -267,7 +313,7 @@ weigerde de documentatie van Cloudflare. Klopt het, dan telt dit, met 500 MB per
 | Eén pagina, 40 campagnes van één sessie, elk vol plus licht | ±45 MB plus portret | ±11 pagina's |
 
 Dat is de grens tegen iemand die het met opzet doet: de dienst begrenst de bekende blokken, maar
-onbekende velden in de snapshot komen ongewijzigd door tot die 560 kB.
+onbekende velden in de snapshot komen door (teksten en lijsten afgekapt, niet het aantal velden) tot die 560 kB.
 
 **Waarom een grens op de opslag en op de diepte.** `MAX_RAW` begrenst alleen de invoer: `1e20` wordt
 bij het opslaan 21 tekens en een ongeldige UTF-8-byte 3 bytes, waardoor een rij 2,3 tot 2,6 MB kon
@@ -322,11 +368,12 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
 - [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
-- [ ] Een meldpunt voor misbruik, en een manier om één pagina te blokkeren. **Harde voorwaarde om
-      `MAX_PAGES` op te hogen:** de site toont sinds 28 december deellinks, en daarmee kan iemand een zelfgekozen
-      portret op ons domein laten zien. Tot dan afgedekt door `MAX_PAGES` (zie onder).
-- [ ] Lengte van de clan- en heldnaam en het aantal `wars` in de dienst begrenzen: een naam van 400.000 tekens laat
-      het tabblad van wie de deellink opent 8 seconden hangen (gemeten op 28 december).
+- [ ] Eén pagina kunnen blokkeren. **Harde voorwaarde om `MAX_PAGES` op te hogen.** Gebouwd; af te vinken
+      na migratie `0002_blocked.sql` en uitrol (zie "Eén pagina blokkeren").
+- [ ] Een meldpunt voor misbruik.
+- [ ] Namen en lijsten in de dienst begrenzen (een naam van 400.000 tekens liet het tabblad van een kijker 8
+      seconden hangen). Gebouwd; af te vinken na de uitrol.
+- [ ] De site toont bij 403 op inloggen dat de pagina geblokkeerd is (nu de algemene foutmelding).
 - [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
       aanvaller kan nu met ongeveer 11 eigen pagina's de database vullen, en met ongeveer 10 de
       schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want
