@@ -371,8 +371,13 @@ function cleanSnapshot(snap) {
   }
   if (snap.party !== undefined) snap.party = cleanParty(snap.party);
   if (snap.fiefs !== undefined) snap.fiefs = cleanFiefs(snap.fiefs);
+  // Deze lijsten blijven verder zoals ze kwamen; de grens staat er tegen rekentijd op foute rijen.
+  if (snap.members !== undefined) snap.members = capRows(snap.members, MAX_MEMBERS);
+  if (snap.caravans !== undefined) snap.caravans = capRows(snap.caravans, MAX_CARAVANS);
+  if (snap.workshops !== undefined) snap.workshops = capRows(snap.workshops, MAX_OWN_WORKSHOPS);
   dropBadCounts(snap.members, ['unspentFocus', 'unspentAttributes', 'unspentPerks']);
   dropBadCounts(snap.caravans, ['wage']);
+  dropBadFields(snap.workshops, F_OWN_WORKSHOP);
   if (snap.warStatus !== undefined) {
     const ws = cleanWarStatus(snap.warStatus);
     if (ws === undefined) delete snap.warStatus; else snap.warStatus = ws;
@@ -419,6 +424,14 @@ function cleanParty(p) {
   return out;
 }
 
+// Ruime grenzen (vanilla blijft ver onder de 100 leden, 10 karavanen en werkplaatsen en 4 dorpen per fief),
+// zodat ook een grote clan met mods er niet tegenaan loopt. Wat erboven komt valt weg.
+const MAX_MEMBERS = 500;
+const MAX_CARAVANS = 200;
+const MAX_OWN_WORKSHOPS = 200;
+const MAX_VILLAGES = 20;            // per fief
+const capRows = (list, max) => (Array.isArray(list) && list.length > max ? list.slice(0, max) : list);
+
 // Fiefs blijven zoals ze kwamen (oude velden blijven werken); gecontroleerd worden alleen "explain" (vijf
 // bekende onderdelen, elk hooguit 20 regels { name, value } met value op 2 decimalen) en de bedragen van
 // mod 0.9.0: garrisonWage, income en villages[].income.
@@ -450,6 +463,16 @@ function dropBadCounts(rows, fields) {
   }
 }
 
+// Zelfde aanpak, met de vormregels van pick: alleen de velden uit `fields` worden gecontroleerd.
+function dropBadFields(rows, fields) {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    if (!isObj(row)) continue;
+    const ok = pick(row, fields);
+    for (const f in fields) if (row[f] !== undefined && ok[f] === undefined) delete row[f];
+  }
+}
+
 // Ook in de rij zelf. income: alleen de drie bekende bedragen; blijft er geen over, dan valt het veld weg.
 function cleanFiefMoney(f) {
   if (f.garrisonWage !== undefined && !isCount(f.garrisonWage)) delete f.garrisonWage;
@@ -458,6 +481,7 @@ function cleanFiefMoney(f) {
     if (income && Object.keys(income).length) f.income = income; else delete f.income;
   }
   if (!Array.isArray(f.villages)) return;
+  f.villages = capRows(f.villages, MAX_VILLAGES);
   for (const v of f.villages) if (isObj(v) && v.income !== undefined && !Number.isSafeInteger(v.income)) delete v.income;
 }
 
@@ -518,6 +542,7 @@ const MAX_COORD = 100000;
 const isCoord = (v) => finite(v) && Math.abs(v) <= MAX_COORD;
 const INT10 = 'int10';      // geheel getal van 0 tot en met 10
 const RECRUITS = 'recruits';
+const RATIO = 'ratio';      // getal van 0 tot en met 1
 const INT = 'int';          // geheel getal (veilig)
 const NNINT = 'nnint';      // geheel getal >= 0
 const intRange = (lo, hi) => ({ lo, hi });   // geheel getal van lo tot en met hi
@@ -539,6 +564,7 @@ function pick(o, fields) {
     else if (t === COORD) { if (isCoord(v)) out[f] = v; }
     else if (t === INT10) { if (Number.isInteger(v) && v >= 0 && v <= 10) out[f] = v; }
     else if (t === RECRUITS) { const c = cleanRecruits(v); if (c) out[f] = c; }
+    else if (t === RATIO) { if (finite(v) && v >= 0 && v <= 1) out[f] = v; }
     else if (t === INT) { if (Number.isSafeInteger(v)) out[f] = v; }
     else if (t === NNINT) { if (isCount(v)) out[f] = v; }
     else if (Array.isArray(t)) { if (t.includes(v)) out[f] = v; }   // vaste waarden (enum)
@@ -702,12 +728,56 @@ function cleanWorld(w) {
     places: cleanPlaces(w.places),
     rules: pick(w.rules, { kingdomMinTier: NUM, kingdomMinFiefs: NUM, kingdomMinTroops: NUM }),
     wanderers: cleanWanderers(w.wanderers),
+    workshopTypes: cleanWorkshopTypes(w.workshopTypes),
     trade: cleanTrade(w.trade),
     tournaments: pickList(w.tournaments, MAX_TOURNAMENTS, F_TOURNAMENT),
     issues: pickList(w.issues, MAX_ISSUES, F_ISSUE),
     towns: cleanTowns(w.towns),
     workshopSlots: pick(w.workshopSlots, { owned: intRange(0, 50), max: intRange(0, 50) }),
   });
+}
+
+// Werkplaatsen (mod 0.9.1). F_OWN_WORKSHOP: de nieuwe velden van een eigen werkplaats (snapshot.workshops[]).
+const F_OWN_WORKSHOP = { typeId: ID, initialCapital: NNINT, lowLimit: NNINT, expense: NNINT, idleDays: NN,
+  toWarehouse: RATIO, rebellious: BOOL, inputsInMarket: BOOL, inputsFromWarehouse: BOOL };
+
+// world.workshopTypes: waaruit de speler kan kiezen. Grootte met gewone namen: ~4 kB bij de 11 soorten van het
+// spel. Zit in world, dus alleen in volle uploads en in de nieuwste sessie van elke campagne.
+const MAX_WORKSHOP_TYPES = 30;
+const MAX_WORKSHOP_LINES = 20;
+const MAX_LINE_GOODS = 6;
+const MAX_GOOD_ITEMS = 8;
+
+function cleanWorkshopTypes(list) {
+  if (!Array.isArray(list)) return undefined;
+  return list.slice(0, MAX_WORKSHOP_TYPES).filter(isObj).map((t) => {
+    const out = pick(t, { id: ID, name: 80, cost: NNINT });
+    if (!out.id) return undefined;
+    if (Array.isArray(t.lines)) out.lines = t.lines.slice(0, MAX_WORKSHOP_LINES).map(cleanLine).filter(Boolean);
+    return out;
+  }).filter(Boolean);
+}
+
+// Een productielijn gaat er in zijn geheel in of niet: met een ontbrekende grondstof of opbrengst klopt de marge
+// niet. Dus ook geen lijn afkappen die te veel goederen heeft.
+function cleanLine(line) {
+  if (!isObj(line) || !finite(line.speed) || line.speed < 0) return undefined;
+  const inputs = cleanGoods(line.inputs);
+  const outputs = cleanGoods(line.outputs);
+  return inputs && outputs ? { speed: line.speed, inputs, outputs } : undefined;
+}
+
+function cleanGoods(list) {
+  if (!Array.isArray(list) || list.length > MAX_LINE_GOODS) return undefined;
+  const out = [];
+  for (const g of list) {
+    const good = pick(g, { category: ID, name: 80, count: NNINT });
+    if (!good || good.category === undefined || good.count === undefined) return undefined;
+    const items = idList(g.items, MAX_GOOD_ITEMS);
+    if (items && items.length) good.items = items;
+    out.push(good);
+  }
+  return out;
 }
 
 // Legers, belegeringen en de andere parties van de clan (mod 0.9.0). Een lege lijst blijft leeg ("geen legers").

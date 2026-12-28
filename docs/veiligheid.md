@@ -236,6 +236,25 @@ gebruik van streams in node mee en zeggen niets absoluuts over productie. Geen e
 geschreven rijen. De blokken staan in elke upload en worden niet afgeslankt: ±2,5 kB per sessie
 (normaal ±0,1 MB per pagina bij 40 sessies; met alle teksten op maximale lengte rond 1,2 MB), en `/v1/state` wordt ±2,5 kB groter.
 
+**Velden van mod 0.9.1** (28 december): `world.workshopTypes` (hooguit 30, met hooguit 20 lijnen van
+elk 6 grondstoffen en 6 opbrengsten; een lijn die niet klopt valt in zijn geheel weg) en de nieuwe velden
+van `workshops[]`. `members` (500), `caravans` (200), `workshops` (200) en `fiefs[].villages` (20 per
+fief) hebben nu een grens op het aantal rijen; een grote clan met mods blijft daar ver onder. Koud in
+lokale workerd met een lege D1-stub (upload van 28 december plus proefdata, gzip, mediaan van 11 verse
+processen, niet in productie):
+
+| CPU | voor | na |
+|---|---|---|
+| volle upload, 355 kB | 21,9 ms | 21,8 ms |
+| lichte upload, 62 kB | 7,4 ms | 7,4 ms |
+| 469 kB foute rijen in `workshops` | 18,2 ms | 11,6 ms |
+| nulmeting (404) | 2,0 ms | 2,0 ms |
+
+Geen extra verzoeken of geschreven rijen. `workshopTypes` zit in `world`: een lichte upload krijgt hem uit
+de vorige volle terug, en alleen de nieuwste sessie van elke campagne bewaart hem (naar schatting ±5 kB).
+Via een deellink zijn deze velden ook te zien: het zijn gegevens van het spel en van de eigen
+werkplaatsen, in speltijd, zonder echte tijd of paginacode.
+
 Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
 speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
 op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy

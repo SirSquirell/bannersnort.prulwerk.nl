@@ -1419,6 +1419,97 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   await dead(link, 'na wissen van de pagina');
 }
 
+// --- mod 0.9.1: werkplaatsen
+{
+  const long = 'n'.repeat(90);
+  const BADNUM = ['5', -1, 1e300, NaN, null, true, {}, [1]];
+  const good = { category: 'clay', name: 'Clay', count: 2, items: ['clay'] };
+  const line = (over = {}) => ({ speed: 2.5, inputs: [good], outputs: [{ category: 'pottery', name: 'Pottery', count: 1 }], ...over });
+  const type = { id: 'wood_workshoptype', name: 'Wood Workshop', cost: 13000, lines: [line()] };
+  const up = async (world, extra = {}) => (await ingestAt({ snapshot: { key: { day: 2 }, world, ...extra } })).data.snapshot;
+  const types = async (list) => (await up({ workshopTypes: list })).world.workshopTypes;
+
+  assert.deepEqual(await types([type]), [type], 'goede soort komt ongewijzigd door');
+  for (const bad of ['x', 7, null, {}]) assert.equal(await types(bad), undefined, 'geen lijst: veld weg');
+  assert.deepEqual(await types([null, 5, 'x', [], {}, { ...type, id: undefined }, { ...type, id: 'Bad Id' }, { ...type, id: 'x'.repeat(41) }]), [], 'zonder geldig id weg');
+  assert.equal((await types(many(40, (i) => ({ id: `t${i}` })))).length, 30, 'hooguit 30 soorten');
+  for (const bad of [...BADNUM, 1.5]) assert.equal('cost' in (await types([{ ...type, cost: bad }]))[0], false, `cost ${bad}`);
+  assert.equal((await types([{ ...type, name: long, evil: 1 }]))[0].name.length, 80);
+  assert.equal('evil' in (await types([{ ...type, evil: 1 }]))[0], false);
+  for (const bad of ['x', {}, null, 3]) assert.equal('lines' in (await types([{ ...type, lines: bad }]))[0], false);
+  assert.equal((await types([{ ...type, lines: many(30, () => line()) }]))[0].lines.length, 20, 'hooguit 20 lijnen');
+
+  // speed en idleDays zijn NN (elk eindig getal >= 0), dus 1e300 mag daar
+  const BADNN = BADNUM.filter((v) => v !== 1e300);
+  const lines = async (list) => (await types([{ ...type, lines: list }]))[0].lines;
+  for (const bad of BADNN) assert.deepEqual(await lines([line({ speed: bad })]), [], `speed ${bad}`);
+  const badGoods = [null, 5, [], { ...good, category: undefined }, { ...good, category: 'Bad Id' }, { ...good, count: undefined },
+    ...[...BADNUM, 1.5].map((count) => ({ ...good, count }))];
+  for (const side of ['inputs', 'outputs']) {
+    for (const bad of badGoods) assert.deepEqual(await lines([line({ [side]: [good, bad] })]), [], `${side} ${JSON.stringify(bad)}: hele lijn weg`);
+    for (const bad of [undefined, null, 'x', {}, many(7, () => good)]) assert.deepEqual(await lines([line({ [side]: bad })]), [], `${side}: geen lijst of te veel`);
+    assert.equal((await lines([line({ [side]: many(6, () => good) })]))[0][side].length, 6);
+  }
+  assert.deepEqual(await lines([null, 'x', line({ inputs: [{ category: 'X' }] }), line()]), [line()], 'de goede lijn blijft');
+  const [l] = await lines([line({ inputs: [
+    { ...good, name: long, items: many(12, (i) => `i${i}`) }, { ...good, items: ['Bad Id', 5, null] }, { ...good, items: 'clay' }, { category: 'clay', count: 0, extra: 1 }] })]);
+  assert.deepEqual([l.inputs[0].name.length, l.inputs[0].items.length], [80, 8]);
+  assert.deepEqual(l.inputs.slice(1), [{ category: 'clay', name: 'Clay', count: 2 }, { category: 'clay', name: 'Clay', count: 2 }, { category: 'clay', count: 0 }], 'items mag ontbreken');
+
+  // __proto__ geeft niets door en vervuilt niets
+  forgetThrottle();
+  const rawBody = JSON.stringify(upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'), snapshot: { key: { day: 2 }, world: { workshopTypes: 'T' }, workshops: 'W' } }))
+    .replace('"T"', `[{"__proto__":{"id":"a"}},{"id":"b","__proto__":{"cost":1},"lines":[{"__proto__":{"speed":1},"inputs":[],"outputs":[]}]}]`)
+    .replace('"W"', `[{"town":"X","__proto__":{"typeId":"smithy","expense":-1}}]`);
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: rawBody });
+  assert.equal(r.status, 200);
+  const snap = (await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot;
+  assert.deepEqual(snap.world.workshopTypes, [{ id: 'b', lines: [] }]);
+  assert.deepEqual([snap.workshops[0].town, Object.hasOwn(snap.workshops[0], 'typeId'), ({}).typeId], ['X', false, undefined]);
+
+  // eigen werkplaatsen: alleen de nieuwe velden worden gecontroleerd
+  const own = { type: 'Brewery', town: 'Varcheg', profit: 0, capital: 5000, typeId: 'brewery', initialCapital: 10000, lowLimit: 5000, expense: 100,
+    idleDays: 2.5, toWarehouse: 0.5, rebellious: false, inputsInMarket: true, inputsFromWarehouse: false };
+  const shops = async (list) => (await up(undefined, { workshops: list })).workshops;
+  assert.deepEqual(await shops([own]), [own]);
+  assert.deepEqual(await shops([{ ...own, toWarehouse: 0, idleDays: 0, expense: 0 }, { ...own, toWarehouse: 1 }]),
+    [{ ...own, toWarehouse: 0, idleDays: 0, expense: 0 }, { ...own, toWarehouse: 1 }]);
+  const BAD = {
+    typeId: ['Bad Id', 'x'.repeat(41), 7, null, {}], initialCapital: [...BADNUM, 1.5], lowLimit: [...BADNUM, 1.5], expense: [...BADNUM, 1.5],
+    idleDays: BADNN, toWarehouse: ['0.5', -0.1, 1.01, 1e300, NaN, null, true, {}], rebellious: ['true', 1, 0, null, {}],
+    inputsInMarket: ['false', 1, null, []], inputsFromWarehouse: ['false', 0, null, {}],
+  };
+  for (const [f, values] of Object.entries(BAD)) {
+    for (const bad of values) {
+      const { [f]: gone, ...rest } = own;
+      assert.deepEqual(await shops([{ ...own, [f]: bad }]), [rest], `${f} = ${JSON.stringify(bad)}`);
+    }
+  }
+  assert.deepEqual(await shops([null, 'x', { iets: 'ouds' }]), [null, 'x', { iets: 'ouds' }], 'de rest blijft zoals het komt');
+  assert.equal(await shops('geen lijst'), 'geen lijst');
+
+  // grenzen op het aantal rijen
+  for (const [f, max] of [['members', 500], ['caravans', 200], ['workshops', 200]]) {
+    const rows = (n) => many(n, (i) => ({ name: `n${i}` }));
+    assert.equal((await up(undefined, { [f]: rows(max) }))[f].length, max, `${f}: ${max} mag`);
+    const cut = (await up(undefined, { [f]: rows(max + 50) }))[f];
+    assert.deepEqual([cut.length, cut[max - 1].name], [max, `n${max - 1}`], `${f}: de eerste ${max} blijven`);
+    for (const other of ['x', null, {}]) assert.deepEqual((await up(undefined, { [f]: other }))[f], other, `${f}: geen lijst blijft`);
+  }
+  const fiefs = (await up(undefined, { fiefs: [{ name: 'a', villages: many(30, (i) => ({ name: `v${i}`, income: 'x' })) }, { villages: 'x' }] })).fiefs;
+  assert.deepEqual([fiefs[0].villages.length, fiefs[0].villages[19], fiefs[1].villages], [20, { name: 'v19' }, 'x']);
+
+  // een lichte upload krijgt workshopTypes uit de vorige volle terug
+  forgetThrottle();
+  const vh = viewHash(PAGE, 'nieuw-wachtwoord-1');
+  await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: vh, snapshot: { key: { day: 3 }, world: { workshopTypes: [type] }, workshops: [own] } }) });
+  forgetThrottle();
+  r = await call('POST', '/v1/ingest', { auth: KEY, body: upload({ viewHash: vh, heavy: false, snapshot: { key: { day: 4 }, workshops: [{ ...own, idleDays: 9 }] } }) });
+  assert.equal(r.data.heavy, true);
+  const after = (await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot;
+  assert.deepEqual([after.key.day, after.world.workshopTypes, after.workshops[0].idleDays], [4, [type], 9]);
+}
+
 // --- tijdlijn van een campagne (/v1/chronicle)
 {
   const P = 'CHRNCHRNCHRNCHRN';
