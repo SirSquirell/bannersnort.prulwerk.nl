@@ -954,7 +954,7 @@ Punten 1 tot en met 6 uit `docs/roadmap.md`, alleen in de site.
 
 ### Dienst: één route voor de tijdlijn (28 december)
 
-`GET /v1/chronicle?campaign=<id>`, ingelogd. Niet uitgerold. Geen schemawijziging of index.
+`GET /v1/chronicle?campaign=<id>`, ingelogd. Uitgerold op 28 december. Geen schemawijziging of index.
 
 ```json
 {"campaign":"c1","sessionLimit":false,"completeFrom":null,"sessions":[
@@ -976,6 +976,8 @@ Punten 1 tot en met 6 uit `docs/roadmap.md`, alleen in de site.
   `unreadable`: de opslag is kapot; `events` en `series` zijn dan leeg voor wat niet te lezen was.
   De drie velden ontbreken als ze niet gelden.
 - `sessionLimit`: de pagina staat op 40 sessies (alle campagnes), oudere kunnen gewist zijn.
+- Rem: 60 aanroepen per pagina per uur, daarna 429 met `Retry-After` en `{"error":"..."}`. De site
+  haalt de tijdlijn dus niet bij elke verversing op. Reden en kosten: `docs/veiligheid.md`.
 - De elementen van `events` en `series` zijn niet opgeschoond: de site behandelt ze als vreemde data.
 
 Aannames per speler: een nieuwe speler heeft één sessie; een oude mod stuurt geen campaignId; events

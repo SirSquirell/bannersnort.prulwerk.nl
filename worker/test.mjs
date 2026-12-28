@@ -1317,6 +1317,183 @@ assert.equal(r.status, 200);
 assert.equal(storedPortrait(), b64(second), 'een upload van de stand wist het portret niet');
 r = await call('DELETE', '/v1/share', { auth: token3 });
 
+// --- tijdlijn van een campagne (/v1/chronicle)
+{
+  const P = 'CHRNCHRNCHRNCHRN';
+  const O = 'THERTHERTHERTHER';
+  const sid = (n) => `CHRON-000000-${String(n).padStart(3, '0')}`;
+  const now = Math.floor(Date.now() / 1000);
+  const send = async (page, n, session = {}, over = {}) => {
+    forgetThrottle();
+    const res = await call('POST', '/v1/ingest', { auth: KEY, ip: '8.8.8.8', body: upload({ page, viewHash: viewHash(page, PASS),
+      session: { id: sid(n), campaignId: 'k1', startedAt: now - 1000 + n, start: { day: n, gold: n, secret: 'WEG' },
+        events: [{ type: 'skill', text: `event ${n}` }], series: [{ day: n + 0.5, gold: n, fiefStats: [{ name: 'F' }] }], ...session },
+      snapshot: { key: { day: n + 1, gold: 2 * n }, hero: { name: 'SNAPSHOT-NAAM' } }, ...over }) });
+    assert.equal(res.status, 200, `upload ${page} ${n}`);
+  };
+  const login = async (page) => (await call('POST', '/v1/login', { body: { page, password: PASS }, ip: '8.8.8.8' })).data.token;
+  await send(P, 1);
+  const tok = await login(P);
+  const get = (q = '', auth = tok) => call('GET', `/v1/chronicle${q}`, { auth });
+  const ids = (res) => res.data.sessions.map((x) => x.id);
+
+  r = await get('?campaign=k1');
+  assert.equal(r.status, 200, 'nieuwe speler met één sessie');
+  assert.deepEqual(r.data, { campaign: 'k1', sessionLimit: false, completeFrom: null, sessions: [{
+    id: sid(1), startedAt: now - 999, updatedAt: r.data.sessions[0].updatedAt,
+    start: { day: 1, gold: 1 }, end: { day: 2, gold: 2 },
+    events: [{ type: 'skill', text: 'event 1' }], series: [{ day: 1.5, gold: 1, fiefStats: [{ name: 'F' }] }] }] }, 'exacte vorm');
+  assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  r = await call('GET', '/v1/chronicle', { auth: tok, origin: 'https://evil.example' });
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), null);
+
+  // niet ingelogd, alleen GET, geen deellink
+  r = await call('GET', '/v1/chronicle?campaign=k1');
+  assert.equal(r.status, 401, 'zonder token niets');
+  r = await get('', tok.slice(0, -2) + 'aa');
+  assert.equal(r.status, 401, 'vervalste token');
+  r = await call('POST', '/v1/chronicle', { auth: tok, body: {} });
+  assert.equal(r.status, 404);
+  const link = (await call('POST', '/v1/share', { auth: tok })).data.token;
+  r = await call('GET', `/v1/shared/${link}/chronicle`);
+  assert.equal(r.status, 404, 'een deellink heeft deze route niet');
+  r = await get('', link);
+  assert.equal(r.status, 401, 'deeltoken is geen inlogtoken');
+
+  // volgorde (nieuwste eerst, op starttijd en niet op uploadvolgorde), campagnes en oude sessies zonder id
+  await send(P, 3);
+  await send(P, 2);
+  await send(P, 4, { campaignId: undefined });
+  await send(P, 5, { campaignId: 'k2' });
+  await send(P, 6);
+  r = await get('?campaign=k1');
+  assert.deepEqual(ids(r), [sid(6), sid(3), sid(2), sid(1)]);
+  assert.deepEqual(ids(await get('?campaign=k2')), [sid(5)]);
+  r = await get('?campaign=');
+  assert.deepEqual([r.data.campaign, ids(r)], [null, [sid(4)]], 'lege campaign = sessies zonder campaignId');
+  r = await get();
+  assert.deepEqual([r.data.campaign, ids(r).length], ['k1', 4], 'zonder parameter de campagne van de laatste upload');
+  await send(P, 4, { campaignId: undefined });
+  r = await get();
+  assert.deepEqual([r.data.campaign, ids(r)], [null, [sid(4)]], 'laatste upload van een oude mod');
+  r = await get('?campaign=bestaatniet');
+  assert.deepEqual([r.status, r.data], [200, { empty: true }]);
+  r = await get("?campaign=' OR 1=1 --");
+  assert.deepEqual(r.data, { empty: true }, 'campagne is een gebonden parameter');
+  assert.equal((await get('?campaign=' + 'x'.repeat(81))).status, 400);
+
+  // een andere pagina met dezelfde campagne- en sessie-id's ziet alleen zichzelf
+  await send(O, 1, { events: [{ type: 'skill', text: 'VAN-EEN-ANDER' }] });
+  await send(O, 9, { campaignId: 'alleen-ander' });
+  r = await get('?campaign=k1');
+  assert.ok(!JSON.stringify(r.data).includes('VAN-EEN-ANDER'));
+  assert.equal(r.data.sessions.length, 4);
+  assert.deepEqual((await get('?campaign=alleen-ander')).data, { empty: true }, 'campagne van een andere pagina');
+  const otherTok = await login(O);
+  r = await get('?campaign=k1', otherTok);
+  assert.deepEqual(ids(r), [sid(1)]);
+
+  // geen snapshot en geen portret, ook al is er een portret bij deze campagne
+  sqlite.prepare("UPDATE pages SET portrait = 'PORTRETDATA', portrait_campaign = 'k1' WHERE id = ?").run(P);
+  const text = JSON.stringify((await get('?campaign=k1')).data);
+  for (const no of ['SNAPSHOT-NAAM', 'PORTRETDATA', 'snapshot', 'portrait', 'WEG', viewHash(P, PASS)]) assert.ok(!text.includes(no), `niet in het antwoord: ${no}`);
+
+  // kapotte opslag in één sessie neemt de rest niet mee
+  const set = (col, value, n) => sqlite.prepare(`UPDATE sessions SET ${col} = ? WHERE page_id = ? AND id = ?`).run(value, P, sid(n));
+  const keep = sqlite.prepare('SELECT data, summary FROM sessions WHERE page_id = ? AND id = ?').get(P, sid(3));
+  const one = async () => {
+    const res = await get('?campaign=k1');
+    assert.equal(res.status, 200);
+    assert.deepEqual(ids(res), [sid(6), sid(3), sid(2), sid(1)]);
+    assert.deepEqual(res.data.sessions[0].events, [{ type: 'skill', text: 'event 6' }], 'de andere sessies blijven heel');
+    return res.data.sessions[1];
+  };
+  for (const bad of ['{kapot', '', '[1]', '"tekst"', '{}', '{"session":{"events":"geen lijst","series":{"a":1}}}', "{session:{events:[],series:[]}}"]) {
+    set('data', bad, 3);
+    const s = await one();
+    assert.deepEqual([s.unreadable, s.events, s.series, s.start.day], [true, [], [], 3], `data ${bad}`);
+  }
+  set('data', '{"session":{"events":[1],"series":null}}', 3);
+  let s = await one();
+  assert.deepEqual([s.unreadable, s.events, s.series], [true, [1], []], 'wat wel leesbaar is blijft');
+  set('data', keep.data, 3);
+  for (const bad of ['{kapot', '[]', '{"campaignId":"k1","start":5,"end":"x"}']) {
+    set('summary', bad, 3);
+    s = await one();
+    assert.deepEqual([s.start, s.end, s.events.length], [{}, {}, 1], `summary ${bad}`);
+  }
+  set('summary', '{kapot', 3);
+  set('data', '{kapot', 3);
+  r = await get('?campaign=k1');
+  assert.deepEqual([r.status, ids(r)], [200, [sid(6), sid(2), sid(1)]], 'helemaal kapot: valt buiten de campagne, geen 500');
+  r = await get();
+  assert.equal(r.status, 200);
+  set('data', keep.data, 3);
+  set('summary', keep.summary, 3);
+
+  // sessie op de grens van de mod (400) wordt gemeld, eronder niet
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ day: i }));
+  await send(P, 2, { events: many(400), series: many(399) });
+  s = (await get('?campaign=k1')).data.sessions.find((x) => x.id === sid(2));
+  assert.deepEqual([s.eventsCapped, s.seriesCapped, s.events.length], [true, undefined, 400]);
+  await send(P, 2, { events: many(399), series: many(400) });
+  s = (await get('?campaign=k1')).data.sessions.find((x) => x.id === sid(2));
+  assert.deepEqual([s.eventsCapped, s.seriesCapped, s.series.length], [undefined, true, 400]);
+
+  // grens op de grootte: nieuwste eerst, oudere alleen kengetallen, en alles daarvoor ook (geen gat erin)
+  const setData = (n, bytes) => set('data', JSON.stringify({ session: { events: [{ t: 'é'.repeat(bytes / 2) }], series: [] } }), n);
+  const overhead = Buffer.byteLength(JSON.stringify([{ t: '' }])) + 2;
+  const MAX = 1024 * 1024;
+  setData(6, MAX / 2 - overhead);
+  setData(3, MAX / 2 - overhead);
+  set('data', JSON.stringify({ session: { events: [], series: [] } }), 2); // 4 bytes: past al niet meer
+  r = await get('?campaign=k1');
+  assert.deepEqual(r.data.sessions.map((x) => !!x.omitted), [false, false, true, true], 'precies op de grens past, daarna niets meer');
+  assert.equal(r.data.completeFrom, now - 997, 'compleet vanaf sessie 3');
+  assert.deepEqual([r.data.sessions[2].events, r.data.sessions[2].series, r.data.sessions[2].end.day, r.data.sessions[2].unreadable], [undefined, undefined, 3, undefined]);
+  setData(3, MAX / 2 - overhead + 2);
+  r = await get('?campaign=k1');
+  assert.deepEqual(r.data.sessions.map((x) => !!x.omitted), [false, true, true, true], 'één teken (2 bytes) eroverheen');
+  assert.equal(r.data.completeFrom, now - 994);
+  assert.equal(r.data.sessions[3].events, undefined, 'de kleine oudste sessie komt er niet los achteraan');
+
+  // 40 sessies op de pagina: oudere kunnen weg zijn
+  const ins = sqlite.prepare('INSERT INTO sessions (page_id, id, started_at, updated_at, summary, data) VALUES (?, ?, ?, ?, ?, ?)');
+  for (let n = 100; n < 135; n++) ins.run(P, sid(n), 1, 1, '{"campaignId":"k9"}', '{"session":{"events":[],"series":[]}}');
+  assert.equal((await get('?campaign=k2')).data.sessionLimit, true, 'telt alle campagnes van de pagina');
+  assert.equal((await get('?campaign=k1', otherTok)).data.sessionLimit, false);
+
+  // lege pagina
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(O);
+  assert.deepEqual((await get('', otherTok)).data, { empty: true });
+  sqlite.prepare('UPDATE pages SET latest_session = NULL WHERE id = ?').run(O);
+  assert.deepEqual((await get('', otherTok)).data, { empty: true });
+  assert.deepEqual((await get('?campaign=', otherTok)).data, { empty: true });
+
+  // rem: 60 per pagina per uur; een geweigerde aanroep telt en schrijft niets
+  const counter = () => sqlite.prepare('SELECT count, reset_at FROM limits WHERE key = ?').get(`ch:${P}`);
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'ch:%'");
+  for (let i = 1; i <= 60; i++) assert.equal((await get('?campaign=k1')).status, 200, `aanroep ${i}`);
+  r = await get('?campaign=k1');
+  assert.equal(r.status, 429, 'de 61e binnen het uur');
+  assert.ok(Number(r.headers.get('Retry-After')) > 0 && Number(r.headers.get('Retry-After')) <= 3600);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal((await get()).status, 429, 'ook zonder parameter');
+  assert.equal(counter().count, 60);
+  assert.equal((await get('?campaign=k1', otherTok)).status, 200, 'een andere pagina heeft er geen last van');
+  assert.equal((await call('GET', '/v1/state', { auth: tok })).status, 200, 'de andere leesroutes blijven werken');
+  sqlite.prepare('UPDATE limits SET reset_at = ? WHERE key = ?').run(now - 1, `ch:${P}`);
+  assert.equal((await get('?campaign=k1')).status, 200, 'na het uur mag het weer');
+  assert.equal(counter().count, 1);
+  sqlite.prepare('UPDATE limits SET reset_at = ? WHERE key = ?').run(now - 1, `ch:${P}`);
+  await worker.scheduled({}, { ...env, DB: { ...DB, batch: async (list) => DB.batch(list.slice(0, 1)) } }); // alleen de tellers
+  assert.equal(counter(), undefined, 'de nachtelijke opruiming neemt de teller mee');
+
+  for (const t of [tok, otherTok]) await call('DELETE', '/v1/page', { auth: t });
+}
+
 // --- rem op nieuwe pagina's per adres
 let last;
 for (let i = 0; i < 6; i++) {

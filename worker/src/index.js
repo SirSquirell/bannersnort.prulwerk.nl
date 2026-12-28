@@ -20,9 +20,16 @@ const LOGIN_FAILS_PER_PAGE = 60;        // per uur, alle IP's samen
 const INACTIVE_DAYS = 120;
 const MAX_NOTES = 20000;
 const SHARE_CREATES_PER_HOUR = 20;      // nieuwe deellinks per pagina per uur
+const CHRONICLE_PER_HOUR = 60;          // tijdlijnen per pagina per uur: de query is zwaar voor D1 (docs/veiligheid.md)
 const MAX_PORTRAIT = 60 * 1024;         // bytes JPEG
 const PORTRAIT_INTERVAL = 600;          // seconden tussen portretten per pagina
 const PUBLIC_MAX_AGE = 30;              // seconden cache op de openbare routes
+// /v1/chronicle: bytes events plus dagpunten samen, nieuwste sessie eerst. Minstens MAX_STORED, zodat de
+// nieuwste sessie altijd past. Gemeten rekentijd: docs/veiligheid.md.
+const MAX_CHRONICLE = 1024 * 1024;
+// Vanaf zoveel events of dagpunten is een sessie vol: de mod (MaxEvents en MaxSeries in TrackerBehavior.cs)
+// houdt er 400 en gooit de oudste weg.
+const SESSION_FULL = 400;
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
 const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives'];
 // De blokken die een lichte upload ("heavy": false) met opzet weglaat; de dienst houdt ze dan vast voor
@@ -90,6 +97,7 @@ async function route(request, env) {
   if (path === '/v1/state' && m === 'GET') return state(env, page, url.searchParams.get('campaign'));
   if (path === '/v1/sessions' && m === 'GET') return sessions(env, page);
   if (path === '/v1/session' && m === 'GET') return session(env, page, url.searchParams.get('id'));
+  if (path === '/v1/chronicle' && m === 'GET') return chronicle(env, page, url.searchParams.get('campaign'));
   if (path === '/v1/share' && m === 'GET') return shareStatus(env, page);
   if (path === '/v1/share' && m === 'POST') return shareCreate(env, page);
   if (path === '/v1/share' && m === 'DELETE') return shareDelete(env, page);
@@ -850,6 +858,61 @@ async function session(env, page, id) {
   const row = await env.DB.prepare('SELECT data FROM sessions WHERE page_id = ? AND id = ?').bind(page.id, id).first();
   if (!row) throw new HttpError(404, 'sessie niet gevonden');
   return raw(`{"data":${row.data}}`);
+}
+
+// De tijdlijn van één campagne: van elke bewaarde sessie alleen de kengetallen, events en dagpunten. D1 doet
+// al het JSON-werk en de Worker plakt de teksten aan elkaar, zonder ze te ontleden. Geen snapshot, geen portret.
+// campaign: een id zoals bij /v1/state; leeg = de sessies zonder campaignId (oude mod); niet meegegeven = de
+// campagne van de laatste upload.
+async function chronicle(env, page, campaign) {
+  await hit(env, `ch:${page.id}`, CHRONICLE_PER_HOUR, 3600, 'te vaak de tijdlijn geopend, probeer het later opnieuw');
+  // Een kapotte samenvatting of upload mag de andere sessies niet meenemen: eerst json_valid, anders faalt
+  // json_extract de hele query.
+  // Is de samenvatting geen object, dan staat de campagne ook in de upload zelf.
+  const cidSql = `CASE WHEN CASE WHEN json_valid(summary) THEN json_type(summary) = 'object' END THEN json_extract(summary, '$.campaignId')
+    WHEN json_valid(data) THEN nullif(json_extract(data, '$.session.campaignId'), '') END`;
+  let cid;
+  if (campaign !== null) {
+    if (campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
+    cid = campaign || null;
+  } else {
+    if (!page.latest_session) return json({ empty: true });
+    const latest = await env.DB.prepare(`SELECT ${cidSql} AS cid FROM sessions WHERE page_id = ? AND id = ?`)
+      .bind(page.id, page.latest_session).first();
+    if (!latest) return json({ empty: true });
+    cid = latest.cid ?? null;
+  }
+  const part = (col, path, type) => `CASE WHEN json_valid(${col}) THEN CASE WHEN json_type(${col}, '${path}') = '${type}' THEN json_extract(${col}, '${path}') END END`;
+  const { results } = await env.DB.prepare(
+    `WITH r AS MATERIALIZED (
+       SELECT id, started_at, updated_at,
+         ${part('summary', '$.start', 'object')} AS st, ${part('summary', '$.end', 'object')} AS en,
+         ${part('data', '$.session.events', 'array')} AS ev, ${part('data', '$.session.series', 'array')} AS se
+       FROM sessions WHERE page_id = ? AND (${cidSql}) IS ?
+     ), s AS (
+       SELECT *, SUM(IFNULL(length(CAST(ev AS BLOB)), 0) + IFNULL(length(CAST(se AS BLOB)), 0))
+         OVER (ORDER BY started_at DESC, id DESC) AS used FROM r
+     )
+     SELECT id, started_at, updated_at, st, en, used > ? AS omitted,
+       CASE WHEN used <= ? THEN ev END AS ev, CASE WHEN used <= ? THEN se END AS se,
+       json_array_length(ev) AS events, json_array_length(se) AS points,
+       (SELECT COUNT(*) FROM sessions WHERE page_id = ?) AS kept
+     FROM s ORDER BY started_at DESC, id DESC`
+  ).bind(page.id, cid, MAX_CHRONICLE, MAX_CHRONICLE, MAX_CHRONICLE, page.id).all();
+  if (!results.length) return json({ empty: true });
+  let completeFrom = null;
+  let oldestWhole = null;
+  const list = results.map((r) => {
+    const head = { id: r.id, startedAt: r.started_at, updatedAt: r.updated_at };
+    if (r.omitted) { head.omitted = true; completeFrom = oldestWhole; } else oldestWhole = r.started_at;
+    if (r.events === null || r.points === null) head.unreadable = true;
+    if (r.events >= SESSION_FULL) head.eventsCapped = true;
+    if (r.points >= SESSION_FULL) head.seriesCapped = true;
+    const body = r.omitted ? '' : `,"events":${r.ev ?? '[]'},"series":${r.se ?? '[]'}`;
+    return `${JSON.stringify(head).slice(0, -1)},"start":${r.st ?? '{}'},"end":${r.en ?? '{}'}${body}}`;
+  });
+  const sessionLimit = results[0].kept >= MAX_SESSIONS_PER_PAGE;
+  return raw(`{"campaign":${JSON.stringify(cid)},"sessionLimit":${sessionLimit},"completeFrom":${completeFrom},"sessions":[${list.join(',')}]}`);
 }
 
 async function putNotes(request, env, page) {

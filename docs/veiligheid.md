@@ -84,13 +84,55 @@ Een speler kan een openbare link maken naar zijn pagina, alleen lezen (dienst kl
 | Data blijft eeuwig staan | Pagina's zonder upload in 120 dagen worden gewist. Een speler kan zijn pagina zelf wissen (`DELETE /v1/page`) |
 | IP-adressen in de database | Alleen als sleutel in de tellers, gehasht met het servergeheim, en na afloop gewist |
 
+## Tijdlijn (`/v1/chronicle`, 28 december)
+
+Alleen lezen, achter dezelfde inlogtoken als de andere leesroutes en alleen de sessies van de eigen
+pagina; een deellink heeft deze route niet. Het antwoord bevat per sessie id, tijden, `start`, `end`,
+events en dagpunten; geen snapshot en geen portret. D1 haalt die stukken met `json_extract` uit de
+rij en de Worker plakt ze aan elkaar zonder ze te ontleden. Elke kolom gaat eerst door `json_valid`:
+een kapotte rij geeft `unreadable` voor die sessie, geen 500. Events en dagpunten samen zijn hooguit
+1 MiB (`MAX_CHRONICLE`), nieuwste sessie eerst; oudere houden alleen `start` en `end` en het antwoord
+zegt met `completeFrom` vanaf waar het compleet is. Een sessie met 400 events of dagpunten (de grens
+van de mod) wordt gemeld; wat de mod of de dienst om de grootte heeft weggelaten is niet te zien.
+
+Koud gemeten op 28 december in lokale workerd 1.20261217.1, mediaan van 11 verse processen, alleen
+het deel van de Worker (D1-resultaat vooraf opgehaald, in de Worker alleen ontleed zoals de binding
+doet; niet in productie):
+
+| | CPU | Antwoord | gzip |
+|---|---|---|---|
+| nulmeting (404) | 2,2 ms | | |
+| `/v1/state`, ter vergelijking | 4,1 ms | 353 kB | |
+| 15 sessies, 867 events, 612 dagpunten | 7,2 ms | 546 kB, compleet | 85 kB |
+| 40 sessies, elk 500 events en 500 dagpunten | 7,4 ms | 756 kB, 2 sessies compleet | 120 kB |
+| 40 sessies, rijen tot ±545 kB | 8,8 ms | 1,0 MB, 2 sessies compleet | 129 kB |
+
+Met een grens van 1,5 MiB was het slechtste geval 10,7 ms en met 2 MiB 12,9 ms, vandaar 1 MiB. De
+testsessies herhalen dezelfde echte events, dus echte data pakt wat minder goed in. Het werk van D1
+komt daar niet bij in de CPU van de Worker: lokaal 12 tot 14 ms queryduur bij 15 sessies en 165 tot
+205 ms bij 40 volle. Een verzoek leest ongeveer 108 rijen bij 15 sessies en 283 bij 40 (lokale D1,
+`meta.rows_read`); 5 miljoen per dag is dan ruim 17.000 keer de tijdlijn openen.
+
+**Slechtste geval voor D1.** Met 40 sessies vol lege lijsten (`[]`) duurt één aanroep lokaal 461 tot
+637 ms (proef van de review, niet in productie), en 20 aanroepen tegelijk lieten een andere pagina 9 s
+wachten: D1 doet de query's één voor één.
+
+**Rem** (`CHRONICLE_PER_HOUR`): 60 aanroepen per pagina per uur, daarna 429 met `Retry-After`. Zo
+houdt één pagina D1 niet blijvend bezet. Elke toegelaten aanroep schrijft 1 rij in `limits` (2 als de
+teller nog niet bestond), dus hooguit ongeveer 1.440 per dag per pagina; een geweigerde schrijft
+niets. Rond 70 pagina's die dat een etmaal volhouden maken samen de schrijflimiet op. De nachtelijke
+opruiming wist verlopen tellers, ook deze.
+
+**Restpunt:** `hit` leest eerst en telt daarna. Een eerste stoot van parallelle aanroepen kan daardoor
+boven de 60 uitkomen.
+
 ## Gratis limieten (Cloudflare, stand eind 2026, controleer bij uitrol)
 
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Dat geldt ook per bezoek aan een deellink, van wie dan ook |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij |
-| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret) |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
+| D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn" |
 | D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte upload is hooguit ongeveer 1,1 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | **Een upload zit er in productie boven** (14 tot 87 ms, zie "Rekentijd van een upload" hieronder). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
