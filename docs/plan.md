@@ -1285,3 +1285,22 @@ Een speler kan zijn clan laten zien met een link, zonder wachtwoord en alleen om
 **Bewust niet:** of de kas vult of leegloopt. De stand per werkplaats van de vorige sessie staat niet in wat de site al ophaalt.
 
 **Nog niet gezien:** echte data van 0.9.1. Snelheden en kosten in de tests en de demo zijn verzonnen.
+
+## Ronde 8, eerste keer goed (28 december)
+
+- **Startpagina:** wat het is en wat je ervan hebt, met het voorbeeld er direct onder. Vier stappen, met de knopteksten uit het spel en de namen uit
+  `config.json` (`PageId`, `ViewPassword`, `Consent`). Het veld voor de paginacode krijgt geen focus meer: een nieuwe bezoeker leest eerst.
+- **Nog niet open:** de melding "Not open to new players yet" is `T.home.notOpen` in `site/src/text.js`. **Maak die leeg zodra de mod op de
+  Workshop staat en `MAX_PAGES` open is**, en zet dan de link naar de Workshop in stap 1.
+- **Inloggen:** bij 401 en 400 staat erbij dat de pagina pas na de eerste upload bestaat; dat is de meest waarschijnlijke fout van een nieuwe
+  speler. 403 geeft een vaste zin over de blokkade. Tekst van de dienst komt nergens in beeld.
+- **Eerste sessie:** geen advies om een werkplaats te kopen die meer kost dan de beurs, en "No lords known yet" als er nog geen heren zijn.
+- **Meldpunt:** "Report this page" onderaan de kijkersweergave opent een issue op GitHub met een vaste titel en vaste vragen. Er gaat niets van de
+  pagina mee; het formulier vraagt om de clannaam en niet om de link.
+
+**Aannames per speler**
+- De map `Documents` kan op de pc vertaald zijn of in OneDrive staan; de rest van het pad is overal gelijk. De vraag in het spel toont het volledige pad.
+- De knopteksten "Yes, upload" en "No, local only" zijn die van de Engelse mod. Komt er een Nederlandse vraag, dan moet stap 2 beide noemen.
+- Wie zijn wachtwoord in `config.json` wijzigt, logt tot de volgende upload nog met het oude in. Dat staat niet op de site.
+- Een melder heeft een GitHub-account nodig. Voor de Workshop is een tweede manier misschien nodig, bijvoorbeeld de reacties daar.
+- Een speler zonder rijk, leengoed, clanleden of bekende prijzen ziet in elke tab een nette lege regel.

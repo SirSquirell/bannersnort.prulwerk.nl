@@ -45,7 +45,9 @@ function waitText(retryAfter) {
 export function errorText(status, { login = false, retryAfter = null } = {}) {
   const E = T.errors;
   if (status === 0) return E.network;
-  if (status === 401 && login) return E.wrongLogin;
+  // 400: de code of het wachtwoord heeft niet eens de juiste vorm, bijvoorbeeld half gekopieerd.
+  if ((status === 401 || status === 400) && login) return E.wrongLogin;
+  if (status === 403 && login) return E.blocked;
   if (status === 404) return E.notFound;
   if (status === 429) return E.tooMany(waitText(retryAfter));
   if (status === 503) return E.paused;

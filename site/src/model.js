@@ -714,8 +714,10 @@ export function advice(snap) {
   }
 
   // 12. Een vrij werkplaatsslot en een werkplaats die te koop staat.
+  //     Niet als zelfs de goedkoopste meer kost dan er in de beurs zit: een nieuwe speler heeft daar niets aan.
   const shop = workshopPick(snap);
-  if (shop) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), plan: todo().workshop(shop.type, shop.town), basis: T.advice.basisWorkshop, go: { page: 'trade', part: 'towns', focus: 'card-towns' } });
+  const { purse } = goldInfo(snap);
+  if (shop && !(shop.price !== null && purse !== null && shop.price > purse)) out.push({ text: T.advice.workshop(shop.free, n(shop.free), shop.type, shop.town, shop.price === null ? null : n(shop.price)), plan: todo().workshop(shop.type, shop.town), basis: T.advice.basisWorkshop, go: { page: 'trade', part: 'towns', focus: 'card-towns' } });
 
   // 13. Vazal of losse clan: hoe ver je bent van een eigen rijk (drempels uit het spel).
   //     Troepen: de grootte van je eigen party (aanname: zo telt KingdomCreationModel ze).

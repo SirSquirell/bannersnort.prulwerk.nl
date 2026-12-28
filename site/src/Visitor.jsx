@@ -96,7 +96,7 @@ export default function Visitor({ token }) {
               {DEMO ? <DemoNote visitor /> : null}
               <VisitorBar clan={clan} hero={txt(obj(snap.hero).name, S.owner)} day={state.day} />
               <ErrorBoundary key={page} fallback={<CrashPanel onRetry={load} />}><Tab mobile={mobile} /></ErrorBoundary>
-              <Footer />
+              <Footer visitor />
             </Box>
           </Box>
         </Box>

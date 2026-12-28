@@ -152,7 +152,7 @@ Uploaden en inloggen (en dus een nieuwe link) zijn daarmee niet dicht; rol zo sn
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
 | Iemand zet een ander beeld of een kwaadaardig bestand als portret | Uploaden vereist de uploadsleutel van die pagina. De dienst neemt alleen bytes aan die met `FF D8 FF` (JPEG) beginnen, hooguit 60 kB, en maakt er zelf base64 van. De site gebruikt het alleen als `data:image/jpeg;base64,…` in een `<img>`, na een controle op base64-vorm. De CSP staat `data:` alleen toe voor beelden (`img-src`), niet voor scripts of verbindingen. Een beeld in `<img>` voert geen code uit |
-| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. De site toont deellinks sinds 28 december: het beeld wordt daar een rondje van 56 of 88 px op ons domein. Nu afgedekt door `MAX_PAGES = "1"`: een vreemde kan geen pagina maken. De beheerder kan één pagina blokkeren (zie "Eén pagina blokkeren"); een meldpunt is er nog niet. Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
+| Iemand maakt zelf een pagina, zet er een aanstootgevend beeld als portret op en verspreidt de deellink | Pagina's maken kan iedereen, zonder account. De dienst controleert alleen of het een JPEG is, niet wat erop staat. De site toont deellinks sinds 28 december: het beeld wordt daar een rondje van 56 of 88 px op ons domein. Nu afgedekt door `MAX_PAGES = "1"`: een vreemde kan geen pagina maken. De beheerder kan één pagina blokkeren (zie "Eén pagina blokkeren"); melden gaat via "Report this page". Een JPEG met enorme afmetingen kan het tabblad van wie zo'n deellink opent zwaar belasten; de dienst kijkt niet naar de afmetingen |
 | Kapotte of ontbrekende snapshot achter een deellink | D1 controleert met `json_valid` en `json_type` voor het uitknippen; het antwoord is dan `{"empty": true}`, geen 500 |
 | Een naam van 400.000 tekens of duizenden oorlogen hangt het tabblad van een kijker op | De dienst kapt bij de upload in alles van de snapshot dat hij niet zelf opbouwt elke tekst af op 200 tekens (`MAX_TEXT`) en elke lijst op 500 rijen (`MAX_ROWS`); de blokken die hij wel opbouwt hadden al eigen grenzen. Echte uploads halen 37 tekens en 60 rijen. Niet begrensd: sleutelnamen en het aantal velden van een object, en wat vóór deze uitrol al is opgeslagen (tot de volgende upload) |
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
@@ -393,12 +393,12 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
 - [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
 - [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
-- [ ] Eén pagina kunnen blokkeren. **Harde voorwaarde om `MAX_PAGES` op te hogen.** Gebouwd; af te vinken
-      na migratie `0002_blocked.sql` en uitrol (zie "Eén pagina blokkeren").
-- [ ] Een meldpunt voor misbruik.
-- [ ] Namen en lijsten in de dienst begrenzen (een naam van 400.000 tekens liet het tabblad van een kijker 8
-      seconden hangen). Gebouwd; af te vinken na de uitrol.
-- [ ] De site toont bij 403 op inloggen dat de pagina geblokkeerd is (nu de algemene foutmelding).
+- [x] Eén pagina kunnen blokkeren (zie "Eén pagina blokkeren"). Migratie en uitrol gedaan op 28 december.
+- [x] Een meldpunt voor misbruik: "Report this page" op de kijkersweergave, een openbaar issue op GitHub. Vraagt een
+      GitHub-account; wie dat niet heeft, kan niets melden.
+- [x] Namen en lijsten in de dienst begrenzen (een naam van 400.000 tekens liet het tabblad van een kijker 8
+      seconden hangen). Uitgerold op 28 december.
+- [x] De site toont bij 403 op inloggen dat de pagina geblokkeerd is.
 - [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
       aanvaller kan nu met ongeveer 11 eigen pagina's de database vullen, en met ongeveer 10 de
       schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want

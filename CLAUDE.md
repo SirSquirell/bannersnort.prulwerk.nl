@@ -138,6 +138,9 @@ en per speler `config.json` op hun eigen pc.
   `Visitor.jsx` op `#share=<token>`; de deelroute geeft alleen de laatste stand. Een nieuw onderdeel dat de speler raad geeft of iets bewaart,
   hoort niet bij een kijker: gebruik `visitor` uit `useApp()`. Elk nieuw modveld is via de link openbaar, dus kijk dat na. Werkplaatsen:
   `workshops.js`, één berekening voor kaart, advies en briefing; geen omzetadvies in een opstandige stad.
+- **Blokkeren en melden** (28 december, uitgerold): `pages.blocked` zet de beheerder via D1 (`docs/veiligheid.md`, "Eén pagina blokkeren"; plak
+  nooit een clannaam in een commando). "Report this page" in de kijkersweergave opent een openbaar issue. Tekst in de snapshot hooguit 200
+  tekens en lijsten hooguit 500 rijen (`MAX_TEXT`, `MAX_ROWS`): denk daaraan bij een nieuw modveld met lange tekst.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

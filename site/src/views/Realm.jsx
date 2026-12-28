@@ -893,7 +893,7 @@ function RelationsTable({ snap }) {
         )}
       </Stack>
 
-      {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{T.rel.noMatch}</Empty></Box> : phone ? (
+      {!shown.length ? <Box sx={{ px: 2, pb: 2 }}><Empty>{lords.length ? T.rel.noMatch : T.rel.none}</Empty></Box> : phone ? (
         // Telefoon: geen eigen scrollgebied (dat vangt de duim), maar de eerste acht en een knop. Per 50:
         // 600 regels tegelijk zijn traag.
         <Box sx={{ borderTop: 1, borderColor: 'divider' }}>

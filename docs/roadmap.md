@@ -56,13 +56,13 @@ Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 
 ## Ronde 8: klaar voor de Workshop
 
-1. Eerste keer goed: uitleg op de startpagina, wat je ziet vóór je eerste upload, de vraag in het spel ook
-   in het Nederlands, privacytekst voor de Workshop.
+1. Eerste keer goed: startpagina, inloggen en lege toestand klaar op 28 december. Nog te doen: de vraag in het spel ook in het
+   Nederlands (dan ook stap 2 op de startpagina) en de privacytekst voor de Workshop.
 2. Deellink in de site: klaar op 28 december.
-3. Misbruik: meldpunt, een pagina kunnen blokkeren, tokens intrekken bij uitloggen.
-4. Grenzen: opslag in D1, zip-bom meten, rekentijd opnieuw meten met 0.8.1.
+3. Misbruik: meldpunt en blokkeren van een pagina klaar op 28 december. Nog te doen: tokens intrekken bij uitloggen.
+4. Grenzen: opslag in D1, zip-bom meten, en de rekentijd van een volle upload (28 december: 13 tot 52 ms in productie, het gratis plan staat 10 ms toe; nog niets geweigerd).
 5. Regels van TaleWorlds en Steam nakijken.
-6. `MAX_PAGES` openzetten, als laatste.
+6. `MAX_PAGES` openzetten, als laatste. Dan ook `T.home.notOpen` in `site/src/text.js` leegmaken en de Workshop-link in stap 1 zetten.
 
 ## Wat alleen Mathijs kan
 

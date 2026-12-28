@@ -12,7 +12,7 @@ import Avatar from '@mui/material/Avatar';
 import { useTheme } from '@mui/material/styles';
 import { Emblem } from '../components/Badge.jsx';
 import { displaySx } from '../components/bits.jsx';
-import { ErrorIcon, DoneIcon } from '../components/icons.js';
+import { ErrorIcon, DoneIcon, InfoIcon } from '../components/icons.js';
 import { rgba, imgUrl } from '../theme/index.js';
 import { HAS_API, login, store, ApiError, errorText, messageOf } from '../api.js';
 import { T } from '../text.js';
@@ -96,31 +96,31 @@ export default function Login({ message, notice, onLoggedIn }) {
               <Typography component="h1" id="login-title" sx={displaySx({ fontSize: '2rem', lineHeight: 1.1, mt: 1 })}>{H.title}</Typography>
               <Typography variant="body2" color="text.secondary">{H.tagline}</Typography>
               <Typography variant="body1" sx={{ pt: 1.5 }}>{H.what}</Typography>
+              <Link href="?demo=1" variant="body2" sx={{ fontWeight: 500, '@media (pointer: coarse)': { minHeight: 44, display: 'inline-flex', alignItems: 'center' } }}>{H.viewExample}</Link>
             </Stack>
             {notice ? <Alert severity="success" icon={<DoneIcon fontSize="inherit" />} role="status" sx={{ mb: 2.5 }}>{notice}</Alert> : null}
             <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 500, mb: 0.5 }}>{H.loginHeading}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{H.loginHint}</Typography>
             <Stack spacing={2}>
-              <TextField label={H.pageCode} name="page" value={page} onChange={(e) => setPage(e.target.value)} fullWidth autoFocus={!page}
+              <TextField label={H.pageCode} name="page" value={page} onChange={(e) => setPage(e.target.value)} fullWidth
                 inputProps={{ maxLength: 16, autoComplete: 'username', autoCapitalize: 'characters', spellCheck: 'false' }} />
               <TextField label={H.password} name="password" type="password" value={pass} onChange={(e) => setPass(e.target.value)} fullWidth autoFocus={Boolean(page)}
                 inputProps={{ maxLength: 200, autoComplete: 'current-password' }} />
               {error ? <Alert severity="error" icon={<ErrorIcon fontSize="inherit" />} role="alert">{error}</Alert> : null}
               <Button type="submit" variant="contained" size="large" disableElevation fullWidth disabled={busy} sx={{ py: 1.25 }}>{H.logIn}</Button>
-              <Typography variant="body2" sx={{ textAlign: 'center' }}>
-                <Link href="?demo=1" color="primary">{H.viewExample}</Link>
-              </Typography>
             </Stack>
           </Paper>
 
           <Paper component="section" sx={panel} aria-labelledby="start-title">
             <Heading id="start-title">{H.startHeading}</Heading>
+            {H.notOpen ? <Alert severity="info" icon={<InfoIcon fontSize="inherit" />} sx={{ mb: 2 }}>{H.notOpen}</Alert> : null}
             <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, mb: 3, display: 'grid', gap: 1.5 }}>
-              {H.steps.map((s, i) => (
+              {H.steps.map(([step, more], i) => (
                 <Stack component="li" key={i} direction="row" spacing={1.5} alignItems="flex-start">
                   <Avatar sx={{ width: 26, height: 26, fontSize: '0.8125rem', fontWeight: 500, bgcolor: 'tint.bg', color: 'tint.on', flexShrink: 0 }} aria-hidden="true">{i + 1}</Avatar>
                   <Box sx={{ pt: 0.25, minWidth: 0 }}>
-                    <Typography variant="body2">{s}</Typography>
+                    <Typography variant="body2">{step}</Typography>
+                    {more ? <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.25 }}>{more}</Typography> : null}
                     {i === H.steps.length - 1 ? (
                       <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 0.5 }}>
                         {H.configPathLabel}{' '}

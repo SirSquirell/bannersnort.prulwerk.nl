@@ -357,13 +357,22 @@ export function DemoNote({ visitor }) {
   );
 }
 
-export function Footer() {
+// Vaste titel en vaste vragen: een melding is openbaar, dus er gaat niets van de pagina en geen deeltoken mee.
+const REPORT = 'https://github.com/SirSquirell/bannersnort.prulwerk.nl/issues/new?' + new URLSearchParams(T.shared.issue);
+
+export function Footer({ visitor }) {
   return (
     <Box component="footer" sx={{ mt: 4, pt: 2, borderTop: 1, borderColor: 'divider' }}>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>
         {T.home.readsAlong} <Link href="https://prulwerk.nl/" color="inherit">prulwerk.nl</Link>
       </Typography>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>{T.home.notAffiliated}</Typography>
+      {visitor ? (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, mt: 1 }}>
+          <Link href={REPORT} target="_blank" rel="noopener noreferrer" color="inherit" sx={{ '@media (pointer: coarse)': { minHeight: 44, width: 'fit-content', display: 'flex', alignItems: 'center' } }}>{T.shared.report}</Link>
+          {' '}{T.shared.reportNote}
+        </Typography>
+      ) : null}
     </Box>
   );
 }

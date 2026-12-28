@@ -21,6 +21,7 @@ export {
   ExpandMore as ExpandIcon,
   Check as CheckIcon,
   Close as CloseIcon,
+  InfoOutlined as InfoIcon,
   ArrowBack as BackIcon,
   ArrowForward as ForwardIcon,
   ChevronRight as GoIcon,
