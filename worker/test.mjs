@@ -1557,7 +1557,9 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   const block = (on) => sqlite.prepare('UPDATE pages SET blocked = ? WHERE id = ?').run(on, P);
   const changes = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
   const MESSAGE = { error: 'This page has been blocked by the service owner.' };
-  const refused = async (res, why) => { const r2 = await res; assert.deepEqual([r2.status, r2.data], [403, MESSAGE], why); };
+  const refused = async (res, why, extra) => { const r2 = await res; assert.deepEqual([r2.status, r2.data], [403, { ...MESSAGE, ...extra }], why); };
+  // code staat alleen op de upload van de mod; inloggen en portret blijven zoals ze waren
+  const CODE = { code: 'blocked' };
 
   assert.equal((await send()).status, 200);
   assert.equal(row().blocked, 0);
@@ -1571,11 +1573,11 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   const before = changes();
   r = await call('GET', `/v1/shared/${link}/state`);
   assert.equal(r.status, 404, 'deellink dicht');
-  await refused(send(), 'upload');
+  await refused(send(), 'upload', CODE);
   await refused(portrait(), 'portret');
   await refused(login(), 'inloggen');
   assert.equal(changes(), before, 'geweigerd schrijft niets');
-  assert.equal((await send('F'.repeat(40))).data.error, 'uploadsleutel hoort niet bij deze pagina', 'een vreemde hoort niets over de blokkade');
+  assert.deepEqual((await send('F'.repeat(40))).data, { error: 'uploadsleutel hoort niet bij deze pagina', code: 'key' }, 'een vreemde hoort niets over de blokkade');
   assert.equal((await login('fout-wachtwoord')).status, 401);
   block(0);
   assert.equal((await call('GET', `/v1/shared/${link}/state`)).status, 200, 'vrijgeven herstelt de link');
@@ -1588,7 +1590,7 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.deepEqual([left.blocked, left.notes, left.portrait, left.share_hash, left.latest_session, left.view_hash], [1, '', null, null, null, '']);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(P).c, 0);
   assert.equal((await call('GET', '/v1/state', { auth: tok })).status, 401, 'token dood na wissen');
-  await refused(send(), 'opnieuw uploaden met dezelfde paginacode');
+  await refused(send(), 'opnieuw uploaden met dezelfde paginacode', CODE);
   assert.equal((await send('F'.repeat(40))).status, 403, 'een andere sleutel neemt de code niet over');
   assert.equal((await login()).status, 401);
   block(0);
@@ -1835,6 +1837,9 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
   const p1 = (o = {}, name = 'lords-a') => part('PART-C-0001', name, a1, { ...q, ...o });
   before = changes();
+  const WRONG = { error: 'uploadsleutel hoort niet bij deze pagina', code: 'key' };
+  assert.deepEqual((await p1({ key: 'F'.repeat(40) })).data, WRONG);
+  assert.deepEqual((await p1({ page: 'QQQQQQQQQQQQQQQ2' })).data, WRONG, 'onbekende pagina: zelfde antwoord');
   assert.equal((await p1({ key: 'F'.repeat(40) })).status, 403);
   assert.equal((await p1({ key: K2 })).status, 403, 'sleutel van een andere pagina');
   assert.equal((await p1({ key: 'kort' })).status, 401);
@@ -1846,7 +1851,8 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   sqlite.prepare('UPDATE pages SET blocked = 1 WHERE id = ?').run(P);
   before = changes();
   r = await p1();
-  assert.deepEqual([r.status, r.data.error], [403, 'This page has been blocked by the service owner.']);
+  assert.deepEqual([r.status, r.data], [403, { error: 'This page has been blocked by the service owner.', code: 'blocked' }]);
+  assert.deepEqual((await p1({ key: 'F'.repeat(40) })).data, WRONG, 'een vreemde hoort niets over de blokkade');
   sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
   env.PAUSED = '1';
   assert.equal((await p1()).status, 503);
@@ -1901,6 +1907,31 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.equal(r.status, 429);
   assert.equal(data('PART-C-0001').staged, undefined);
   sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+
+  // --- een late weigering sluit een nieuwere kern niet af
+  for (const sent of [['lords-a'], []]) {
+    await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+    // de oude kern is van eerder: twee kernen in dezelfde seconde kan niet door de rem van 25 s
+    sqlite.prepare('UPDATE pages SET last_upload_at = last_upload_at - 100 WHERE id = ?').run(P);
+    for (const name of sent) assert.equal((await part('PART-C-0001', name, a1, q)).status, 200);
+    const name = ORDER[sent.length];
+    const prep2 = DB.prepare;
+    let done = false;
+    DB.prepare = (sql) => {
+      const stmt2 = prep2(sql);
+      if (done || !sql.startsWith("UPDATE sessions SET data = json_set(data, '$.parts'")) return stmt2;
+      done = true;
+      return { ...stmt2, bind: (...args) => { const s2 = stmt2.bind(...args); return { ...s2, run: async () => {
+        // terwijl de weigering onderweg is: een nieuwe kern, met haar eerste deel
+        await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+        assert.equal((await part('PART-C-0001', 'lords-a', a1, q)).status, 200);
+        return s2.run();
+      } }; } };
+    };
+    try { r = await part('PART-C-0001', name, null, { ...q, body: '{kapot' }); } finally { DB.prepare = prep2; }
+    assert.deepEqual([r.status, done], [400, true]);
+    assert.equal((await part('PART-C-0001', 'lords-b', a1, q)).status, 200, `de nieuwe kern loopt door (${name})`);
+  }
 
   // --- wat er tussen de controle en het schrijven van world-b kan gebeuren
   const fresh = async () => {
@@ -2199,6 +2230,7 @@ env.PAUSED = '0';
   const rows = limitRows();
   r = await call('POST', '/v1/ingest', fresh('AB'));
   assert.equal(r.status, 403, 'nieuwe pagina boven MAX_PAGES geweigerd');
+  assert.deepEqual(r.data, { error: 'nieuwe pagina\'s staan nog dicht', code: 'full' });
   assert.equal(count(), before, 'geen pagina aangemaakt');
   assert.equal(limitRows(), rows, 'geweigerd verbruikt geen rem-teller');
   forgetThrottle();

@@ -84,7 +84,7 @@ export default {
       return res;
     } catch (e) {
       const safe = { ...cors, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-      if (e instanceof HttpError) return json({ error: e.message }, e.status, { ...safe, ...e.headers });
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.code && { code: e.code }) }, e.status, { ...safe, ...e.headers });
       console.error(e && e.stack ? e.stack : e);
       return json({ error: 'interne fout' }, 500, safe);
     }
@@ -167,7 +167,7 @@ async function ingest(request, env) {
     const maxPages = /^[0-9]{1,9}$/.test(String(env.MAX_PAGES ?? '').trim()) ? Number(String(env.MAX_PAGES).trim()) : 0;
     if (maxPages > 0) {
       const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first();
-      if (n >= maxPages) throw new HttpError(403, 'nieuwe pagina\'s staan nog dicht');
+      if (n >= maxPages) throw new HttpError(403, 'nieuwe pagina\'s staan nog dicht', {}, 'full');
     }
     const ip = await ipKey(request, env);
     await hit(env, `np:${ip}`, NEW_PAGES_PER_IP_PER_DAY, 86400, 'te veel nieuwe pagina\'s vanaf dit adres');
@@ -177,9 +177,9 @@ async function ingest(request, env) {
     ).bind(pageId, uploadHash, body.viewHash, now).run();
     page = { id: pageId, upload_hash: uploadHash, view_hash: body.viewHash, last_upload_at: 0 };
   } else if (!safeEqual(page.upload_hash, uploadHash)) {
-    throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+    throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina', {}, 'key');
   }
-  if (page.blocked) throw new HttpError(403, BLOCKED);
+  if (page.blocked) throw new HttpError(403, BLOCKED, {}, 'blocked');
 
   const wait = page.last_upload_at + MIN_UPLOAD_INTERVAL - now;
   if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
@@ -268,8 +268,8 @@ async function ingestPart(request, env, url) {
 
   const uploadHash = await sha256(key);
   const page = await env.DB.prepare('SELECT upload_hash, last_upload_at, latest_session, blocked FROM pages WHERE id = ?').bind(pageId).first();
-  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
-  if (page.blocked) throw new HttpError(403, BLOCKED);
+  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina', {}, 'key');
+  if (page.blocked) throw new HttpError(403, BLOCKED, {}, 'blocked');
   const row = page.latest_session === sessionId ? await env.DB.prepare(
     "SELECT json_extract(summary, '$.campaignId') AS cid, json_extract(data, '$.parts') AS parts FROM sessions WHERE page_id = ? AND id = ?"
   ).bind(pageId, sessionId).first() : null;
@@ -286,9 +286,10 @@ async function ingestPart(request, env, url) {
     // Een geweigerde body kostte al het dure werk. Dan is deze kern op: elk volgend deel stopt bij de 429,
     // voor het lezen. Kost 1 geschreven rij, alleen als er iets mis is.
     if (e instanceof HttpError) {
-      const refused = `${page.last_upload_at}:${PART_REFUSED}`;     // gelijktijdige weigeringen schrijven niets meer
-      await env.DB.prepare("UPDATE sessions SET data = json_set(data, '$.parts', ?) WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') != ?")
-        .bind(refused, pageId, sessionId, refused).run();
+      // Alleen als data.parts nog is wat hierboven gelezen werd: een late weigering sluit zo geen nieuwere kern
+      // af, en van gelijktijdige weigeringen schrijft alleen de eerste.
+      await env.DB.prepare("UPDATE sessions SET data = json_set(data, '$.parts', ?) WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') = ?")
+        .bind(`${page.last_upload_at}:${PART_REFUSED}`, pageId, sessionId, row.parts || '').run();
     }
     throw e;
   }
@@ -1375,8 +1376,9 @@ async function ipKey(request, env) {
 // ---------------------------------------------------------------- hulp
 
 class HttpError extends Error {
-  constructor(status, message, headers = {}) {
+  constructor(status, message, headers = {}, code) {
     super(message);
+    this.code = code;
     this.status = status;
     this.headers = headers;
   }
