@@ -23,6 +23,8 @@ import WelcomeBack from '../components/WelcomeBack.jsx';
 import { NextSteps } from '../components/Advice.jsx';
 import Sections from '../components/Sections.jsx';
 import ShowAll from '../components/ShowAll.jsx';
+import { troopsView } from '../troops.js';
+import { TroopKinds, Upgrades } from '../components/Troops.jsx';
 import DetailDialog, { latestOf } from '../components/DetailDialog.jsx';
 import { MemberDialog } from '../components/Members.jsx';
 import FiefExplain from '../components/FiefExplain.jsx';
@@ -546,26 +548,29 @@ function PartyCard({ snap }) {
   const theme = useTheme();
   const p = obj(snap.party);
   const [showRoster, setShowRoster] = useState(false);
+  const { visitor } = useApp();
+  const made = troopsView(snap);
   const roster = arr(p.roster);
   const army = str(p.army) || str(obj(p.army).name);
   return (
     <SectionCard title={T.party.heading} subheader={where(p)} titleId="card-party" sx={TOUCH}>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-        <KV title={T.party.troops} rows={[
-          [T.party.total, n(p.troops) + (isNum(p.sizeLimit) ? ' / ' + n(p.sizeLimit) : '')],
-          [T.party.healthy, n(p.healthy)],
-          [T.party.wounded, n(p.wounded), p.wounded ? 'warn' : null],
-          [T.party.prisoners, n(p.prisoners)],
-        ]} />
+        <Box sx={{ display: 'grid', gap: 2, alignContent: 'start' }}>
+          <KV title={T.party.troops} rows={[
+            [T.party.total, n(p.troops) + (isNum(p.sizeLimit) ? ' / ' + n(p.sizeLimit) : ''), null, p.wounded > 0 ? T.party.woundedN(n(p.wounded)) : null],
+            [T.party.prisoners, n(p.prisoners)],
+          ]} />
+          {made ? <TroopKinds v={made} troops={isNum(p.troops) ? p.troops : null} /> : null}
+        </Box>
         <KV title={T.party.supplies} rows={[
-          [T.party.food, n(p.food, 1), null, isNum(p.foodChange) ? T.party.perDay(signed(p.foodChange, 1)) : null],
-          [T.party.foodDays, n(p.foodDays), tone(p.foodDays, 4, 8)],
+          [T.party.food, n(p.food, 1), tone(p.foodDays, 4, 8), [isNum(p.foodChange) ? T.party.perDay(signed(p.foodChange, 1)) : null, isNum(p.foodDays) ? T.party.foodDays(plural(p.foodDays, 'day')) : null].filter(Boolean).join(', ') || null],
           [T.party.morale, n(p.morale, 1), tone(p.morale, 30, 50)],
           isNum(p.wage) ? [T.party.wages, n(p.wage)] : null,
           isNum(p.speed) ? [T.party.speed, n(p.speed, 1)] : null,
           army ? [T.party.army, army] : null,
         ]} />
       </Box>
+      {made && !visitor ? <Upgrades v={made} /> : null}
       {roster.length ? (
         <Box sx={{ mt: 2 }}>
           <SmallButton onClick={() => setShowRoster((v) => !v)} aria-expanded={showRoster} aria-controls="party-roster">

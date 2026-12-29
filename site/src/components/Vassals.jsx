@@ -168,7 +168,7 @@ export default function VassalsCard({ v, snap }) {
       ) : null}
       {phone ? (
         <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
-          <ShowAll items={v.vassals} label={V().heading}>{line}</ShowAll>
+          <ShowAll items={v.vassals} first={5} label={V().heading}>{line}</ShowAll>
           {v.mercs.length ? (
             <Box component="section" aria-label={V().mercs}>
               <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><MercHead mercs={v.mercs} /></Box>

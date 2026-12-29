@@ -1408,3 +1408,31 @@ minuten ouder zijn (ook voor de kaart). De briefing kent `roster[].upgrades` en 
 - De duur van vrede stuurt de mod alleen bij lopende tribuut; anders staat er niets.
 - Een rijk uit een mod staat er met zijn naam; zonder sterkte een streepje, en dan geen "met geen enkel rijk". Zonder naam telt het als "unknown".
 - Vijanden uit kleine clans zonder rijk en bondgenootschappen zitten niet in de data.
+
+## Ronde 11, je party en je mensen (29 december)
+
+**Samenstelling van je party** (`site/src/troops.js`, `components/Troops.jsx`), in de bestaande kaart op Now > Party.
+- Infanterie, schutters, ruiters en ruiters met boog volgen uit `mounted` en `ranged`, elk met tiers en gewonden. Ontbreken beide velden, dan staat er
+  "Kind unknown".
+- "Ready to upgrade" (mod 0.10.0): per troep hoeveel man genoeg ervaring heeft, het goud per man, het paard en de perk die ontbreekt. Bij twee doelen telt
+  het hoogste aantal, nooit de som. Hoeveel er met de paarden echt kan, rekent de site niet uit: `itemHave` is van de hele party.
+- Is de roster vol (60 regels, vanaf 0.10.0 120), dan zegt de kaart dat hij niet compleet is. Anders is het verschil met het totaal het aantal helden.
+- Zonder `upgrades` staat er niets over upgrades, ook geen melding. Een kijker ziet de samenstelling, niet de upgrades.
+
+**Wie leer je wat** (`closestRoles` in `companions.js`), bij de details van een lid op Clan > People.
+- Per lid één rol: hij staat in de top 3 van Roles en zit minder dan 50 (`CLEARLY`) achter de beste. Getoond: de skill, het verschil en de focus.
+- Heeft hij focus te verdelen, dan gaat een rolskill met minder dan 5 focus voor, en staat in de lijst "focus for Medicine".
+- Meer kan niet eerlijk: de waarde van attributen, welke perks open staan en hoe snel iemand leert staan niet in de data. Dus geen advies over
+  attributen of perks, alleen de aantallen die er al stonden. Daarvoor is een nieuw modveld nodig.
+- In de echte upload krijgen 3 van de 12 leden een rol: de speler zelf is in bijna alles veel verder dan de rest.
+
+**Minder scrollen op de telefoon**
+- Captive lords: geen kop per plek meer, de plek staat op de regel. Eigen clan vooraan, dan drie anderen, de rest achter "Show all". Het rijk van wie ze
+  vasthoudt staat alleen nog bij je eigen clan.
+- Policies: de hele rij opent de tekst uit het spel, in plaats van een eigen knop per rij. De prijs staat er één keer. Vijf per lijst op de telefoon.
+- Clans: Clans to invite 3 per groep, Your vassals 5 en Clans outside your kingdom 4.
+
+**Aannames, per speler**
+- Geen party of alleen helden: de samenstelling valt weg. Een clan zonder metgezellen: alleen jezelf, als er nog focus bij kan.
+- Troepen uit mods en vertaalde namen: soort en tier komen uit velden, skills uit hun id. Een skill uit een mod telt niet voor een rol.
+- Een skill kan hooguit 5 focus hebben (`FOCUS_MAX`), zoals de site dat al tekende. Een mod met een andere grens klopt dan niet.

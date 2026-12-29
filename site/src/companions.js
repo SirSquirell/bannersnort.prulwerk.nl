@@ -104,16 +104,15 @@ function focusMap(m) {
 // Sorteert op de eerste skill (hoog eerst), dan de tweede, dan de volgorde uit de data.
 // Wie de eerste skill niet heeft staan, telt niet mee: de mod stuurt soms alleen de hoogste skills,
 // dus een ontbrekende waarde is onbekend en geen nul.
-function rank(pool, ids, top) {
+function ranked(pool, ids, top) {
   const k0 = norm(ids[0]);
   return pool
-    .map((p, i) => ({ ...p, i }))
     .filter((p) => p.map.has(k0))
-    .map((p) => ({ c: candidate(p.x, p.map, ids, p.focus, p.source), i: p.i }))
+    .map((p, i) => ({ p, c: candidate(p.x, p.map, ids, p.focus, p.source), i }))
     .sort((a, b) => b.c.value - a.c.value || (isNum(b.c.second) ? b.c.second : -1) - (isNum(a.c.second) ? a.c.second : -1) || a.i - b.i)
-    .slice(0, top)
-    .map((e) => e.c);
+    .slice(0, top);
 }
+const rank = (pool, ids, top) => ranked(pool, ids, top).map((e) => e.c);
 
 function clanPool(snap, filter) {
   return arr(snap.members)
@@ -140,6 +139,32 @@ export function roleView(snap) {
     skills: r.skills.map((id) => skillLabel(snap, id)),
     clan: rank(clan, r.skills, TOP),
     wanderers: rank(wand, r.skills, TOP),
+  }));
+}
+
+// Per clanlid de rol waar hij het dichtst bij zit, voor Clan > People: Map van lid naar { key, skill, value, best, behind, focus, room }. Dezelfde top 3
+// als Roles, en alleen wie minder dan CLEARLY achter de beste zit. Wie niets meer mist (de beste, met alle focus) staat er niet in.
+// Met focus te verdelen gaat een skill waar nog focus bij kan voor; daarna het kleinste verschil, dan de hoogste waarde.
+// Verder gaat het advies niet: de waarde van de attributen, wat een perk doet en hoe snel iemand leert staan niet in de data.
+export const FOCUS_MAX = 5;
+export function closestRoles(snap) {
+  const pool = clanPool(snap, () => true);
+  const all = new Map();
+  ROLE_SKILLS.forEach((r) => {
+    const list = ranked(pool, r.skills, TOP);
+    list.forEach(({ p, c }) => {
+      const behind = list[0].c.value - c.value;
+      const focus = p.focus ? c.focus || 0 : null;
+      const room = focus === null ? null : Math.max(0, FOCUS_MAX - focus);
+      if (behind >= CLEARLY || (!behind && !room) || p.x.state === 'Dead') return;
+      const best = c === list[0].c ? null : list[0].c.name;
+      if (!all.has(p.x)) all.set(p.x, []);
+      all.get(p.x).push({ key: r.key, skill: skillLabel(snap, r.skills[0]), value: c.value, best, behind, focus, room });
+    });
+  });
+  return new Map([...all].map(([m, list]) => {
+    const fits = (o) => Boolean(plot(m.unspentFocus) && m.unspentFocus >= 1 && o.room);
+    return [m, list.sort((a, b) => fits(b) - fits(a) || a.behind - b.behind || b.value - a.value)[0]];
   }));
 }
 

@@ -900,7 +900,8 @@
       "count": 18,
       "wounded": 3,
       "mounted": true,
-      "ranged": false
+      "ranged": false,
+      "upgrades": []
      },
      {
       "name": "Imperial Legionary",
@@ -908,7 +909,8 @@
       "count": 34,
       "wounded": 5,
       "mounted": false,
-      "ranged": false
+      "ranged": false,
+      "upgrades": []
      },
      {
       "name": "Imperial Palatine Guard",
@@ -916,7 +918,8 @@
       "count": 22,
       "wounded": 2,
       "mounted": false,
-      "ranged": true
+      "ranged": true,
+      "upgrades": []
      },
      {
       "name": "Imperial Trained Infantryman",
@@ -924,15 +927,35 @@
       "count": 27,
       "wounded": 4,
       "mounted": false,
-      "ranged": false
+      "ranged": false,
+      "upgrades": [{ "name": "Imperial Veteran Infantryman", "ready": 9, "gold": 120 }]
+     },
+     {
+      "name": "Imperial Vigla Recruit",
+      "tier": 2,
+      "count": 3,
+      "wounded": 0,
+      "mounted": false,
+      "ranged": false,
+      "upgrades": [{ "name": "Imperial Equite", "ready": 3, "gold": 60, "item": "Horse", "itemHave": 2 }]
      },
      {
       "name": "Imperial Recruit",
       "tier": 1,
-      "count": 12,
+      "count": 8,
       "wounded": 0,
       "mounted": false,
-      "ranged": false
+      "ranged": false,
+      "upgrades": [{ "name": "Imperial Infantryman", "ready": 5, "gold": 25 }, { "name": "Imperial Archer", "ready": 5, "gold": 25 }]
+     },
+     {
+      "name": "Looter",
+      "tier": 1,
+      "count": 1,
+      "wounded": 0,
+      "mounted": false,
+      "ranged": false,
+      "upgrades": [{ "name": "Imperial Recruit", "ready": 1, "gold": 10, "perk": "Veteran’s Respect", "perkMissing": true }]
      }
     ]
    },

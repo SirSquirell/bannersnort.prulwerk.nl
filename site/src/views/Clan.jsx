@@ -14,14 +14,17 @@ import { T } from '../text.js';
 import { arr } from '../format.js';
 import { CLAN_PARTS } from '../parts.js';
 import { peopleView } from '../people.js';
+import { closestRoles } from '../companions.js';
 
 export default function Clan({ mobile }) {
-  const { snap } = useApp();
+  const { snap, visitor } = useApp();
   // Vanaf 1400 pixels staan de details van een lid op People naast de lijst; verder in een dialoog.
   const wide = useMediaQuery(WIDE_UP, { noSsr: true });
   const [member, setMember] = useState(null);
   const P = T.clan.parts;
-  const people = peopleView(snap);
+  // Wat iemand het best kan leren is raad, dus niet voor een kijker.
+  const roles = visitor ? null : closestRoles(snap);
+  const people = peopleView(snap).map((r) => ({ ...r, role: roles && roles.get(r.m) }));
   const part = (key, content) => (CLAN_PARTS[key](snap) ? { key, label: P[key], content } : null);
   return (
     <>

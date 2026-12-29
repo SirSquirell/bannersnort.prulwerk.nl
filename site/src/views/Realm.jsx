@@ -261,47 +261,47 @@ const scoreColor = (s) => (s > 0 ? 'success' : s < 0 ? 'error' : 'default');
 
 function ScoreChip({ rating }) {
   const label = rating ? T.policy.score[String(rating.score)] || T.policy.score[0] : T.policy.unrated;
-  return <Chip size="small" variant="outlined" color={rating ? scoreColor(rating.score) : 'default'} label={label} sx={{ flexShrink: 0 }} />;
+  return <Chip size="small" variant="outlined" color={rating ? scoreColor(rating.score) : 'default'} label={label} component="span" sx={{ flexShrink: 0 }} />;
 }
 
-function PolicyRow({ p, first, right }) {
+// Eén rij is één knop: hij opent de tekst uit het spel. Zonder die tekst (oude mod) een gewone rij.
+function PolicyRow({ p, first }) {
   const [open, setOpen] = useState(false);
   const id = useId(); // geen id uit de data in het DOM
+  const why = p.rating ? p.rating.why : p.showChip ? T.policy.unratedWhy : null;
+  const body = (
+    <Box component="span" sx={{ display: 'block', flex: 1, minWidth: 0 }}>
+      <Box component="span" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.5 }}>
+        <Typography component="span" variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{p.name}</Typography>
+        {p.showChip ? <ScoreChip rating={p.rating} /> : null}
+      </Box>
+      {why ? <Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere', mt: 0.25 }}>{why}</Typography> : null}
+    </Box>
+  );
+  const row = { width: '100%', minHeight: 44, display: 'flex', alignItems: 'center', gap: 1, py: 1, textAlign: 'left' };
+  if (!p.effects.length) return <Box sx={{ ...row, borderTop: first ? 0 : 1, borderColor: 'divider' }}>{body}</Box>;
   return (
-    <Box sx={{ py: 1.25, borderTop: first ? 0 : 1, borderColor: 'divider' }}>
-      <Stack direction="row" alignItems="flex-start" spacing={1.5}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{p.name}</Typography>
-            {p.showChip ? <ScoreChip rating={p.rating} /> : null}
-          </Stack>
-          <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere', mt: 0.25 }}>
-            {p.rating ? p.rating.why : p.showChip ? T.policy.unratedWhy : null}
-          </Typography>
+    <Box sx={{ borderTop: first ? 0 : 1, borderColor: 'divider' }}>
+      <ButtonBase onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={id} sx={(t) => ({
+        ...row, '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: `2px solid ${t.palette.primary.main}`, outlineOffset: -2 },
+      })}>
+        {body}
+        <ExpandIcon sx={{ fontSize: 20, flexShrink: 0, color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true" />
+      </ButtonBase>
+      <Collapse in={open} id={id} timeout={0}>
+        <Box component="ul" sx={{ m: 0, pb: 1, pl: 2.5 }}>
+          {p.effects.map((e, i) => <Typography component="li" variant="caption" key={i} sx={{ overflowWrap: 'anywhere' }}>{e}</Typography>)}
         </Box>
-        {right || null}
-      </Stack>
-      {p.effects.length ? (
-        <>
-          <Button size="small" color="inherit" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={id}
-            endIcon={<ExpandIcon sx={{ transform: open ? 'rotate(180deg)' : 'none' }} />}
-            sx={{ mt: 0.5, ml: -1, color: 'text.secondary', '@media (pointer: coarse)': { minHeight: 44 } }}>
-            {open ? T.policy.hideText : T.policy.gameText}
-          </Button>
-          <Collapse in={open} id={id} timeout={0}>
-            <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
-              {p.effects.map((e, i) => <Typography component="li" variant="caption" key={i} sx={{ overflowWrap: 'anywhere' }}>{e}</Typography>)}
-            </Box>
-          </Collapse>
-        </>
-      ) : null}
+      </Collapse>
     </Box>
   );
 }
 
 // Of er iets over beleid te tonen is: met oordeel (policyInfo), of van een oude mod alleen de namen.
-// Wat geldt en wat de site aanraadt (policyView), vanaf lg naast elkaar en elk met de eerste acht.
+// Wat geldt en wat de site aanraadt (policyView), vanaf lg naast elkaar en elk met de eerste acht (telefoon: vijf).
 function PoliciesCard({ snap }) {
+  const phone = useMediaQuery(useTheme().breakpoints.down('sm'), { noSsr: true });
+  const first = phone ? 5 : 8;
   const pv = policyView(snap);
   const policies = strs(snap.policies);
   // Oude mod: alleen namen.
@@ -315,18 +315,9 @@ function PoliciesCard({ snap }) {
   const rated = pv.role !== 'none';
   const voter = pv.role === 'ruler' || pv.role === 'vassal';
   const inf = influenceInfo(snap);
-  const costBox = (
-    isNum(inf.cost) ? (
-      <Box sx={{ textAlign: 'right', flexShrink: 0, maxWidth: '45%' }}>
-        <Typography variant="caption" component="div" sx={NUM}>{isNum(inf.have) ? T.policy.cost(n(inf.cost), n(inf.have)) : T.policy.costOnly(n(inf.cost))}</Typography>
-        {isNum(inf.have) ? (
-          <Typography variant="caption" component="div" sx={{ ...NUM, fontWeight: 500, color: inf.have >= inf.cost ? 'success.main' : 'warning.main' }}>
-            {inf.have >= inf.cost ? T.policy.enough : T.policy.short(n(inf.cost - inf.have))}
-          </Typography>
-        ) : null}
-      </Box>
-    ) : null
-  );
+  // Elk voorstel kost evenveel, dus dat staat er één keer.
+  const cost = !isNum(inf.cost) ? null : isNum(inf.have) ? T.policy.cost(n(inf.cost), n(inf.have)) : T.policy.costOnly(n(inf.cost));
+  const short_ = cost && isNum(inf.have) && inf.have < inf.cost ? T.policy.short(n(inf.cost - inf.have)) : null;
   return (
     <SectionCard title={T.realm.policies} subheader={rated ? T.policy.sub(T.policy.roles[pv.role]) : null} titleId="card-policies">
       {!rated ? <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{T.policy.noRole}</Typography> : null}
@@ -334,7 +325,7 @@ function PoliciesCard({ snap }) {
         <Box>
           <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.policy.active}</Typography>
           {pv.active.length ? (
-            <ShowAll items={pv.active} label={T.policy.active} px={0}>
+            <ShowAll items={pv.active} first={first} label={T.policy.active} px={0}>
               {(p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: rated }} first={i === 0} />}
             </ShowAll>
           ) : <Empty>{T.policy.noActive}</Empty>}
@@ -342,9 +333,12 @@ function PoliciesCard({ snap }) {
         {rated ? (
           <Box>
             <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: 'block' }}>{T.policy.worth}</Typography>
+            {voter && pv.worth.length && cost ? (
+              <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0, ...NUM }}>{cost}{short_ ? <Box component="span" sx={{ color: 'warning.main', fontWeight: 500 }}>{`, ${short_}`}</Box> : null}.</Typography>
+            ) : null}
             {!voter ? <Empty>{T.policy.mercNote}</Empty> : pv.worth.length ? (
-              <ShowAll items={pv.worth} label={T.policy.worth} px={0}>
-                {(p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: true }} first={i === 0} right={costBox} />}
+              <ShowAll items={pv.worth} first={first} label={T.policy.worth} px={0}>
+                {(p, i) => <PolicyRow key={p.id || p.name} p={{ ...p, showChip: true }} first={i === 0} />}
               </ShowAll>
             ) : <Empty>{T.policy.worthNone}</Empty>}
           </Box>
@@ -840,6 +834,7 @@ const rulerTone = (v, fallback) => (isNum(v) && v < 0 ? 'warning.main' : fallbac
 
 const POLITICS_FIRST = 4; // per groep: vier groepen onder elkaar worden anders te hoog
 const RECRUIT_FIRST = 5; // per groep: met drie groepen en de tour eronder bleef acht te hoog
+const RECRUIT_PHONE = 3; // een rij is daar bijna honderd pixels hoog
 
 const clanSub = (c, ruling) => [str(c.leader), c.name === ruling ? T.politics.rulingClan : null, yes(c.isMercenary) ? T.politics.mercenary : null].filter(Boolean).join(' · ');
 // Karaktertrekken van de leider, kort; gevonden op naam in relations.lords (world.clans heeft alleen de naam).
@@ -1053,7 +1048,7 @@ function RecruitCard({ snap }) {
           {r.groups.map((g) => (
             <Box key={g.key} component="section" aria-label={R.groups[g.key]}>
               <Box sx={{ px: 2, pt: 1.5, pb: 0.75, borderTop: 1, borderColor: 'divider' }}><RecruitGroupHead g={g} /></Box>
-              <ShowAll items={g.clans} first={RECRUIT_FIRST} label={R.groups[g.key]}>
+              <ShowAll items={g.clans} first={RECRUIT_PHONE} min={RECRUIT_PHONE} label={R.groups[g.key]}>
                 {(c, i) => <RecruitLine key={i} c={c} vassal={g.key === 'vassals'} limits={limits} traits={traits(c)} />}
               </ShowAll>
             </Box>
@@ -1204,9 +1199,9 @@ function ClansCard({ snap, skipOwn }) {
 
   return (
     <SectionCard title={title} subheader={T.rel.clansSub} noPad titleId="card-clans">
-      {/* Op de telefoon geen eigen scrollgebied, maar de eerste acht en een knop. */}
+      {/* Op de telefoon geen eigen scrollgebied, maar de eerste vier en een knop. */}
       <Box sx={phone ? undefined : { maxHeight: '70vh', overflowY: 'auto', pb: 1 }}>
-        <ShowAll items={list} first={phone ? 8 : Infinity} label={title}>
+        <ShowAll items={list} first={phone ? 4 : Infinity} label={title}>
           {({ c, key, head }, i) => (
             <Box key={i}>
               {head ? <KingdomHead id={key} k={kOf(key)} mine={Boolean(key) && key === myKid} /> : null}
