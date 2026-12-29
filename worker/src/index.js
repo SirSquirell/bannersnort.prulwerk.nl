@@ -558,6 +558,7 @@ function cleanSnapshot(snap) {
   }
   if (snap.party !== undefined) snap.party = cleanParty(snap.party);
   if (snap.fiefs !== undefined) snap.fiefs = cleanFiefs(snap.fiefs);
+  if (Array.isArray(snap.quests)) for (const q of snap.quests) if (isObj(q)) dropOutside(q, QUEST_RANGES);
   // Deze lijsten blijven verder zoals ze kwamen; de grens staat er tegen rekentijd op foute rijen.
   if (snap.members !== undefined) snap.members = capRows(snap.members, MAX_MEMBERS);
   if (snap.caravans !== undefined) snap.caravans = capRows(snap.caravans, MAX_CARAVANS);
@@ -586,6 +587,23 @@ function cleanSnapshot(snap) {
   return { ...snap, clan };
 }
 
+// Getallen die een speler letterlijk te zien krijgt en waar het spel een uiterste (int.MinValue, int.MaxValue,
+// CampaignTime.Never) kan geven: buiten het bereik valt het veld weg. Ruim genomen; 10.000 speldagen is ruim
+// 100 speljaren. Iets anders dan een getal blijft staan: de site toont dat niet als getal.
+const MAX_GAME_DAYS = 10000;
+const FOOD_RANGES = { food: [0, 1e6], foodChange: [-1e5, 1e5] };
+const PARTY_RANGES = { ...FOOD_RANGES, foodDays: [0, 1000] };
+const QUEST_RANGES = { daysLeft: [-1, MAX_GAME_DAYS] };      // net verlopen mag nog
+const WAR_RANGES = { days: [0, MAX_GAME_DAYS], peaceDays: [0, MAX_GAME_DAYS], tributeDaysLeft: [0, MAX_GAME_DAYS],
+  tributeTheyPay: [0, 1e7], tributeWePay: [0, 1e7] };
+
+function dropOutside(row, ranges) {
+  for (const f in ranges) {
+    const v = row[f];
+    if (typeof v === 'number' && !(v >= ranges[f][0] && v <= ranges[f][1])) delete row[f];
+  }
+}
+
 // Het blok party blijft zoals het kwam (oude velden als roster blijven werken); alleen de velden voor de
 // handelsroute worden gecontroleerd. Een veld dat niet past valt weg.
 const MAX_CARGO = 40;
@@ -595,6 +613,7 @@ const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 function cleanParty(p) {
   if (!isObj(p)) return undefined;
   const out = { ...p };
+  dropOutside(out, PARTY_RANGES);
   if (finite(out.capacity) && out.capacity >= 0) out.capacity = Math.round(out.capacity); else delete out.capacity;
   if (finite(out.weight) && out.weight >= 0) out.weight = roundTo(out.weight, 1); else delete out.weight;
   for (const f of ['x', 'y']) {
@@ -658,6 +677,7 @@ function cleanFiefs(list) {
   return list.slice(0, MAX_FIEFS).map((f) => {
     if (!isObj(f)) return f;
     cleanFiefMoney(f);
+    dropOutside(f, FOOD_RANGES);
     if (f.explain === undefined) return f;
     const out = { ...f };
     const ex = cleanExplain(f.explain);
@@ -1072,6 +1092,7 @@ function cleanWarStatus(list) {
   if (!Array.isArray(list)) return undefined;
   return list.slice(0, MAX_WAR_STATUS).filter(isObj).map((x) => {
     const out = pick(x, F_WAR);
+    dropOutside(out, WAR_RANGES);
     for (const f of Object.keys(F_WAR)) {
       if (out[f] !== undefined && F_WAR[f] === NN) out[f] = WAR_DECIMAL_FIELDS.includes(f) ? roundTo(out[f], 1) : Math.round(out[f]);
     }

@@ -2030,6 +2030,43 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.deepEqual(out.party.roster, [null, 'x', { name: 'oud' }], 'oudere mods: ongemoeid');
 }
 
+// --- uitersten uit het spel (int.MinValue, int.MaxValue, nooit) komen niet in beeld
+{
+  const P = 'BBBBBBBBBBBBBBB7', K = 'U'.repeat(40), vh = viewHash(P, PASS);
+  const stored = async (snapshot, raw = (t) => t) => {
+    sqlite.prepare('UPDATE pages SET last_upload_at = last_upload_at - 60 WHERE id = ?').run(P);
+    const res = await call('POST', '/v1/ingest', { auth: K, body: raw(JSON.stringify(upload({ page: P, viewHash: vh, snapshot }))) });
+    assert.equal(res.status, 200);
+    return JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ?').get(P).data).snapshot;
+  };
+  const snapshot = (v) => ({
+    party: { troops: 5, food: v.food, foodChange: v.change, foodDays: v.foodDays },
+    fiefs: [{ name: 'Stad', food: v.food, foodChange: v.change, loyalty: 50 }],
+    quests: [{ title: 'Q', daysLeft: v.quest }],
+    warStatus: [{ id: 'k', name: 'K', days: v.days, peaceDays: v.days, tributeTheyPay: v.tribute, tributeWePay: v.tribute, tributeDaysLeft: v.days }],
+  });
+  const WAR = { id: 'k', name: 'K' };
+  const nothing = { party: { troops: 5 }, fiefs: [{ name: 'Stad', loyalty: 50 }], quests: [{ title: 'Q' }], warStatus: [WAR] };
+  const pickOut = (s2) => ({ party: s2.party, fiefs: s2.fiefs, quests: s2.quests, warStatus: s2.warStatus });
+  for (const bad of [
+    { food: -2147483648, change: -3.4e38, foodDays: -2147483648, quest: -2147483648, days: -2147483648, tribute: -2147483648 },
+    { food: 2147483647, change: 3.4e38, foodDays: 2147483647, quest: 1.0e11, days: 91056, tribute: 2147483647 },
+    { food: -1, change: 100001, foodDays: 1001, quest: -1.5, days: 10001, tribute: 10000001 },
+  ]) assert.deepEqual(pickOut(await stored(snapshot(bad))), nothing, JSON.stringify(bad));
+  // 1e999 wordt bij het ontleden oneindig
+  const inf = await stored({ party: { troops: 5, foodDays: 111111 }, quests: [{ title: 'Q', daysLeft: 222222 }] },
+    (t) => t.replace('111111', '1e999').replace('222222', '-1e999'));
+  assert.deepEqual([inf.party, inf.quests], [{ troops: 5 }, [{ title: 'Q' }]]);
+  // op de grens blijft alles staan, byte voor byte
+  for (const edge of [
+    { food: 0, change: -100000, foodDays: 0, quest: -1, days: 0, tribute: 0 },
+    { food: 1000000, change: 100000, foodDays: 1000, quest: 10000, days: 10000, tribute: 10000000 },
+  ]) assert.equal(JSON.stringify(pickOut(await stored(snapshot(edge)))), JSON.stringify(snapshot(edge)));
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+  sqlite.prepare('DELETE FROM pages WHERE id = ?').run(P);
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
+}
+
 // --- tijdlijn van een campagne (/v1/chronicle)
 {
   const P = 'CHRNCHRNCHRNCHRN';
