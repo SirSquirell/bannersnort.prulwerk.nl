@@ -64,6 +64,38 @@ Pas als 0.8.1 in het spel gedraaid heeft en `bannersnort.log` schoon is.
 5. Regels van TaleWorlds en Steam nakijken.
 6. `MAX_PAGES` openzetten, als laatste. Dan ook `T.home.notOpen` in `site/src/text.js` leegmaken en de Workshop-link in stap 1 zetten.
 
+## Ronde 9: het verloop (29 december)
+
+De site toont nu de stand. Of het beter of slechter gaat, zie je niet, terwijl elke sessie per dag de loyalty en prosperity van
+elk leengoed bewaart (`series[].fiefStats`). Kan zonder nieuwe mod.
+
+| # | Wat | Klaar als |
+|---|---|---|
+| 1 | **Verloop per leengoed** in het venster van een fief: loyalty en prosperity over de hele campagne | Je ziet of Varcheg opklimt, en wanneer het misging. Zonder oude sessies staat er niets in plaats van een lege grafiek |
+| 2 | **Richting in de lijst**: per fief wat er sinds het begin van deze sessie veranderde | Een blik op Now zegt wat stijgt en wat zakt |
+| 3 | **Wanneer kruist het een grens**: "loyalty above 25 in 2 days" uit de dagelijkse verandering | Alleen als de verandering bekend is, en als schatting |
+
+## Ronde 10: de oorlog
+
+| # | Wat | Klaar als |
+|---|---|---|
+| 1 | **Fiefs at risk**: je eigen leengoederen op volgorde van kwetsbaarheid, uit garnizoen, militie, voedsel en de afstand tot vijandelijke steden en kastelen | De reden staat erbij in gewone cijfers. Geen voorspelling wie een beleg wint |
+| 2 | **Oorlog of vrede**: per oorlog en per rijk de sterkte, tribuut en hoe lang vrede duurt, op één plek | Een vorst ziet welke vijand je er niet bij kunt hebben; een vazal of losse clan krijgt de versie die bij hem past |
+
+## Ronde 11: je party en je mensen (deels mod 0.10.0)
+
+| # | Wat | Klaar als |
+|---|---|---|
+| 1 | **Samenstelling van je party**: voetvolk, schutters en ruiters, per tier, en wat klaar is voor een upgrade | Wat er al is, werkt nu; upgrades pas met mod 0.10.0 |
+| 2 | **Wie leer je wat**: per rol wat iemand nog mist, naast de vrije punten | Eén lijst bij Clan > People, geen tweede bron naast Roles |
+
+## Ronde 12: generale repetitie voor de Workshop
+
+1. Elke soort speler nalopen: nieuw, losse clan, huurling, vazal, vorst, vertaald spel, mods met eigen culturen, oude mod.
+2. Snelheid en toegankelijkheid van de site op een telefoon, gemeten.
+3. Tekst voor de Workshop-pagina, privacytekst en een korte handleiding, klaar om te plakken.
+4. Een lijst voor de dag zelf, met `MAX_PAGES` als laatste stap. **Openzetten en publiceren alleen na akkoord van Mathijs.**
+
 ## Wat alleen Mathijs kan
 
 - Een sessie spelen met 0.9.1 en `bannersnort.log` sturen.
