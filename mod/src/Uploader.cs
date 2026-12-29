@@ -27,6 +27,8 @@ namespace BannerSnort
 
         private static int _busy;
         private static int _failures;
+        // De vorige ronde stopte ook al bij een geweigerd deel (zie de afhandeling van WebException).
+        private static bool _partRefused;
         private static DateTime _nextAllowedUtc = DateTime.MinValue;
         // Moment van de laatst gestarte upload (ook als die mislukte). De dienst rekent zijn 25 s vanaf
         // de laatst geaccepteerde upload; die ligt nooit later, dus dit is de veilige kant.
@@ -43,6 +45,21 @@ namespace BannerSnort
         private static bool _wholeOnly;  // zie WholeOnly
         private static bool _fullOwed;   // zie FullOwed
         private static int _result;      // zie TakeResult: 0 niets, 1 gelukt, 2 niet gelukt
+        private static int _problem;     // zie Current
+        private static bool _pageLive;   // zie PageLive
+
+        // Moet er na fouten zo lang gewacht worden, dan mag de speler het weten: vier fouten op rij (samen ongeveer een
+        // kwartier), of een dienst die zelf om een lange pauze vraagt.
+        private const int TroubleSeconds = 900;
+
+        /// <summary>Waarom uploaden nu niet lukt. Alles behalve None en Unreachable is een weigering (401 of 403).</summary>
+        internal enum Problem { None, Unreachable, Refused, Full, Blocked, Key }
+
+        /// <summary>De laatste uitkomst voor de speler; None zodra de dienst weer een stand aanneemt.</summary>
+        internal static Problem Current { get { return (Problem)Volatile.Read(ref _problem); } }
+
+        /// <summary>De dienst nam in deze spelstart een stand aan en weigerde daarna niet: de pagina bestaat.</summary>
+        internal static bool PageLive { get { return Volatile.Read(ref _pageLive); } }
 
         /// <summary>Of de volgende upload zonder de zware blokken mag (zie HeavyGate).</summary>
         public static bool LightAllowed { get { return Gate.LightAllowed(Now()); } }
@@ -143,6 +160,8 @@ namespace BannerSnort
                     var sent = gz.Length;
                     var timeout = waitBriefly ? 3000 : 10000;
                     var answer = ParseAnswer(Request("POST", url, key, "application/json", gz, timeout, "gzip"));
+                    if (IsTrue(answer, "ok")) Volatile.Write(ref _pageLive, true);
+                    Volatile.Write(ref _problem, (int)Problem.None);
                     var takesParts = IsTrue(answer, "parts");
                     Volatile.Write(ref _wholeOnly, !takesParts);
                     var server = MinInterval(answer);
@@ -179,6 +198,7 @@ namespace BannerSnort
                     }
                     Gate.Answered(upload, heavy);
                     _failures = 0;
+                    _partRefused = false;
                     Log.Info("upload ok (" + what + ", " + sent / 1024 + " kB compressed), service has the large lists: " + (heavy ? "yes" : "no"));
                 }
                 catch (WebException e)
@@ -190,16 +210,22 @@ namespace BannerSnort
                     if (part != null) what += ", stopped at part " + part;
                     // De volgorde of de vorm van de delen klopt niet voor de dienst; dat is geen storing. 409 en 429: de
                     // volgende ronde begint weer bij de kern. Elke andere weigering (413 te groot, 400, 404): die stand
-                    // gaat in één keer. 401, 403 en 5xx gelden als bij een gewone upload.
+                    // gaat in één keer. 401, 403 en 5xx gelden als bij een gewone upload. Weigert de dienst twee rondes
+                    // achter elkaar een deel, dan gaat het niet vanzelf over: vanaf dan de oplopende wachttijd, anders
+                    // zou FullOwed elke minuut een volle stand maken en versturen.
                     if (part != null && code >= 400 && code < 500 && code != 401 && code != 403)
                     {
                         if (code != 409 && code != 429) Volatile.Write(ref _wholeOnly, true);
-                        Log.Info("upload incomplete (" + what + "): HTTP " + code + ", next time " + (WholeOnly ? "in one piece" : "from the start"));
-                        http.Close();
-                        return;
+                        if (!_partRefused)
+                        {
+                            _partRefused = true;
+                            Log.Info("upload incomplete (" + what + "): HTTP " + code + ", next time " + (WholeOnly ? "in one piece" : "from the start"));
+                            http.Close();
+                            return;
+                        }
                     }
                     int seconds;
-                    if (code == 429 && hasRetry)
+                    if (code == 429 && hasRetry && part == null)
                     {
                         // Te snel: geen storing. Precies zo lang wachten als de dienst zegt, plus 2 s marge.
                         seconds = Math.Min(parsed, 86400) + 2;
@@ -209,6 +235,17 @@ namespace BannerSnort
                         _failures = Math.Min(_failures + 1, 6);
                         seconds = 60 * (1 << _failures); // 2 min, 4, 8 ... max ruim een uur
                         if (hasRetry) seconds = Math.Max(seconds, Math.Min(parsed, 86400));
+                    }
+                    if (code == 401 || code == 403)
+                    {
+                        var why = Refusal(code, http);
+                        what += ", " + why;
+                        Volatile.Write(ref _pageLive, false);
+                        Volatile.Write(ref _problem, (int)why);
+                    }
+                    else if (seconds >= TroubleSeconds)
+                    {
+                        Volatile.Write(ref _problem, (int)Problem.Unreachable);
                     }
                     if (http != null)
                     {
@@ -255,6 +292,32 @@ namespace BannerSnort
         {
             try { return string.IsNullOrEmpty(body) ? null : JObject.Parse(body); }
             catch { return null; }
+        }
+
+        /// <summary>
+        /// Welke weigering het is, uit het vaste veld code in het antwoord op een 403: "full", "blocked" of "key".
+        /// Ontbreekt het of is het iets anders (oudere dienst, eigen Endpoint, een proxy ertussen), dan Refused. Alleen
+        /// de soort telt: tekst uit het antwoord komt nooit in beeld of in het log. Leest hooguit 2000 tekens.
+        /// </summary>
+        private static Problem Refusal(int code, HttpWebResponse http)
+        {
+            if (code == 401) return Problem.Key;
+            try
+            {
+                var buffer = new char[2000];
+                int n;
+                using (var reader = new StreamReader(http.GetResponseStream())) n = reader.ReadBlock(buffer, 0, buffer.Length);
+                var answer = ParseAnswer(new string(buffer, 0, n));
+                var v = answer == null ? null : answer["code"];
+                switch (v != null && v.Type == JTokenType.String ? (string)v : null)
+                {
+                    case "full": return Problem.Full;
+                    case "blocked": return Problem.Blocked;
+                    case "key": return Problem.Key;
+                }
+            }
+            catch { /* onleesbaar antwoord: de algemene melding */ }
+            return Problem.Refused;
         }
 
         /// <summary>Alleen letterlijk true telt; ontbreekt het veld of is het iets anders, dan false.</summary>

@@ -1333,14 +1333,20 @@ momentopname, in één taak op de uploadthread.
   oudere dienst is dus de eerste upload van een spelstart een kern; de volle volgt zodra de rem het toelaat (`FullOwed`).
 - "De dienst heeft alles" geldt pas na vier keer `ok: true`, niet op grond van `heavy` in het antwoord op de kern.
 - Een deel geweigerd als te groot, ongeldig of onbekend (413, 400, 404): de volgende stand in één keer, daarna weer delen. 409 en 429: volgende ronde
-  opnieuw. 401, 403, 5xx en geen verbinding: de oplopende wachttijd van een gewone upload.
+  opnieuw. Twee rondes achter elkaar een deel geweigerd, 401, 403, 5xx en geen verbinding: de oplopende wachttijd van een gewone upload.
 - **Afsluiten blijft één volle upload.** Er is hooguit 3,5 seconde, en één verzoek komt heel of niet aan. Loopt er nog een reeks, dan krijgt die
   eerst dezelfde 3,5 seconde om af te komen.
-- **Sneltoets:** "upload complete." komt pas als alles binnen is, anders "not everything was uploaded".
+- **Sneltoets:** "upload complete." komt pas als alles binnen is, anders "not everything was uploaded" of de reden van de weigering.
 - **Afkappen:** in delen geldt de grens van 480 kB alleen voor de kern, dus een grote wereld kost geen events meer. Elk deel heeft een eigen grens
   van 190 kB met dezelfde volgorde (`DropFirst`, dan `DropLast`). In één keer geldt de oude regel voor het geheel.
 - `last-upload.json` is de hele stand, precies wat er verstuurd wordt. Een nieuw blok in `world` moet ook in `Blocks` in `UploadParts.cs`, anders
   gaat het niet mee.
+
+**Meldingen over het uploaden** (`Notices` in `TrackerBehavior.cs`, vanuit de uur-tick):
+- "Your page: ..." komt pas nadat de dienst in deze spelstart een stand aannam, niet meer bij de ja of bij het laden.
+- Weigert de dienst met 401 of 403, dan één melding per spelstart: vol, geblokkeerd, sleutel klopt niet, of algemeen. De soort komt uit een vast
+  veld `code` in het 403-antwoord: `"full"`, `"blocked"` of `"key"`. Zonder dat veld de algemene tekst. Tekst uit het antwoord komt nooit in beeld.
+- Moet de mod 15 minuten of langer wachten (vier fouten op rij, of een dienst op pauze), dan één keer per spelstart "cannot upload right now".
 
 **Nakijken in het spel:** `ready`, `gold`, paard en perk tegen het partyscherm; na laden, handelen en afsluiten de posities in `last-upload.json`;
 en geen `field upgrade…`, `field upgrades`, `upgrade items`, `map after event` of `map before hotkey` in `bannersnort.log`.
