@@ -65,6 +65,7 @@ const Plot = memo(function Plot({ W, H, g, pts, marks, range }) {
           <text x={W - R} y={H - 4} textAnchor="end" {...text}>{range.toLabel}</text>
         </>
       )}
+      {g.limit === null ? null : <line data-layer="limit" x1={g.L} x2={W - R} y1={g.limit} y2={g.limit} stroke={palette.error.main} strokeWidth="1.5" strokeDasharray="5 4" />}
       <path d={lane} stroke={palette.text.secondary} strokeWidth="1.5" fill="none" />
       <path d={g.d} fill="none" stroke={ch.line} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={g.X(last.day)} cy={g.Y(last.v)} r="3.5" fill={ch.line} />
@@ -73,8 +74,8 @@ const Plot = memo(function Plot({ W, H, g, pts, marks, range }) {
 });
 
 // pts: { day, v, cut }; range: { from, to, years, fromLabel, toLabel }; marks: dagen van de momenten in de lijst; band: de
-// dagen die in de lijst in beeld zijn; at: de gekozen dag; onHover(dag of null), onPick(dag), onStep(toets), onEnter().
-export default function LineChart({ pts, range, marks, band, at, height, label, valueText, onHover, onPick, onStep, onEnter }) {
+// dagen die in de lijst in beeld zijn; limit: een grenswaarde als streepjeslijn, altijd in beeld; at: de gekozen dag; onHover(dag of null), onPick(dag), onStep(toets), onEnter().
+export default function LineChart({ pts, range, marks, band, limit, at, height, label, valueText, onHover, onPick, onStep, onEnter }) {
   const { palette } = useTheme();
   const ref = useRef(null);
   const [W, setW] = useState(0);
@@ -93,6 +94,7 @@ export default function LineChart({ pts, range, marks, band, at, height, label, 
     let y0 = Infinity;
     let y1 = -Infinity;
     pts.forEach((p) => { y0 = Math.min(y0, p.v); y1 = Math.max(y1, p.v); });
+    if (isNum(limit)) { y0 = Math.min(y0, limit); y1 = Math.max(y1, limit); }
     const pad = (y1 - y0) * 0.06 || Math.max(1, Math.abs(y1) * 0.1);
     const flat = y0 === y1;
     // Kort (4.6M), tenzij de randen dan hetzelfde heten. Bij een klein bereik rondt het midden af op een rand: dan geen label.
@@ -103,8 +105,13 @@ export default function LineChart({ pts, range, marks, band, at, height, label, 
     const X = (d) => L + ((d - range.from) / (range.to - range.from)) * (W - L - R);
     const Y = (v) => TOP + (1 - (v - (y0 - pad)) / (y1 - y0 + 2 * pad)) * (bottom - TOP);
     const ticks = (flat ? [y0] : [y0, (y0 + y1) / 2, y1]).map((v, i) => ({ y: Y(v), label: i === 1 && (names[1] === names[0] || names[1] === names[2]) ? null : names[i] }));
-    return { L, X, Y, ticks, d: pathOf(pts, X, Y), day: (x) => range.from + (Math.max(0, Math.min(1, (x - L) / (W - L - R)))) * (range.to - range.from) };
-  }, [pts, range, W, H]);
+    // Bij een grens staat die op de as in plaats van het midden; een rand die eronder of erboven tegenaan valt, wijkt.
+    if (isNum(limit) && !flat) {
+      const at25 = { y: Y(limit), label: say(limit) };
+      ticks.splice(0, 3, at25, ...[ticks[0], ticks[2]].filter((t) => Math.abs(t.y - at25.y) > 13));
+    }
+    return { L, X, Y, ticks, limit: isNum(limit) ? Y(limit) : null, d: pathOf(pts, X, Y), day: (x) => range.from + (Math.max(0, Math.min(1, (x - L) / (W - L - R)))) * (range.to - range.from) };
+  }, [pts, range, W, H, limit]);
 
   const dayAt = (e) => g.day(e.clientX - ref.current.getBoundingClientRect().left);
   const keys = (e) => {

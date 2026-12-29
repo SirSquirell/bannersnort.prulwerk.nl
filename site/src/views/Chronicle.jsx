@@ -24,12 +24,12 @@ import { EVENTS, EventDetail, EventRow, whenOf } from '../components/EventRow.js
 import { SectionCard, SmallButton, Empty, NUM, TOUCH, WIDE_UP } from '../components/bits.jsx';
 import { useHeaderHeight } from '../components/useHeaderHeight.js';
 import { CloseIcon, FilterIcon, GoIcon, RetryIcon } from '../components/icons.js';
-import { useApp } from '../context.js';
+import { useTimeline } from '../useChronicle.js';
 import { arriveAt, choosePart, scrollUnderBars, takeArrival, usePart } from '../navigate.js';
 import { T } from '../text.js';
 import { isNum, str, yes, sum, n, plural, realDate, about } from '../format.js';
 import { battleStats, eventText } from '../model.js';
-import { timeline, missesSession, momentsOf, rowsOf, restOf, gainsOf, between, chartPoints, metricsOf, lineOf, yearsOf, nearest, pointAt, around, okDay } from '../chronicle.js';
+import { momentsOf, rowsOf, restOf, gainsOf, between, chartPoints, metricsOf, lineOf, yearsOf, nearest, pointAt, around, okDay } from '../chronicle.js';
 
 const FIRST = 12; // zoveel rijen per sessie; de rest achter een knop
 const STEP = 50;
@@ -172,20 +172,10 @@ function Totals({ list }) {
 
 export default function Chronicle({ mobile }) {
   const C = T.chronicle;
-  const { sessions, sessionData, chronicle: { answer, error, busy, asked }, loadChronicle } = useApp();
+  const { list, answer, error, busy, retry } = useTimeline(true);
   const wide = useMediaQuery(WIDE_UP, { noSsr: true });
 
-  // Pas ophalen als de tab open is, en daarna alleen als er een sessie bij kwam die we nog niet hebben. Na een fout niet
-  // vanzelf nog eens: daar is de knop voor.
-  const newest = sessions.length ? sessions[0].id : null;
-  const missing = missesSession(sessions, answer, sessionData);
-  useEffect(() => {
-    if (busy || asked === newest || (answer && !missing)) return;
-    loadChronicle(newest);
-  }, [newest, answer, busy, asked, missing, loadChronicle]);
-
   /* ------------------------------ data */
-  const list = useMemo(() => timeline(sessions, answer, sessionData), [sessions, answer, sessionData]);
   const moments = useMemo(() => momentsOf(list), [list]);
   const points = useMemo(() => chartPoints(list), [list]);
   const { metrics, fiefs } = useMemo(() => metricsOf(points), [points]);
@@ -311,7 +301,7 @@ export default function Chronicle({ mobile }) {
         <ChartPanel mobile={mobile} title={title} pts={pts} range={range} spots={spots} chosen={chosen} listRef={listRef} onSpot={onSpot} version={groups} />
       ) : <Typography variant="body2" color="text.secondary">{metric && range ? C.noPoints : C.noChart}</Typography>}
       {error ? (
-        <Alert severity="warning" role="alert" sx={TOUCH} action={<Button color="inherit" size="small" onClick={() => loadChronicle(newest)} disabled={busy} sx={{ whiteSpace: 'nowrap' }} startIcon={<RetryIcon sx={{ fontSize: 18 }} />}>{T.tryAgain}</Button>}>{error}</Alert>
+        <Alert severity="warning" role="alert" sx={TOUCH} action={<Button color="inherit" size="small" onClick={retry} disabled={busy} sx={{ whiteSpace: 'nowrap' }} startIcon={<RetryIcon sx={{ fontSize: 18 }} />}>{T.tryAgain}</Button>}>{error}</Alert>
       ) : null}
       {anyEvent ? (
         <Stack spacing={1} sx={TOUCH}>

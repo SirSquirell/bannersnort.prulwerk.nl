@@ -263,7 +263,7 @@ const en = {
     // Meerdere meldingen over één leengoed staan op Now in één regel: naam en korte delen.
     fiefLine: (f, parts) => `${f}: ${parts.join(', ')}`,
     part: {
-      loyalty: (v, c) => `loyalty ${v} (${c} per day)`,
+      loyalty: (v, c, cross) => `loyalty ${v} (${c} per day${cross ? `, ${cross}` : ''})`,
       food: (days) => `food for ${days}`,
       starving: 'out of food',
       raid: (villages) => `${villages} being raided`,
@@ -283,8 +283,8 @@ const en = {
     morale: (m) => `Party morale is ${m}.`,
     wounded: (w, t) => `${w} of your ${t} troops are wounded.`,
     raid: (f, villages, c) => `${villages}, ${c === 1 ? 'a village' : 'villages'} of ${f}, ${c === 1 ? 'is' : 'are'} being raided.`,
-    loyaltyLow: (f, v, c) => `Loyalty in ${f} is ${v} (${c} per day). Rebellion threatens.`,
-    loyaltyFalling: (f, v, c) => `Loyalty in ${f} is falling: ${v} (${c} per day).`,
+    loyaltyLow: (f, v, c, cross) => `Loyalty in ${f} is ${v} (${c} per day). Rebellion threatens.${cross ? ` At this pace it is ${cross}.` : ''}`,
+    loyaltyFalling: (f, v, c, cross) => `Loyalty in ${f} is falling: ${v} (${c} per day).${cross ? ` At this pace it is ${cross}.` : ''}`,
     fiefFood: (f, days) => `Food in ${f} runs out in ${days}.`,
     fiefStarving: (f) => `${f} has run out of food.`,
     goldOut: (days, change) => `Your gold runs out within ${days} (${change} a day).`,
@@ -547,6 +547,13 @@ const en = {
   fief: {
     heading: 'Fiefs',
     sub: 'Daily change shown next to each value',
+    subSession: (date) => `Daily change next to each value; below it the change this session${date ? `, since ${date}` : ''}`,
+    session: (d) => `${d} this session`,
+    // Schattingen uit het tempo van nu (doctor.js).
+    cross: {
+      up: (limit, days) => `above ${limit} in about ${days}`, down: (limit, days) => `below ${limit} in about ${days}`,
+      food: (days) => `runs out in about ${days}`, noFood: 'has run out',
+    },
     town: 'Town',
     castle: 'Castle',
     fief: 'Fief',
@@ -580,6 +587,18 @@ const en = {
     explainSub: 'What adds to or takes from the daily change, as the game’s tooltip shows it',
     explainKinds: { loyalty: 'Loyalty', security: 'Security', food: 'Food', prosperity: 'Prosperity', militia: 'Militia' },
     explainTotal: 'Total',
+  },
+
+  // ---------------------------------------------------------------- verloop van een leengoed (course.js)
+  course: {
+    heading: 'Loyalty and prosperity over time',
+    since: (now, d, date) => `${now} now, ${d}${date ? ` since ${date}` : ''}`,
+    limit: (v) => `Dashed line: ${v}. Below it a rebellion threatens.`,
+    gaps: 'A gap means it was not measured, or the fief was not yours.',
+    now: 'now',
+    loading: 'Loading earlier sessions…',
+    none: 'Not measured yet. The mod does this every three days in the game.',
+    aria: (what, a, b) => `${what}, ${a} to ${b}. Arrow keys go to the previous or next measurement.`,
   },
 
   // ---------------------------------------------------------------- notabelen in de nederzetting waar je nu bent

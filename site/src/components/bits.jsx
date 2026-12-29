@@ -167,7 +167,7 @@ export function Delta({ value, digits = 0, label }) {
 }
 
 // Waarde met balk, voor loyaliteit, veiligheid en welvaart.
-export function Metric({ value, max = 100, danger, warn, change, label }) {
+export function Metric({ value, max = 100, danger, warn, change, label, note }) {
   const color = danger ? 'error.main' : warn ? 'warning.main' : 'text.primary';
   return (
     <Box sx={{ minWidth: 96 }}>
@@ -180,6 +180,7 @@ export function Metric({ value, max = 100, danger, warn, change, label }) {
       {isNum(value) ? (
         <LinearProgress variant="determinate" value={pct((value / max) * 100)} color={danger ? 'error' : 'primary'} aria-hidden="true" />
       ) : null}
+      {note ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{note}</Typography> : null}
     </Box>
   );
 }

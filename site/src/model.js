@@ -4,7 +4,7 @@ import { T } from './text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, sum, ev, n, signed, plural, plot, short, perDay } from './format.js';
 import { ratePolicy, ROLES } from './policyRatings.js';
 import { LOYALTY_REBEL, LOYALTY_LOW, inTrouble, governorPlan } from './companions.js';
-import { FOOD_SOON, foodShortage, fiefDoctor, doctorAdvice, doctorSteps, raidedVillages, siegeFacts, besieger, and } from './doctor.js';
+import { FOOD_SOON, loyaltyCross, crossText, foodShortage, fiefDoctor, doctorAdvice, doctorSteps, raidedVillages, siegeFacts, besieger, and } from './doctor.js';
 import { siegesView } from './armies.js';
 import { captivesView, heldText, marriagePick, workshopPick, tournamentsView } from './extras.js';
 import { tradeRoute, RESERVE_DAYS } from './route.js';
@@ -177,10 +177,9 @@ export function warStatusView(snap) {
 
 // Drempels (vastgelegd 15 december; spelregels of keuzes van de site, niets uit één spel):
 //   - loyaliteit onder LOYALTY_REBEL: opstand dreigt (spel). Dalend en onder LOYALTY_LOW: waarschuwing
-//     als het tempo de opstandsgrens binnen LOYALTY_DAYS dagen haalt; een trage drift telt niet;
+//     als het tempo de opstandsgrens binnen LOYALTY_DAYS dagen haalt (loyaltyCross in doctor.js); een trage drift telt niet;
 //   - goud: op binnen een week bij een negatief saldo, of minder dan een week kosten zonder bekend saldo;
 //   - oorlog: twee of meer vijanden samen sterker dan je rijk, anders elke vijand boven 1,25 keer.
-export const LOYALTY_DAYS = 30;
 export const WEEK = 7;
 
 // Naast level en text (voor Plans en de briefing) heeft een melding soms:
@@ -224,9 +223,10 @@ export function alerts(snap) {
     const detail = (part) => ({ fief: f, part, go: { dialog: 'fief', item: f } });
     const governor = (part) => ({ fief: f, part, go: governorPlace(i) });
     const besieged = sieges.some((s) => s.fief === f);
-    if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
-    else if (isNum(f.loyalty) && f.loyalty < LOYALTY_LOW && isNum(f.loyaltyChange) && f.loyaltyChange < 0
-      && (f.loyalty - LOYALTY_REBEL) / -f.loyaltyChange < LOYALTY_DAYS) add('warn', T.alert.loyaltyFalling(name, n(f.loyalty), perDay(f.loyaltyChange)), governor(S.loyalty(n(f.loyalty), perDay(f.loyaltyChange))));
+    const cross = loyaltyCross(f);
+    const loyalty = [n(f.loyalty), perDay(f.loyaltyChange), crossText(cross)];
+    if (isNum(f.loyalty) && f.loyalty < LOYALTY_REBEL) add('bad', T.alert.loyaltyLow(name, ...loyalty), governor(S.loyalty(...loyalty)));
+    else if (cross && f.loyalty < LOYALTY_LOW) add('warn', T.alert.loyaltyFalling(name, ...loyalty), governor(S.loyalty(...loyalty)));
     const food = foodShortage(f);
     if (food && food.days === 0) add('bad', T.alert.fiefStarving(name), { ...detail(S.starving), told: true });
     else if (food && food.days < FOOD_SOON) {

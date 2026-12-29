@@ -2448,7 +2448,8 @@
       "fiefs": 1,
       "troops": 122,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 3951, "loyalty": 62 }]
      },
      {
       "day": 592,
@@ -2487,7 +2488,8 @@
       "fiefs": 1,
       "troops": 123,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 3978, "loyalty": 60 }]
      },
      {
       "day": 595,
@@ -2526,7 +2528,8 @@
       "fiefs": 1,
       "troops": 124,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 4004, "loyalty": 57 }]
      },
      {
       "day": 598,
@@ -2565,7 +2568,8 @@
       "fiefs": 1,
       "troops": 125,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 4029, "loyalty": 54 }]
      },
      {
       "day": 601,
@@ -2604,7 +2608,8 @@
       "fiefs": 1,
       "troops": 126,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 4051, "loyalty": 51 }]
      },
      {
       "day": 604,
@@ -2643,7 +2648,8 @@
       "fiefs": 1,
       "troops": 127,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 4077, "loyalty": 48 }]
      },
      {
       "day": 607,
@@ -2682,7 +2688,8 @@
       "fiefs": 1,
       "troops": 128,
       "wounded": 6,
-      "prisoners": 9
+      "prisoners": 9,
+      "fiefStats": [{ "name": "Lycaron", "prosperity": 4098, "loyalty": 46 }]
      },
      {
       "day": 610,

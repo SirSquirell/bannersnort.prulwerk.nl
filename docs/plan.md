@@ -1329,3 +1329,30 @@ een oudere mod.
 
 **Nakijken in het spel:** `ready`, `gold`, paard en perk tegen het partyscherm; na laden, handelen en afsluiten de posities in `last-upload.json`;
 en geen `field upgrade…`, `field upgrades`, `upgrade items`, `map after event` of `map before hotkey` in `bannersnort.log`.
+
+## Ronde 9, het verloop (29 december)
+
+`site/src/course.js` en `components/FiefCourse.jsx`. Geen nieuwe mod en geen nieuwe route nodig.
+
+- **Venster van een leengoed:** "Loyalty and prosperity over time", dicht tot de speler hem opent. Twee grafieken met de bestaande `LineChart`, met
+  25 als streepjeslijn en de stand van nu als laatste punt.
+- **Eén verzoek:** `useTimeline` in `useChronicle.js` is nu de enige plek die `/v1/chronicle` ophaalt, voor Chronicle en dit venster samen. Zijn alle
+  sessies er al (een nieuwe speler met één sessie), dan gaat er geen verzoek uit.
+- **Lijst op Now:** onder de waarde staat "-7 this session", ernaast blijft de verandering per dag. Is er niets veranderd, dan staat er niets. Op de
+  telefoon alleen loyalty.
+- **Grens kruisen:** `loyaltyCross` en `foodText` in `doctor.js`, bijvoorbeeld "above 25 in about 1 day" en "runs out in about 7 days". In het venster
+  en bij loyalty ook in Attention, en dus in de briefing. De melding "loyalty is falling" gebruikt dezelfde berekening.
+
+**Keuzes**
+- Verder dan 30 dagen vooruit zegt de site niets: het tempo verandert elke dag mee.
+- Een gat in de lijn als er meer dan 7 dagen tussen twee metingen zit (de mod meet om de 3 dagen), als er zonder de mod gespeeld is, of als het
+  leengoed niet in de meting stond.
+- "This session" begint bij de eerste meting van de sessie, tot 3 speeldagen na het laden. De datum staat op desktop boven de tabel.
+
+**Aannames per speler**
+- Een leengoed is alleen op naam te volgen. Twee eigen leengoederen met dezelfde naam (mods): geen verloop en geen verschil. Een andere speltaal
+  halverwege de campagne geeft een nieuwe naam, dus dan begint het verloop opnieuw.
+- De mod meet hooguit 12 leengoederen. Is de lijst vol, dan geldt een ontbrekend leengoed niet als verloren.
+- Een leengoed dat tijdens de sessie binnenkwam of tussendoor weg was, krijgt geen "this session".
+- Verloren en binnen 3 dagen terug: dat is in de metingen niet te zien.
+- Een kijker ziet geen verloop en geen "this session", wel de schatting, want die komt uit de laatste stand.

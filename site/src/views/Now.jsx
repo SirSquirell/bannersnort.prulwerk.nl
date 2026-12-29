@@ -40,7 +40,9 @@ import { isNum, obj, arr, txt, str, yes, n, signed, plural, pct, plot, short } f
 import { alerts, alertRows, nextSteps, tierInfo, where, tone, warInfo, enemyInfo, goldInfo, bankInterest, kingdomLine } from '../model.js';
 import { NOW_PARTS, canOpen } from '../parts.js';
 import { mentorsView } from '../extras.js';
-import { fiefDoctor, villageState } from '../doctor.js';
+import { fiefDoctor, villageState, loyaltyCross, crossText, foodText } from '../doctor.js';
+import { sessionChange } from '../course.js';
+import FiefCourse from '../components/FiefCourse.jsx';
 import WorkshopsCard from '../components/Workshops.jsx';
 import CostsCard, { fiefMoneyRows } from '../components/Costs.jsx';
 import { peopleView } from '../people.js';
@@ -171,7 +173,7 @@ function OverviewPart({ snap, data, mobile, onGo, visitor }) {
       </Stack>
       <Box sx={{ [WIDE_UP]: { gridColumn: '1 / -1', gridRow: 1 } }}><Kpis snap={snap} data={data} mobile={mobile} /></Box>
       {fiefs.length ? (
-        <Box sx={{ [WIDE_UP]: { gridColumn: 1, gridRow: 3 } }}><FiefsCard fiefs={fiefs} mobile={mobile} onOpen={(f) => onGo({ dialog: 'fief', item: f })} /></Box>
+        <Box sx={{ [WIDE_UP]: { gridColumn: 1, gridRow: 3 } }}><FiefsCard snap={snap} session={obj(data).session} fiefs={fiefs} mobile={mobile} onOpen={(f) => onGo({ dialog: 'fief', item: f })} /></Box>
       ) : null}
       <Box sx={{ ...SIDE, [WIDE_UP]: { gridColumn: 2, gridRow: '2 / span 2' } }}>
         {warCard ? <WarCard wars={wars} /> : null}
@@ -430,7 +432,7 @@ function FiefName({ f, onOpen }) {
 }
 
 // Telefoon: één rij per leengoed, als knop naar de details. De rest (veiligheid, welvaart, voedsel) staat daar.
-function FiefLine({ f, onOpen }) {
+function FiefLine({ f, change, onOpen }) {
   const none = 'governor' in f && !str(f.governor);
   return (
     <ButtonBase onClick={() => onOpen(f)} sx={(t) => ({
@@ -444,13 +446,21 @@ function FiefLine({ f, onOpen }) {
           {yes(f.underSiege) ? <Box component="span" sx={{ color: 'error.main', fontWeight: 600 }}>{`${T.map.siege} · `}</Box> : null}{none ? T.fief.noGovernor : txt(f.governor)}
         </Typography>
       </Box>
-      <LoyaltyNow value={f.loyalty} change={f.loyaltyChange} />
+      <Box component="span" sx={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center' }}>
+        <LoyaltyNow value={f.loyalty} change={f.loyaltyChange} />
+        {change ? <Typography component="span" variant="caption" color="text.secondary" sx={NUM}>{change}</Typography> : null}
+      </Box>
       <GoIcon sx={{ fontSize: 20, color: 'text.secondary' }} aria-hidden="true" />
     </ButtonBase>
   );
 }
 
-function FiefsCard({ fiefs, mobile, onOpen }) {
+// Wat er deze sessie veranderde staat onder de waarde, en alleen als er iets veranderde; de verandering per dag staat ernaast.
+function FiefsCard({ snap, session, fiefs, mobile, onOpen }) {
+  const since = sessionChange(snap, session);
+  const changes = fiefs.map((f) => (since ? since.of(f) : {}));
+  const note = (i, k) => (changes[i][k] ? T.fief.session(signed(changes[i][k])) : null);
+  const any = fiefs.some((f, i) => note(i, 'loyalty') || note(i, 'prosperity'));
   if (mobile) {
     return (
       <SectionCard title={T.fief.heading} subheader={plural(fiefs.length, 'holding')} noPad titleId="card-fiefs">
@@ -458,12 +468,12 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
           <Typography variant="caption" color="text.secondary">{T.fief.governor}</Typography>
           <Typography variant="caption" color="text.secondary">{T.fief.loyalty}</Typography>
         </Stack>
-        <ShowAll items={fiefs} label={T.fief.heading}>{(f, i) => <FiefLine key={i} f={f} onOpen={onOpen} />}</ShowAll>
+        <ShowAll items={fiefs} label={T.fief.heading}>{(f, i) => <FiefLine key={i} f={f} change={note(i, 'loyalty')} onOpen={onOpen} />}</ShowAll>
       </SectionCard>
     );
   }
   return (
-    <SectionCard title={T.fief.heading} subheader={T.fief.sub} noPad titleId="card-fiefs">
+    <SectionCard title={T.fief.heading} subheader={any ? T.fief.subSession(since.date) : T.fief.sub} noPad titleId="card-fiefs">
       <TableContainer>
         <Table size="small" aria-labelledby="card-fiefs" sx={DENSE}>
           <TableHead>
@@ -479,9 +489,9 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
             <ShowAll items={fiefs} label={T.fief.heading} colSpan={5}>{(f, i) => (
               <TableRow key={i} hover>
                 <TableCell component="th" scope="row"><FiefName f={f} onOpen={onOpen} /></TableCell>
-                <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={below(f.loyalty, 25)} warn={below(f.loyalty, 50)} /></TableCell>
+                <TableCell><Metric value={f.loyalty} label={n(f.loyalty)} change={f.loyaltyChange} danger={below(f.loyalty, 25)} warn={below(f.loyalty, 50)} note={note(i, 'loyalty')} /></TableCell>
                 <TableCell><Metric value={f.security} label={n(f.security)} change={f.securityChange} danger={below(f.security, 30)} warn={below(f.security, 45)} /></TableCell>
-                <TableCell><Metric label={n(f.prosperity)} change={f.prosperityChange} /></TableCell>
+                <TableCell><Metric label={n(f.prosperity)} change={f.prosperityChange} note={note(i, 'prosperity')} /></TableCell>
                 <TableCell><Governor f={f} /></TableCell>
               </TableRow>
             )}</ShowAll>
@@ -495,6 +505,7 @@ function FiefsCard({ fiefs, mobile, onOpen }) {
 export function FiefDialog({ open, f, snap, onClose }) {
   if (!f) return <DetailDialog open={false} onClose={onClose} title="" />;
   const perDay = (v) => (plot(v) ? T.fief.perDay(signed(v, 1)) : null);
+  const withCross = (day, cross) => [day, cross].filter(Boolean).join(', ') || null;
   const vil = arr(f.villages);
   const money = fiefMoneyRows(f);
   const villages = vil.length ? (
@@ -509,9 +520,9 @@ export function FiefDialog({ open, f, snap, onClose }) {
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
         <KV title={T.fief.state} rows={[
           [T.fief.prosperity, n(f.prosperity), null, perDay(f.prosperityChange)],
-          [T.fief.loyalty, n(f.loyalty), tone(f.loyalty, 25, 50), perDay(f.loyaltyChange)],
+          [T.fief.loyalty, n(f.loyalty), tone(f.loyalty, 25, 50), withCross(perDay(f.loyaltyChange), crossText(loyaltyCross(f)))],
           [T.fief.security, n(f.security), tone(f.security, 30, 45), perDay(f.securityChange)],
-          [T.fief.food, n(f.food), below(f.foodChange, 0) ? 'warn' : null, perDay(f.foodChange)],
+          [T.fief.food, n(f.food), below(f.foodChange, 0) ? 'warn' : null, withCross(perDay(f.foodChange), foodText(f))],
         ]} />
         <KV title={T.fief.defence} rows={[
           [T.fief.garrison, n(f.garrison)],
@@ -522,6 +533,7 @@ export function FiefDialog({ open, f, snap, onClose }) {
         {money ? <KV title={T.costs.fiefHeading} rows={money} /> : null}
         {money ? villages : null}
       </Box>
+      <FiefCourse f={f} snap={snap} />
       <FiefExplain f={f} />
       {money ? null : villages}
     </DetailDialog>

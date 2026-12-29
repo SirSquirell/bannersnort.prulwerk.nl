@@ -13,7 +13,7 @@
 //     weg en blijven de cijfers staan.
 import { T } from './text.js';
 import { obj, arr, str, plot, yes, n, signed, perDay, plural, words } from './format.js';
-import { inTrouble, loyaltyWhy, governorPlan, noGovernor } from './companions.js';
+import { LOYALTY_REBEL, inTrouble, loyaltyWhy, governorPlan, noGovernor } from './companions.js';
 import { siegeOf } from './armies.js';
 import { where, dist, speedOf, travelDays } from './route.js';
 
@@ -29,6 +29,23 @@ export function foodShortage(f) {
   if (!plot(f.food) || !plot(f.foodChange) || f.foodChange >= 0) return null;
   const days = f.food > 0 ? f.food / -f.foodChange : 0;
   return { days, left: Math.max(1, Math.round(days)), short: -f.foodChange };
+}
+
+// Wanneer de loyaliteit in dit tempo LOYALTY_REBEL kruist: { up, days, left }, met left de dagen om te tonen. null als het tempo onbekend is,
+// de andere kant op gaat, of het langer dan LOYALTY_DAYS duurt: het tempo verandert elke dag, dus verder vooruit zegt het niets.
+export const LOYALTY_DAYS = 30;
+export function loyaltyCross(f) {
+  if (!plot(f.loyalty) || !plot(f.loyaltyChange) || !f.loyaltyChange) return null;
+  const up = f.loyalty < LOYALTY_REBEL;
+  if (up !== f.loyaltyChange > 0) return null;
+  const days = (LOYALTY_REBEL - f.loyalty) / f.loyaltyChange;
+  return days < LOYALTY_DAYS ? { up, days, left: Math.max(1, Math.round(days)) } : null;
+}
+export const crossText = (x) => (x ? T.fief.cross[x.up ? 'up' : 'down'](n(LOYALTY_REBEL), plural(x.left, 'day')) : null);
+// Hetzelfde voor de voedselvoorraad van een leengoed, binnen dezelfde termijn.
+export function foodText(f) {
+  const food = foodShortage(f);
+  return food && food.days < LOYALTY_DAYS ? (food.days > 0 ? T.fief.cross.food(plural(food.left, 'day')) : T.fief.cross.noFood) : null;
 }
 
 const near = (a, b) => Math.abs(a - b) <= MATCH;
