@@ -147,7 +147,7 @@ Uploaden en inloggen (en dus een nieuwe link) zijn daarmee niet dicht; rol zo sn
 | Dreiging | Maatregel |
 |---|---|
 | Iemand leest andermans pagina | Alles behalve inloggen, uploaden en de deelroute vereist een token dat aan één pagina hangt. De deelroute geeft alleen lezen, alleen de laatste snapshot, en alleen voor de pagina van dat token. Getest in `test.mjs` |
-| Wachtwoord raden | 8 missers per kwartier per adres per pagina, 60 per uur per pagina in totaal. Een misser op een niet-bestaande pagina telt niet: dat zou per verzonnen code schrijfacties kosten. Zelfde foutmelding voor onbekende pagina en fout wachtwoord |
+| Wachtwoord raden | 8 missers per kwartier per adres per pagina (een IPv6-adres telt per /64, IPv4 in IPv6-vorm als IPv4), 60 per uur per pagina in totaal. Een misser op een niet-bestaande pagina telt niet: dat zou per verzonnen code schrijfacties kosten. Zelfde foutmelding voor onbekende pagina en fout wachtwoord |
 | Gestolen token | Verloopt na 30 dagen. Wachtwoord wijzigen maakt alle inlogtokens én de deellink direct ongeldig |
 | Iemand overschrijft andermans data | Upload vereist de uploadsleutel van die pagina |
 | Kwaadaardige naam in het spel (clan heet `<script>…`) | De site rendert gamedata alleen als tekst (React, nooit `innerHTML`). Strenge CSP: geen inline script, alleen eigen bestanden, verbinding alleen met de dienst. Via een deellink ziet een ander de data van een vreemde pagina; ids en kleuren die de site voor de look gebruikt, controleert de dienst daarom op vorm |
@@ -158,7 +158,7 @@ Uploaden en inloggen (en dus een nieuwe link) zijn daarmee niet dicht; rol zo sn
 | Portret van de verkeerde campagne | De dienst bewaart bij het portret de campagne en stuurt het alleen mee bij een sessie van die campagne |
 | Deellink raden | 256 bits, niet te doen. Geen rem op missers: die zou per misser een schrijfactie kosten |
 | Deellink gaat viraal of wordt bestookt | Kost Worker-verzoeken, geen schrijfacties. Er is geen rem per link; de site hoort de gedeelde pagina niet vanzelf te verversen. Uitzetten stopt het, ook door de beheerder via D1 |
-| Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, hooguit 560 kB opgeslagen data per upload (`MAX_STORED`) en 32 niveaus diep (`MAX_DEPTH`), 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag, 300 per dag in totaal, 40 sessies per pagina |
+| Dienst volspammen | Maximaal 400 kB per ongecomprimeerde upload, of 160 kB gzip (`MAX_GZIP`) met 512 kB uitgepakt, hooguit 560 kB opgeslagen data per upload (`MAX_STORED`) en 32 niveaus diep (`MAX_DEPTH`), 25 s tussen uploads per pagina, een portret hooguit 60 kB en eens per 10 minuten per pagina (geweigerd vóór de body gelezen wordt, en zonder schrijfactie), 5 nieuwe pagina's per adres per dag (IPv6 per /64), 300 per dag in totaal, 40 sessies per pagina. Een deel (`/v1/ingest/part`) hooguit 200 kB na opschonen, en per geaccepteerde kern elk deel één keer |
 | Zip-bom (klein gzip-bestand dat enorm uitpakt) | Alleen de uploadroute pakt gzip uit (`Content-Encoding: gzip`; andere codering geeft 415, kapotte gzip 400). De dienst leest hooguit `MAX_GZIP` (160 kB) gecomprimeerd (echte uploads zijn bij 480 kB ruw ongeveer 70 kB) en pakt streamend uit: zodra de uitgepakte grootte `MAX_RAW` (512 kB) overschrijdt, stopt het uitpakken en komt er 413. Let op: in workerd pakt `DecompressionStream` naar verwachting elk invoerbrok in één keer helemaal uit, dus het geheugen is ongeveer invoerbrok × ~1000 (gzip pakt tot ongeveer 1000× uit) plus 512 kB, ook boven onze grens. `MAX_GZIP` begrenst dat in het slechtste geval; het is niet gemeten in workerd en moet na de uitrol worden nagekeken (geheugen en CPU in het dashboard). De sleutelcontrole kan niet vóór het lezen van de body: de paginacode staat in de body zelf, en een nieuwe pagina heeft nog geen sleutel. Getest met 40 MB uitgepakt uit minder dan 100 kB |
 | Limieten raken op door succes | Noodrem `PAUSED=1` weigert uploads met `Retry-After`. De mod wacht bij elke fout steeds langer, tot ruim een uur |
 | De mod stuurt de sleutel naar het verkeerde adres | Alleen https (of localhost), en redirects worden niet gevolgd |
@@ -230,17 +230,114 @@ hem te ontleden. Koud gemeten in lokale workerd met de upload van 28 december (3
 De Worker doet dus ongeveer hetzelfde als eerst; het uitknippen is ±1,5 ms extra werk voor D1, dat in
 productie niet bij de CPU van de Worker hoort. Dat laatste is niet in productie nagemeten.
 
-## Gratis limieten (Cloudflare, stand eind 2026, controleer bij uitrol)
+## Gratis limieten (Cloudflare, stand 29 december 2026, controleer bij uitrol)
+
+Volgens de documentatie van Cloudflare (nagezocht door de regisseur; vanuit de bouwomgeving niet bereikbaar)
+heeft een gratis D1-database 500 MB en gelden de dagelijkse rijlimieten sinds 1 september 2026 hard: daarboven
+geven de query's een fout tot middernacht UTC. Een isolate mag zelden over de CPU-grens, maar een Worker die er
+steeds overheen gaat wordt afgebroken.
 
 | Limiet | Per dag | Wat een speler gebruikt |
 |---|---|---|
-| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen, plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Een bezoek aan een deellink, van wie dan ook, kost er 1 (zie "Kosten van een bezoek aan een deellink") |
-| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, 4 bij de eerste upload van een nieuwe sessie (de vorige sessie wordt afgeslankt, zie hieronder). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
+| Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen; met de stand in delen 4 extra per 10 minuten (samen ±84 per speeluur). Plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Een bezoek aan een deellink, van wie dan ook, kost er 1 (zie "Kosten van een bezoek aan een deellink") |
+| D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, meer bij de eerste upload van een nieuwe sessie (nieuwe rij met indexen, en de vorige sessie wordt afgeslankt). Elk deel van een stand in delen 1 (zie "Volle upload in delen"). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn". Een deellink openen leest er 3 tot 4 |
-| D1 opslag | 500 MB per database, 5 GB per account (zie hieronder) | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte upload is hooguit ongeveer 1,1 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
+| D1 opslag | 500 MB per database, 5 GB per account | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte is hooguit ongeveer 1,1 MB, met delen ongeveer 1,6 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
 | Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
-| Rekentijd | 10 ms per verzoek | **Een upload zit er in productie boven** (14 tot 87 ms, zie "Rekentijd van een upload" hieronder). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
+| Rekentijd | 10 ms per verzoek | **Een volle upload zit er in productie boven** (13 tot 87 ms); een lichte niet (5,9 ms). Met de stand in delen blijft elk verzoek eronder (zie "Volle upload in delen"). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 | Grootte van de upload (bandbreedte) | geen limiet | Gzip maakt de echte upload van 269 kB tot 37 kB (7x) |
+
+### Volle upload in delen (29 december)
+
+Een volle upload kost in productie 13 tot 52 ms CPU. Vanaf de eerstvolgende mod kan dezelfde stand in vijf
+verzoeken: een lichte upload (de kern) en vier delen. Oudere mods (0.8.1 tot 0.10.0) sturen zoals ze deden en
+kosten evenveel als eerst.
+
+**Waar de tijd zit** (volle upload van 28 december, lokale workerd met lege D1-stub, koud, mediaan van 9):
+verzoek aannemen en sleutel 2 ms, uitpakken en ontleden 3,5 ms, opschonen 11 ms, diepte en lengtes 1,5 ms,
+`stringify` en opslaan 1,5 tot 2 ms. Samen 20 tot 22 ms.
+
+**Afgewogen:**
+
+| Optie | Uitkomst |
+|---|---|
+| Goedkoper opschonen | Zelfs helemaal niet opschonen is 8,7 ms; er blijft dus geen ruimte. Een andere volgorde in `pick` gaf niets meetbaars |
+| Ongecontroleerd bewaren, controleren bij lezen | 8,7 ms bij schrijven, en ±11 ms erbij op elke keer lezen, ook voor een kijker van een deellink. Lezen is nu doorgeven zonder ontleden. Afgevallen |
+| In twee delen (relations, world) | 12 en 13 ms per deel. Te duur |
+| Kern plus vier delen van ±70 kB | Gekozen |
+
+**Koud, mediaan van 11 verse processen, niet in productie:**
+
+| Verzoek | invoer | CPU mediaan | hoogste |
+|---|---|---|---|
+| volle upload, oude en nieuwe dienst | 350 kB | 22,0 en 22,2 ms | 24 ms |
+| kern | 62 kB | 7,6 ms | 9,3 ms |
+| kern met `roster[].upgrades` op 120 regels (mod 0.10.0, proefdata) | 78 kB | 8,6 ms | 9,4 ms |
+| deel `lords-a` / `lords-b` | 80 / 72 kB | 8,5 / 7,7 ms | 9,8 ms |
+| deel `world-a` / `world-b` | 73 / 64 kB | 8,1 / 8,5 ms | 10,3 ms |
+
+Hierin zit ±2 ms voor het verzoek zelf. In productie was een lichte upload sneller (5,9 ms) dan lokaal. Na de
+uitrol in het dashboard nakijken. Alle 120 regels van `party.roster` passen: de controle van `upgrades` gebeurt
+in de rij zelf en kost niets meetbaars (met een kopie per doel 1,5 ms).
+
+#### Contract voor de mod
+
+Rol eerst de dienst uit; de mod vraagt niets na behalve het antwoord op de kern.
+
+1. **Kern.** `POST /v1/ingest` zoals een lichte upload (`"heavy": false`, zonder `world`, `policyInfo`,
+   `captives`, `relations.lords`, `relations.notables`). Antwoord: `{ ok, minInterval, heavy, parts: true }`.
+2. **Alleen als het antwoord `parts: true` heeft** en het tijd is voor een volle stand (`HeavyGate` zegt niet
+   licht, of `heavy: false` in het antwoord): meteen de vier delen. Ontbreekt `parts` (oudere dienst, eigen
+   `Endpoint`), dan de volgende upload vol zoals nu.
+3. **Delen,** in deze volgorde, na elkaar, zonder wachttijd:
+   `POST /v1/ingest/part?page=<paginacode>&session=<session.id>&campaign=<session.campaignId>&part=<naam>`,
+   met dezelfde `Authorization: Bearer <uploadsleutel>`, `Content-Type: application/json` en liefst
+   `Content-Encoding: gzip`. `campaign` URL-gecodeerd, leeg als er geen is. Body:
+   `{ "schema": 1, "snapshot": { ... } }` met alleen:
+
+   | `part` | `snapshot` |
+   |---|---|
+   | `lords-a` | `relations.lords` (de eerste helft, afgerond naar boven), `policyInfo` |
+   | `lords-b` | `relations.lords` (de rest), `captives` |
+   | `world-a` | `world.trade`, `world.wanderers`, `world.towns` |
+   | `world-b` | `world.kingdoms`, `clans`, `places`, `rules`, `workshopTypes`, `tournaments`, `issues`, `workshopSlots`, en `relations.notables` |
+
+   De vorm van elk blok is die van de volle upload. Een deel **vervangt** zijn blokken: wat ontbreekt, is weg.
+   Stuur een lege lijst als lege lijst, ook een lege helft van de lords. Stuur alle vier, ook als er niets in
+   zit (`"snapshot": {}`). Hooguit 300 lords per helft; de rest valt weg.
+4. **Antwoord:** `{ ok: true }`. Bij elke andere uitkomst stoppen, de rest niet sturen, en `HeavyGate` niet op
+   "de dienst heeft alles" zetten: de volgende upload is weer een kern met alle delen. Alleen na de vier keer 200
+   mag de mod licht sturen.
+
+   | Code | Betekenis | Wat de mod doet |
+   |---|---|---|
+   | 409 | geen kern van deze sessie (of niet de laatste), of niet op volgorde | stoppen; volgende ronde opnieuw |
+   | 429 | dit deel is er al | stoppen; volgende ronde opnieuw |
+   | 413 | deel te groot (400 kB invoer, 200 kB na opschonen) | stoppen; de volgende stand vol in één keer (`/v1/ingest` zonder `heavy`) |
+   | 401, 403, 503 | zoals bij de gewone upload | zoals bij de gewone upload |
+
+   Een herhaling van een deel waarvan het antwoord verloren ging krijgt 429; dat is goed, begin de volgende
+   ronde gewoon opnieuw.
+
+**Half verstuurd** kan niets stuk maken. Wat niet aankwam houdt de vorige waarde van deze sessie. De eerste helft
+van de lords wacht in `data.staged` en de oude lijst blijft heel tot de tweede er is. Bij een nieuwe sessie
+toont de site tot dan alleen wat binnen is, en de vorige sessie verliest haar zware blokken pas bij `world-b`.
+`updated_at` (waar de site op ververst) schuift bij de kern en bij `world-b`.
+
+**Rem, zonder schrijfactie:** een deel wordt alleen aangenomen voor de laatst geüploade sessie, één keer per
+geaccepteerde kern en op volgorde (`data.parts`). Sleutel, blokkade en rem gaan vóór het lezen van de body. Per
+25 seconden kan een pagina dus hooguit 1 kern en 4 delen schrijven.
+
+**Kosten** (`meta.rows_written` en `rows_read` in lokale D1):
+
+| | geschreven | gelezen |
+|---|---|---|
+| kern, bestaande sessie | 3 | 5 |
+| elk deel | 1 (`world-b` 2 als er een vorige sessie af te slanken is) | 5 tot 8 (`world-b` hooguit ±45 bij 40 sessies) |
+| oude volle upload | 3 | 4 |
+
+Bij 1 upload per minuut en een volle stand per 10 minuten: ±204 geschreven rijen en ±84 verzoeken per speeluur
+(eerst 180 en 60).
 
 ### Rekentijd van een upload
 
@@ -326,16 +423,24 @@ de vorige volle terug, en alleen de nieuwste sessie van elke campagne bewaart he
 Via een deellink zijn deze velden ook te zien: het zijn gegevens van het spel en van de eigen
 werkplaatsen, in speltijd, zonder echte tijd of paginacode.
 
-Vuistregel: de schrijflimiet is de krapste. Bij 1 upload per minuut is er ruimte voor ruim 500
-speeluren per dag. De opslag is de tweede grens. Volgens de veiligheidsreview van 3 december geldt
-op het gratis plan 500 MB per database, niet 5 GB; dat is niet live nagekeken, want de proxy
-weigerde de documentatie van Cloudflare. Klopt het, dan telt dit, met 500 MB per database:
+Vuistregel: de schrijflimiet is de krapste, en hij is hard. Alle spelers samen:
+
+| Per dag | zonder delen | met delen |
+|---|---|---|
+| speeluren door de schrijflimiet (100.000 rijen) | ±550 | ±490 |
+| speeluren door de verzoeklimiet (100.000, sitebezoeken niet meegeteld) | ±1.650 | ±1.190 |
+| speeluren door de leeslimiet (5 miljoen) | ruim 10.000 | ruim 10.000 |
+| spelers die elk 2 uur per dag spelen | ±270 | ±240 |
+
+Sitebezoeken gaan van dezelfde verzoeken en leesacties af; een tijdlijn openen schrijft 1 rij. De opslag is de
+tweede grens, met 500 MB per database:
 
 | | Grootste omvang | Database vol bij |
 |---|---|---|
 | Eén rij, één upload | 560 kB (`MAX_STORED`, gemeten in bytes zoals opgeslagen) | |
 | Eén rij, blokken uit een volle upload plus een lichte | ±1,1 MB (2 × 560 kB; meer stapelt niet, want blokken in een lichte upload worden genegeerd). Onder de rijgrens van D1 (2 MB) | |
-| Eén pagina, 40 campagnes van één sessie, elk vol plus licht | ±45 MB plus portret | ±11 pagina's |
+| Eén rij met delen (kern plus vier delen) | ±1,6 MB (560 kB plus 5 × 200 kB). Onder de rijgrens van D1 | |
+| Eén pagina, 40 sessies vol met opzet gemaakte delen | ±64 MB plus portret | ±8 pagina's |
 
 Dat is de grens tegen iemand die het met opzet doet: de dienst begrenst de bekende blokken, maar
 onbekende velden in de snapshot komen door (teksten en lijsten afgekapt, niet het aantal velden) tot die 560 kB.
@@ -366,8 +471,7 @@ nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en d
 snapshot. Per speler met één campagne: de nieuwste sessie tot ±400 kB, plus 39 oudere van 85 kB
 (korte sessie) tot 220 kB (volle reeks en events), dus 3,7 tot 9 MB. Elke extra campagne kost ±250 kB
 extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 135 spelers; zonder
-het afslanken was dat 35 tot 60. Het slechtste geval (40 campagnes van één sessie, elk vol plus
-licht) is de 45 MB per pagina hierboven.
+het afslanken was dat 35 tot 60. Het slechtste geval met opzet is de 64 MB per pagina hierboven.
 Kaartcoördinaten (`x` en `y` in `world.places`, `world.clans`, `world.trade.towns` en `party`) gaan
 alleen door als ze hooguit 100000 van nul liggen; anders valt het veld weg, bij een plek de hele plek.
 Kaartplekken (`world.places`, 24 december, berekend en niet gemeten): hooguit 250, ±130 B per plek
@@ -399,19 +503,20 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
 - [x] Namen en lijsten in de dienst begrenzen (een naam van 400.000 tekens liet het tabblad van een kijker 8
       seconden hangen). Uitgerold op 28 december.
 - [x] De site toont bij 403 op inloggen dat de pagina geblokkeerd is.
-- [ ] De opslaglimiet van D1 nakijken (500 MB per database?) en de remmen erop afstemmen. Eén
-      aanvaller kan nu met ongeveer 11 eigen pagina's de database vullen, en met ongeveer 10 de
-      schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres helpt weinig, want
-      `ipKey` gebruikt het volledige adres en met IPv6 heeft een aanvaller er veel. Dit bestond al
-      vóór het portret.
+- [ ] Remmen op de opslag en de schrijflimiet. D1 is 500 MB per gratis database en de dagelijkse rijlimieten zijn
+      hard. Eén aanvaller kan met ongeveer 8 eigen pagina's de database vullen, en met ongeveer 6 (1 kern en 4
+      delen per 25 seconden) de schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres telt
+      sinds 29 december per /64, maar wie veel netwerken heeft komt daar langs.
       Tot de release afgedekt door `MAX_PAGES`.
+- [ ] De mod stuurt de volle stand in delen (zie "Volle upload in delen"). Tot dan blijft een volle upload boven
+      de 10 ms.
 - [ ] Vóór de Workshop-release `MAX_PAGES` in `worker/wrangler.toml` leeg maken (nu "1": alleen de
       pagina van de eigenaar) en opnieuw uitrollen. Daarna gelden de remmen en de punten hierboven
       weer volledig.
-- [ ] Uitloggen trekt het token alleen in de browser in; een gekopieerd token blijft 30 dagen
-      geldig, tot een nieuw wachtwoord. Overwegen: een route "log overal uit" die de tokengeneratie
-      per pagina ophoogt, of een kortere `TOKEN_TTL`.
-- [ ] Controleren of de Workshop-regels van TaleWorlds en Steam iets zeggen over mods die data
-      naar buiten sturen. Niet nagezocht.
+- [x] Besloten (29 december): uitloggen trekt het token niet in de dienst in. Uitloggen wist het in de browser;
+      een nieuw wachtwoord maakt alle inlogtokens en de deellink direct ongeldig. Een tweede weg daarvoor
+      ("log overal uit") komt er niet.
+- [ ] Regels van TaleWorlds en Steam: nagezocht op 29 december (`docs/workshop.md`), niets gevonden over mods die
+      data naar buiten sturen. Voor de release nog één keer op de pagina's zelf lezen.
 - [ ] Overwegen: versleuteling aan de kant van de speler, zodat de dienst de data niet kan lezen.
       Kost meer werk in de mod (net472 heeft geen AES-GCM) en is nu niet nodig.

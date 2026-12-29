@@ -48,6 +48,22 @@ const LIGHT_PATHS = ['$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.ca
 // SQL: heeft de kolom data minstens een van die blokken? Vijf gebonden parameters: ...LIGHT_PATHS.
 const HAS_LIGHT_BLOCKS = `(${LIGHT_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`;
 
+// Een volle stand in delen (docs/veiligheid.md, "Volle upload in delen"): de kern is een lichte upload, daarna
+// komen de grote blokken in vier verzoeken, altijd in deze volgorde. Samen precies LIGHT_PATHS. Zo blijft elk
+// verzoek onder de 10 ms rekentijd. De lords gaan in twee helften: de eerste wacht in data.staged tot de tweede
+// er is, zodat de site nooit een halve lijst ziet.
+const PART_ORDER = ['lords-a', 'lords-b', 'world-a', 'world-b'];
+const PART_PATHS = {
+  'lords-a': ['$.snapshot.policyInfo'],
+  'lords-b': ['$.snapshot.captives'],
+  'world-a': ['$.snapshot.world.trade', '$.snapshot.world.wanderers', '$.snapshot.world.towns'],
+  'world-b': ['$.snapshot.relations.notables', '$.snapshot.world.kingdoms', '$.snapshot.world.clans', '$.snapshot.world.places',
+    '$.snapshot.world.rules', '$.snapshot.world.workshopTypes', '$.snapshot.world.tournaments', '$.snapshot.world.issues',
+    '$.snapshot.world.workshopSlots'],
+};
+const LORDS_PATH = '$.snapshot.relations.lords';
+const MAX_PART = 200 * 1024;            // bytes van de opgeschoonde blokken van één deel: een rij blijft onder de 2 MB van D1
+
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
 const RE_SESSION = /^[0-9A-Za-z-]{8,40}$/;
 const RE_SHARE = /^[A-Za-z0-9_-]{43}$/;
@@ -92,6 +108,7 @@ async function route(request, env) {
 
   if (path === '' || path === '/v1') return json({ service: 'bannersnort', ok: true });
   if (path === '/v1/ingest' && m === 'POST') return ingest(request, env);
+  if (path === '/v1/ingest/part' && m === 'POST') return ingestPart(request, env, url);
   if (path === '/v1/login' && m === 'POST') return login(request, env);
   if (path === '/v1/portrait' && m === 'PUT') return putPortrait(request, env, url);
 
@@ -200,15 +217,7 @@ async function ingest(request, env) {
   // volle upload van een sessie, niet bij een lichte: anders verliest de campagne haar blokken voordat de
   // nieuwe sessie ze heeft. Alleen een rij die ze nog heeft wordt herschreven (normaal de vorige sessie van
   // die campagne: 1 geschreven rij). Zonder campaignId (nieuwe of oudere sessie) geldt de campagne niet als grens.
-  if (!light && (!existing || !existing.heavy)) {
-    const cid = data.session.campaignId || null;
-    stmts.push(env.DB.prepare(
-      `UPDATE sessions SET data = json_remove(data, ${HEAVY_PATHS.map(() => '?').join(', ')})
-       WHERE page_id = ? AND id != ?
-         AND (? IS NULL OR json_extract(summary, '$.campaignId') IS NULL OR json_extract(summary, '$.campaignId') = ?)
-         AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`
-    ).bind(...HEAVY_PATHS, pageId, s.id, cid, cid, ...HEAVY_PATHS));
-  }
+  if (!light && (!existing || !existing.heavy)) stmts.push(slim(env, pageId, s.id, data.session.campaignId || null));
   if (!existing) {
     stmts.push(env.DB.prepare(
       `DELETE FROM sessions WHERE page_id = ? AND id NOT IN
@@ -217,7 +226,117 @@ async function ingest(request, env) {
   }
   const [saved] = await env.DB.batch(stmts);
   // heavy: heeft de dienst nu de zware blokken van deze sessie? Zo niet, dan stuurt de mod alles.
-  return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL, heavy: light ? !!saved.results[0].heavy : true });
+  // parts: deze dienst neemt de grote blokken ook in delen aan (/v1/ingest/part).
+  return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL, heavy: light ? !!saved.results[0].heavy : true, parts: true });
+}
+
+// Haalt de zware blokken uit de andere sessies van dezelfde campagne.
+function slim(env, pageId, sessionId, cid) {
+  return env.DB.prepare(
+    `UPDATE sessions SET data = json_remove(data, ${HEAVY_PATHS.map(() => '?').join(', ')})
+     WHERE page_id = ? AND id != ?
+       AND (? IS NULL OR json_extract(summary, '$.campaignId') IS NULL OR json_extract(summary, '$.campaignId') = ?)
+       AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`
+  ).bind(...HEAVY_PATHS, pageId, sessionId, cid, cid, ...HEAVY_PATHS);
+}
+
+// Een deel van de grote blokken bij de laatst geüploade sessie. Alles wat beslist staat in het adres, dus
+// sleutel, blokkade en rem gaan vóór het lezen van de body. De rem kost geen schrijfactie: per geaccepteerde
+// kern mag elk deel één keer, in volgorde. De stand daarvan (data.parts, "<tijd van de kern>:<aantal>") gaat
+// mee in de ene rij die het deel toch al schrijft.
+async function ingestPart(request, env, url) {
+  if (env.PAUSED === '1') throw new HttpError(503, 'uploads staan tijdelijk uit', { 'Retry-After': '3600' });
+  const key = bearer(request);
+  if (!key || key.length < 32 || key.length > 128) throw new HttpError(401, 'geen geldige uploadsleutel');
+  const q = url.searchParams;
+  const pageId = q.get('page') || '';
+  const sessionId = q.get('session') || '';
+  const campaign = q.get('campaign') || '';
+  const part = q.get('part') || '';
+  const n = PART_ORDER.indexOf(part) + 1;
+  if (!RE_PAGE.test(pageId)) throw new HttpError(400, 'ongeldige paginacode');
+  if (!RE_SESSION.test(sessionId)) throw new HttpError(400, 'ongeldige sessie');
+  if (campaign.length > 80) throw new HttpError(400, 'ongeldige campagne');
+  if (!n) throw new HttpError(400, 'onbekend deel');
+
+  const uploadHash = await sha256(key);
+  const page = await env.DB.prepare('SELECT upload_hash, last_upload_at, latest_session, blocked FROM pages WHERE id = ?').bind(pageId).first();
+  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+  if (page.blocked) throw new HttpError(403, BLOCKED);
+  const row = page.latest_session === sessionId ? await env.DB.prepare(
+    "SELECT json_extract(summary, '$.campaignId') AS cid, json_extract(data, '$.parts') AS parts FROM sessions WHERE page_id = ? AND id = ?"
+  ).bind(pageId, sessionId).first() : null;
+  if (!row || (row.cid || '') !== campaign) throw new HttpError(409, 'stuur eerst de upload van deze sessie');
+  const [core, have] = String(row.parts || '').split(':');
+  const done = Number(core) === page.last_upload_at ? Number(have) : 0;
+  if (done >= n) throw new HttpError(429, 'dit deel is er al', { 'Retry-After': String(MIN_UPLOAD_INTERVAL) });
+  if (done !== n - 1) throw new HttpError(409, 'stuur de delen op volgorde');
+
+  const body = await readJson(request, MAX_BODY, { allowGzip: true, maxGzip: MAX_GZIP });
+  if (body.schema !== 1) throw new HttpError(400, 'onbekende schemaversie');
+  if (!isObj(body.snapshot)) throw new HttpError(400, 'geen snapshot');
+  // Alleen de blokken van dit deel; wat er verder in staat wordt niet eens opgeschoond.
+  const paths = part.startsWith('lords') ? [...PART_PATHS[part], LORDS_PATH] : PART_PATHS[part];
+  const wanted = {};
+  for (const path of paths) {
+    const [, , block, sub] = path.split('.');
+    let v = sub ? body.snapshot[block]?.[sub] : body.snapshot[block];
+    if (v === undefined) continue;
+    if (path === LORDS_PATH) v = capRows(v, MAX_LORDS / 2);
+    if (sub) (wanted[block] ||= {})[sub] = v; else wanted[block] = v;
+  }
+  const clean = cleanSnapshot(wanted);
+  let size = 0;
+  const textOf = (path) => {
+    const [, , block, sub] = path.split('.');
+    const v = sub ? clean[block]?.[sub] : clean[block];
+    if (v === undefined) return null;
+    const text = JSON.stringify(v);
+    size += enc.encode(text).byteLength;
+    return text;
+  };
+  // Het deel vervangt zijn blokken in hun geheel, net als een volle upload: wat ontbreekt gaat weg.
+  const set = [];
+  const remove = [];
+  for (const path of PART_PATHS[part]) {
+    const text = textOf(path);
+    if (text === null) remove.push(path); else set.push(path, text);
+  }
+  const lords = part.startsWith('lords') ? textOf(LORDS_PATH) : null;
+  if (size > MAX_PART) throw new HttpError(413, 'te groot om op te slaan');
+
+  // json_set maakt geen tussenliggende objecten: die eerst, als ze er niet zijn.
+  const args = [];
+  let expr = 'data';
+  if (lords !== null || set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.relations.'))) expr = `json_insert(${expr}, '$.snapshot.relations', json('{}'))`;
+  if (set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.world.'))) expr = `json_insert(${expr}, '$.snapshot.world', json('{}'))`;
+  if (remove.length) { expr = `json_remove(${expr}, ${remove.map(() => '?').join(', ')})`; args.push(...remove); }
+  if (set.length) { expr = `json_set(${expr}, ${'?, json(?), '.repeat(set.length / 2 - 1)}?, json(?))`; args.push(...set); }
+  if (part === 'lords-a') {
+    // De eerste helft staat klaar; de oude lijst blijft staan tot de tweede er is.
+    expr = `json_set(${expr}, '$.staged', json(?))`;
+    args.push(lords ?? 'null');             // null = niet meegestuurd, iets anders dan een lege lijst
+  } else if (part === 'lords-b') {
+    // Twee JSON-lijsten als tekst aan elkaar. Is er in beide helften geen, dan gaat de lijst weg.
+    const a = "json_extract(data, '$.staged')";
+    const join = `CASE WHEN ${a} IS NULL THEN ? WHEN ? IS NULL OR ? = '[]' THEN ${a} WHEN ${a} = '[]' THEN ?
+      ELSE substr(${a}, 1, length(${a}) - 1) || ',' || substr(?, 2) END`;
+    expr = `json_insert(json_remove(${expr}, '${LORDS_PATH}', '$.staged'), iif(${a} IS NULL AND ? IS NULL, '$', '${LORDS_PATH}'), json(${join}))`;
+    args.push(lords, lords, lords, lords, lords, lords);
+  }
+  const state = `${page.last_upload_at}:${n}`;
+  const last = n === PART_ORDER.length;
+  const update = env.DB.prepare(
+    `UPDATE sessions SET ${last ? 'updated_at = ?, ' : ''}data = json_set(${expr}, '$.parts', ?)
+     WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') ${n === 1 ? 'NOT LIKE' : '='} ?
+       AND EXISTS (SELECT 1 FROM pages WHERE id = ? AND blocked = 0)
+     RETURNING 1 AS ok`
+  ).bind(...(last ? [unix()] : []), ...args, state, pageId, sessionId,
+    n === 1 ? `${page.last_upload_at}:%` : `${page.last_upload_at}:${n - 1}`, pageId);
+  // Pas met het laatste deel is de stand compleet en verliezen de andere sessies hun zware blokken.
+  const [saved] = await env.DB.batch(last ? [update, slim(env, pageId, sessionId, campaign || null)] : [update]);
+  if (!saved.results.length) throw new HttpError(429, 'dit deel is er al', { 'Retry-After': String(MIN_UPLOAD_INTERVAL) });
+  return json({ ok: true });
 }
 
 // Weigeren na de rem, als het dure werk al gedaan is: de rem gaat dan toch lopen (1 geschreven rij), zodat
@@ -438,6 +557,7 @@ function cleanSnapshot(snap) {
 // Het blok party blijft zoals het kwam (oude velden als roster blijven werken); alleen de velden voor de
 // handelsroute worden gecontroleerd. Een veld dat niet past valt weg.
 const MAX_CARGO = 40;
+const MAX_UPGRADES = 4;
 const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 
 function cleanParty(p) {
@@ -457,7 +577,32 @@ function cleanParty(p) {
       return row;
     }).filter(Boolean);
   } else delete out.cargo;
+  if (Array.isArray(out.roster)) cleanUpgrades(out.roster);
   return out;
+}
+
+// Upgrades per regel van de party (mod 0.10.0): hooguit 4, alleen bekende velden. Zit in elke upload, dus in de
+// rij zelf (vers uit JSON.parse) en zonder kopie: met pickList kostte dit koud 1,5 ms bij 120 regels.
+function cleanUpgrades(roster) {
+  const n = Math.min(roster.length, MAX_ROWS);
+  for (let i = 0; i < n; i++) {
+    const row = roster[i];
+    if (!row || row.upgrades === undefined) continue;
+    if (!Array.isArray(row.upgrades)) { delete row.upgrades; continue; }
+    if (row.upgrades.length > MAX_UPGRADES) row.upgrades.length = MAX_UPGRADES;
+    let bad = false;
+    for (const u of row.upgrades) {
+      if (!isObj(u)) { bad = true; continue; }
+      for (const f in u) {
+        const v = u[f];
+        if (f === 'ready' || f === 'gold' || f === 'itemHave') { if (!isCount(v)) delete u[f]; }
+        else if (f === 'name' || f === 'item' || f === 'perk') {
+          if (typeof v !== 'string') delete u[f]; else if (v.length > 80) u[f] = v.slice(0, 80);
+        } else if (f !== 'perkMissing' || typeof v !== 'boolean') delete u[f];
+      }
+    }
+    if (bad) row.upgrades = row.upgrades.filter(isObj);
+  }
 }
 
 // Ruime grenzen (vanilla blijft ver onder de 100 leden, 10 karavanen en werkplaatsen en 4 dorpen per fief),
@@ -1172,8 +1317,27 @@ async function hit(env, key, max, windowSec, message) {
   await bump(env, key, windowSec);
 }
 
+// Waar de rem op telt: een IPv4-adres zoals het is, een IPv6-adres per /64 (wie er een heeft, heeft ze
+// allemaal). IPv4 in IPv6-vorm (::ffff:a.b.c.d) telt als dat IPv4-adres. Wat geen van beide is, telt als zichzelf.
+function network(address) {
+  const ip = String(address || '').trim().toLowerCase().slice(0, 60);
+  if (!ip) return 'onbekend';
+  if (!ip.includes(':')) return ip;
+  const mapped = ip.match(/^(?:0{0,4}:){2,5}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) return mapped[1];
+  // Zone (%eth0) en een IPv4-staart horen niet bij de eerste vier groepen; de staart telt voor twee.
+  const halves = ip.split('%')[0].replace(/\d{1,3}(?:\.\d{1,3}){3}$/, '0:0').split('::');
+  if (halves.length > 2) return ip;
+  const [head, tail = []] = halves.map((h) => (h ? h.split(':') : []));
+  const gap = 8 - head.length - tail.length;
+  if (halves.length === 2 ? gap < 1 : gap !== 0) return ip;
+  const groups = [...head, ...Array(halves.length === 2 ? gap : 0).fill('0'), ...tail];
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return ip;
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+}
+
 async function ipKey(request, env) {
-  const ip = request.headers.get('CF-Connecting-IP') || 'onbekend';
+  const ip = network(request.headers.get('CF-Connecting-IP'));
   return (await hmac(env.TOKEN_SECRET || 'dev', `ip:${ip}`)).slice(0, 24);
 }
 

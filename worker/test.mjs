@@ -57,7 +57,7 @@ r = await call('POST', '/v1/ingest', { body: upload() });
 assert.equal(r.status, 401, 'zonder sleutel geweigerd');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 200, 'eerste upload maakt de pagina aan');
-assert.deepEqual(r.data, { ok: true, minInterval: 25, heavy: true }, 'succesantwoord: minInterval (seconden) en heavy voor de mod');
+assert.deepEqual(r.data, { ok: true, minInterval: 25, heavy: true, parts: true }, 'succesantwoord: minInterval (seconden) en heavy voor de mod');
 r = await call('POST', '/v1/ingest', { body: upload(), auth: KEY });
 assert.equal(r.status, 429, 'direct opnieuw uploaden wordt geremd');
 assert.ok(Number(r.headers.get('Retry-After')) > 0);
@@ -1651,6 +1651,245 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   old.exec(file('./migrations/0002_blocked.sql'));
   assert.deepEqual(columns(old), columns(sqlite));
   assert.equal(old.prepare('SELECT blocked FROM pages').get().blocked, 0, 'bestaande pagina is niet geblokkeerd');
+}
+
+// --- rem per netwerk: IPv6 telt per /64
+{
+  const P = 'CCCCCCCCCCCCCCC5', K = 'C'.repeat(40);
+  forgetThrottle();
+  await call('POST', '/v1/ingest', { auth: K, body: upload({ page: P, viewHash: viewHash(P, PASS) }) });
+  const key = async (ip) => {
+    sqlite.exec("DELETE FROM limits WHERE key LIKE 'lf:%'");
+    const res = await call('POST', '/v1/login', { body: { page: P, password: 'fout' }, ip });
+    assert.equal(res.status, 401, String(ip));
+    return sqlite.prepare('SELECT key FROM limits WHERE key LIKE ?').get(`lf:${P}:%`).key;
+  };
+  const same = async (list, why) => { const out = []; for (const ip of list) out.push(await key(ip)); assert.equal(new Set(out).size, 1, why); };
+  const differ = async (list, why) => { const out = []; for (const ip of list) out.push(await key(ip)); assert.equal(new Set(out).size, list.length, why); };
+  await same(['2001:db8:1:2::1', '2001:db8:1:2:aaaa:bbbb:cccc:dddd', '2001:0DB8:0001:0002::', '2001:db8:1:2:0:0:1.2.3.4', '2001:db8:1:2::1%eth0'], 'zelfde /64');
+  await differ(['2001:db8:1:2::1', '2001:db8:1:3::1', '2001:db8::1', '::1:2:3:4:5', '1.2.3.4', '1.2.3.5'], 'ander /64 of ander IPv4');
+  await same(['1.2.3.4', '::ffff:1.2.3.4', '0:0:0:0:0:ffff:1.2.3.4'], 'IPv4 in IPv6-vorm');
+  await same(['::1', '::2', '::'], 'zelfde /64 aan het begin');
+  await differ(['vreemd', ':::', '1:2:3', '2001:db8::1::2', 'g::1', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7::8', 'x'.repeat(50)], 'geen adres: telt als zichzelf');
+  await same(['', '   ', 'onbekend'], 'zonder adres');
+  // ook de rem op nieuwe pagina's: vijf adressen uit hetzelfde /64 en dan is het op
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
+  const make = (i, ip) => call('POST', '/v1/ingest', { auth: K, ip, body: upload({ page: `NNNNNNNNNNNNNNN${i}`, viewHash: viewHash(P, PASS) }) });
+  for (let i = 2; i < 7; i++) assert.equal((await make(i, `2001:db8:9:9::${i}`)).status, 200);
+  assert.equal((await make(7, '2001:db8:9:9:ffff::1')).status, 429, 'zesde pagina uit hetzelfde /64');
+  assert.equal((await make(7, '2001:db8:9:a::1')).status, 200);
+  sqlite.exec("DELETE FROM sessions WHERE page_id LIKE 'NNNN%' OR page_id = 'CCCCCCCCCCCCCCC5'");
+  sqlite.exec("DELETE FROM pages WHERE id LIKE 'NNNN%' OR id = 'CCCCCCCCCCCCCCC5'");
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%' OR key LIKE 'lf:%'");
+}
+
+// --- volle stand in delen (/v1/ingest/part)
+{
+  const P = 'DDDDDDDDDDDDDDD6', K = 'D'.repeat(40), vh = viewHash(P, PASS);
+  const P2 = 'EEEEEEEEEEEEEEE7', K2 = 'E'.repeat(40);
+  const lord = (n) => ({ name: `Lord${n}`, relation: n, settlement: 'é', traits: { honor: 1 }, rommel: 1 });
+  const full = (n) => ({
+    key: { day: n }, hero: { name: 'H' },
+    relations: { friends: [{ name: 'f' }], lords: [lord(n)], notables: [{ name: `Not${n}` }] },
+    captives: [{ name: `Cap${n}` }], policyInfo: [{ id: 'p', name: `Pol${n}` }],
+    world: { kingdoms: [{ name: `W${n}`, wars: ['a'] }], rules: { kingdomMinTier: n } },
+  });
+  const core = ({ world, captives, policyInfo, relations: { lords, notables, ...relations }, ...rest }) => ({ ...rest, relations });
+  const ORDER = ['lords-a', 'lords-b', 'world-a', 'world-b'];
+  // Zoals de mod ze maakt: de lords in twee helften.
+  const slices = (s) => {
+    const half = Math.ceil((s.relations.lords?.length ?? 0) / 2);
+    const { trade, wanderers, towns, ...rest } = s.world;
+    return {
+      'lords-a': { relations: { lords: s.relations.lords?.slice(0, half) }, policyInfo: s.policyInfo },
+      'lords-b': { relations: { lords: s.relations.lords?.slice(half) }, captives: s.captives },
+      'world-a': { world: { trade, wanderers, towns } },
+      'world-b': { world: rest, relations: { notables: s.relations.notables } },
+    };
+  };
+  const later = () => sqlite.prepare('UPDATE pages SET last_upload_at = last_upload_at - 60 WHERE id IN (?, ?)').run(P, P2);
+  const send = async (id, snapshot, { heavy = false, campaignId = 'c1', page = P, key = K } = {}) => {
+    later();
+    const res = await call('POST', '/v1/ingest', { auth: key, body: upload({ page, viewHash: viewHash(page, PASS),
+      session: { ...upload().session, id, campaignId }, snapshot, ...(heavy === null ? {} : { heavy }) }) });
+    assert.equal(res.status, 200);
+    return res.data;
+  };
+  const part = (id, name, snapshot, { campaign = 'c1', page = P, key = K, body, gzip = false } = {}) => {
+    const json = body ?? JSON.stringify({ schema: 1, snapshot });
+    return call('POST', `/v1/ingest/part?page=${page}&session=${id}&campaign=${campaign}&part=${name}`,
+      { auth: key, body: gzip ? gzipSync(json) : json, headers: gzip ? { 'Content-Encoding': 'gzip' } : {} });
+  };
+  const sendParts = async (id, s, names = ORDER, opts) => { for (const name of names) assert.equal((await part(id, name, slices(s)[name], opts)).status, 200, `${id} ${name}`); };
+  const row = (id, page = P) => sqlite.prepare('SELECT data, updated_at FROM sessions WHERE page_id = ? AND id = ?').get(page, id);
+  const data = (id, page = P) => JSON.parse(row(id, page).data);
+  const snap = (id, page = P) => data(id, page).snapshot;
+  const changes = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
+  const world = (n) => ({ kingdoms: [{ name: `W${n}`, wars: ['a'] }], clans: [{ id: 'c', x: 1.5 }], places: [], rules: { kingdomMinTier: n },
+    wanderers: [{ name: 'w "\\ é 😀' }], workshopTypes: [], trade: { items: [{ id: 'grain' }], towns: [] }, tournaments: [], issues: [], towns: [{ town: 't' }], workshopSlots: { owned: n } });
+  const stand = (n, lords = 5) => ({ ...full(n), world: world(n), relations: { ...full(n).relations, lords: many(lords, (i) => lord(n * 100 + i)) } });
+
+  // dezelfde stand als één volle upload
+  for (const lords of [5, 1, 0, 600]) {
+    const id = `PART-A-${String(lords).padStart(4, '0')}`;
+    await send(`PART-R-${lords}00000`, stand(1, lords), { heavy: null, page: P2, key: K2 });
+    const want = snap(`PART-R-${lords}00000`, P2);
+    assert.equal(want.relations.lords.length, lords);
+    assert.deepEqual(await send(id, core(stand(1, lords))), { ok: true, minInterval: 25, heavy: false, parts: true });
+    await sendParts(id, stand(1, lords), ORDER, { gzip: lords === 600 });
+    assert.deepEqual(snap(id), want, `${lords} lords: samen gelijk aan een volle upload`);
+    assert.equal(data(id).staged, undefined);
+  }
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+
+  // elk deel schrijft één rij; de site ziet pas iets nieuws als de stand compleet is
+  await send('PART-A-0001', core(stand(1)));
+  sqlite.prepare('UPDATE sessions SET updated_at = 1 WHERE page_id = ?').run(P);
+  for (const name of ORDER) {
+    assert.equal(row('PART-A-0001').updated_at, 1, `voor ${name}`);
+    const before = changes();
+    r = await part('PART-A-0001', name, slices(stand(1))[name]);
+    assert.deepEqual([r.status, r.data], [200, { ok: true }], name);
+    assert.equal(changes() - before, 1, `${name} schrijft één rij`);
+  }
+  assert.ok(row('PART-A-0001').updated_at > 1);
+  const first = snap('PART-A-0001');
+  assert.equal((await send('PART-A-0001', core(stand(1)))).heavy, true);
+  assert.deepEqual(snap('PART-A-0001'), first, 'een volgende kern houdt de blokken');
+  assert.equal(data('PART-A-0001').parts, undefined);
+
+  // half verstuurd: de oude lords blijven heel, niet gehalveerd
+  let before = changes();
+  await sendParts('PART-A-0001', stand(2), ['lords-a']);
+  assert.deepEqual(snap('PART-A-0001').relations.lords, first.relations.lords);
+  assert.equal(snap('PART-A-0001').policyInfo[0].name, 'Pol2');
+  await sendParts('PART-A-0001', stand(2), ['lords-b']);
+  assert.deepEqual(snap('PART-A-0001').relations.lords.map((l) => l.name), ['Lord200', 'Lord201', 'Lord202', 'Lord203', 'Lord204']);
+  assert.equal(snap('PART-A-0001').world.kingdoms[0].name, 'W1');
+  // een volgende kern na een halve set: opnieuw vanaf het eerste deel
+  await send('PART-A-0001', core(stand(3)));
+  assert.equal(snap('PART-A-0001').relations.lords[0].name, 'Lord200');
+  assert.equal((await part('PART-A-0001', 'world-a', slices(stand(3))['world-a'])).status, 409, 'niet halverwege beginnen');
+  await sendParts('PART-A-0001', stand(3));
+
+  // de rem: elk deel één keer per kern, op volgorde, zonder schrijfactie, ook niet voor een kapotte body
+  before = changes();
+  for (const name of ORDER) {
+    r = await part('PART-A-0001', name, null, { body: '{kapot' });
+    assert.equal(r.status, 429, 'geweigerd voor de body gelezen wordt');
+    assert.equal(r.headers.get('Retry-After'), '25');
+  }
+  await send('PART-A-0001', core(stand(3)));
+  before = changes();
+  for (const name of ORDER.slice(1)) assert.equal((await part('PART-A-0001', name, null, { body: '{kapot' })).status, 409, `${name} voor zijn beurt`);
+  assert.equal(changes(), before);
+
+  // een deel vervangt zijn blokken: wat ontbreekt gaat weg, wat niet bij het deel hoort telt niet
+  const junk = { hero: { name: 'INDRINGER' }, key: { day: 999 } };
+  r = await part('PART-A-0001', 'lords-a', { ...junk, relations: { lords: [lord(7)], friends: [{ name: 'INDRINGER' }], notables: [] }, captives: [], world: {} });
+  assert.equal(r.status, 200);
+  assert.equal((await part('PART-A-0001', 'lords-b', junk)).status, 200);
+  assert.equal((await part('PART-A-0001', 'world-a', junk)).status, 200);
+  assert.equal((await part('PART-A-0001', 'world-b', { ...junk, world: { rules: { kingdomMinTier: 8 }, trade: {} } })).status, 200);
+  const s = snap('PART-A-0001');
+  assert.deepEqual([s.relations.lords.map((l) => l.name), 'rommel' in s.relations.lords[0], s.relations.notables, s.captives, s.policyInfo, s.relations.friends[0].name, s.hero.name, s.key.day, s.world],
+    [['Lord7'], false, undefined, undefined, undefined, 'f', 'H', 3, { rules: { kingdomMinTier: 8 } }]);
+
+  // niet meer dan 600 lords, ook als een mod meer in een helft stopt
+  await send('PART-A-0001', core(stand(4)));
+  await part('PART-A-0001', 'lords-a', { relations: { lords: many(600, () => ({ name: 'a' })) } });
+  await part('PART-A-0001', 'lords-b', { relations: { lords: many(600, () => ({ name: 'b' })) } });
+  assert.equal(snap('PART-A-0001').relations.lords.length, 600);
+
+  // een nieuwe sessie: de vorige houdt haar blokken tot de laatste van de vier binnen is
+  await send('PART-B-0001', core(stand(5)));
+  await sendParts('PART-B-0001', stand(5), ORDER.slice(0, 3));
+  assert.equal(snap('PART-A-0001').relations.lords.length, 600, 'nog niet afgeslankt');
+  before = changes();
+  await sendParts('PART-B-0001', stand(5), ['world-b']);
+  assert.equal(changes() - before, 2, 'het deel en de vorige sessie');
+  assert.deepEqual([snap('PART-A-0001').world, snap('PART-A-0001').captives, snap('PART-A-0001').relations.lords], [undefined, undefined, undefined]);
+  await send('PART-B-0001', core(stand(5)));
+  await sendParts('PART-B-0001', stand(5), ORDER.slice(0, 3));
+  before = changes();
+  await sendParts('PART-B-0001', stand(5), ['world-b']);
+  assert.equal(changes() - before, 1, 'daarna niet meer');
+
+  // zonder relations of world in de kern maken de delen het blok aan
+  await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+  await sendParts('PART-C-0001', stand(6), ORDER, { campaign: 'c2' });
+  assert.deepEqual(Object.keys(snap('PART-C-0001').relations).sort(), ['lords', 'notables']);
+  assert.equal(snap('PART-C-0001').world.trade.items[0].id, 'grain');
+  assert.equal(snap('PART-B-0001').world.kingdoms[0].name, 'W5', 'andere campagne blijft');
+
+  // alleen de laatst geüploade sessie van dezelfde campagne
+  before = changes();
+  const a1 = slices(stand(6))['lords-a'];
+  assert.equal((await part('PART-B-0001', 'lords-a', a1)).status, 409, 'niet de laatste sessie');
+  assert.equal((await part('PART-Z-0001', 'lords-a', a1)).status, 409, 'onbekende sessie');
+  assert.equal((await part('PART-C-0001', 'lords-a', a1)).status, 409, 'andere campagne');
+  assert.equal(changes(), before);
+
+  // sleutel, pagina, blokkade, noodrem, vorm
+  const q = { campaign: 'c2' };
+  await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+  const p1 = (o = {}, name = 'lords-a') => part('PART-C-0001', name, a1, { ...q, ...o });
+  before = changes();
+  assert.equal((await p1({ key: 'F'.repeat(40) })).status, 403);
+  assert.equal((await p1({ key: K2 })).status, 403, 'sleutel van een andere pagina');
+  assert.equal((await p1({ key: 'kort' })).status, 401);
+  assert.equal((await p1({ page: 'QQQQQQQQQQQQQQQ2' })).status, 403);
+  assert.equal((await p1({ page: 'x' })).status, 400);
+  assert.equal((await part('x', 'lords-a', a1, q)).status, 400);
+  assert.equal((await p1({ campaign: 'x'.repeat(81) })).status, 400);
+  for (const name of ['', 'lords', '__proto__', 'toString']) assert.equal((await p1({}, name)).status, 400, `deel ${name}`);
+  sqlite.prepare('UPDATE pages SET blocked = 1 WHERE id = ?').run(P);
+  before = changes();
+  r = await p1();
+  assert.deepEqual([r.status, r.data.error], [403, 'This page has been blocked by the service owner.']);
+  sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+  env.PAUSED = '1';
+  assert.equal((await p1()).status, 503);
+  env.PAUSED = '0';
+  before = changes();
+  for (const body of ['{kapot', '[]', '{"snapshot":{}}', '{"schema":2,"snapshot":{}}', '{"schema":1}', '{"schema":1,"snapshot":[]}']) {
+    assert.equal((await p1({ body })).status, 400, body);
+  }
+  assert.equal((await p1({ body: 'x'.repeat(400 * 1024 + 1) })).status, 413);
+  const huge = { relations: { lords: many(300, () => ({ name: 'é'.repeat(80), clan: 'é'.repeat(80), kingdom: 'é'.repeat(80), settlement: 'é'.repeat(80) })) },
+    policyInfo: many(100, () => ({ secondaryEffects: 'é'.repeat(600) })) };
+  assert.ok(Buffer.byteLength(JSON.stringify(huge)) > 256 * 1024);
+  assert.equal((await part('PART-C-0001', 'lords-a', huge, { ...q, gzip: true })).status, 413);
+  assert.equal(changes(), before, 'niets geweigerds schrijft');
+
+  // blokkade tussen de controle en het schrijven
+  const prepare = DB.prepare;
+  DB.prepare = (sql) => { if (sql.startsWith('UPDATE sessions SET data')) sqlite.prepare('UPDATE pages SET blocked = 1 WHERE id = ?').run(P); return prepare(sql); };
+  try { r = await p1(); } finally { DB.prepare = prepare; }
+  assert.equal(r.status, 429);
+  assert.equal(data('PART-C-0001').staged, undefined);
+  sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+
+  for (const id of [P, P2]) { sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(id); sqlite.prepare('DELETE FROM pages WHERE id = ?').run(id); }
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
+}
+
+// --- upgrades in de party (mod 0.10.0)
+{
+  const up = async (upgrades) => (await ingestAt({ snapshot: { key: { day: 2 }, party: { roster: [{ name: 'a', upgrades }] } } })).data.snapshot.party.roster[0];
+  const good = { name: 'Elite', ready: 3, gold: 100, item: 'War Horse', itemHave: 2, perk: 'P', perkMissing: true };
+  assert.equal(JSON.stringify((await up([good, { name: 'b', ready: 0, gold: 0 }])).upgrades), JSON.stringify([good, { name: 'b', ready: 0, gold: 0 }]), 'byte voor byte gelijk');
+  assert.deepEqual((await up([])).upgrades, [], 'leeg = hoogste rang');
+  assert.equal((await up(many(9, () => good))).upgrades.length, 4);
+  for (const bad of ['x', 7, null, {}]) assert.deepEqual(await up(bad), { name: 'a' });
+  assert.deepEqual((await up([null, 'x', { name: 'n'.repeat(90), ready: -1, gold: 1.5, item: 7, itemHave: '2', perk: null, perkMissing: 'ja', evil: 1 }])).upgrades, [{ name: 'n'.repeat(80) }]);
+  forgetThrottle();
+  const raw = JSON.stringify(upload({ viewHash: viewHash(PAGE, 'nieuw-wachtwoord-1'), snapshot: { key: { day: 2 }, party: { roster: 'R' } } }))
+    .replace('"R"', '[{"name":"a","upgrades":[{"__proto__":{"gold":1},"constructor":"x","toString":"y","gold":2}]}]');
+  assert.equal((await call('POST', '/v1/ingest', { auth: KEY, body: raw })).status, 200);
+  assert.deepEqual((await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot.party.roster[0].upgrades, [{ gold: 2 }]);
+  const out = (await ingestAt({ snapshot: { key: { day: 2 }, party: { roster: [null, 'x', { name: 'oud' }] } } })).data.snapshot;
+  assert.deepEqual(out.party.roster, [null, 'x', { name: 'oud' }], 'oudere mods: ongemoeid');
 }
 
 // --- tijdlijn van een campagne (/v1/chronicle)
