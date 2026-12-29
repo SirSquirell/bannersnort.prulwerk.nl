@@ -38,14 +38,16 @@ function Group({ title, children }) {
   );
 }
 
-const siegeLines = (snap, s) => {
+// told: garnizoen en voedsel staan al bij Fiefs at risk.
+const siegeLines = (snap, s, told) => {
   const who = besieger(s);
   if (s.kind !== 'mine') return [who ? (s.kind === 'attack' ? A().led(s.by || who) : A().by(who)) : null];
-  return [who ? A().by(who) : A().unknownBy, ...Object.values(siegeFacts(snap, s))];
+  const { holds, ...facts } = siegeFacts(snap, s);
+  return [who ? A().by(who) : A().unknownBy, told && s.fief ? null : holds, ...Object.values(facts)];
 };
 const armySub = (a) => [a.at || a.near ? null : A().noPlace, a.near ? A().near(a.near) : null, a.parties === null ? null : plural(a.parties, 'party')].filter(Boolean).join(' · ');
 
-export default function ArmiesCard({ snap, scene: { sieges, armies, map } }) {
+export default function ArmiesCard({ snap, scene: { sieges, armies, map }, told }) {
   const both = sieges.length > 0 && Boolean(armies);
   const list = armies || [];
   const numbered = Boolean(map) && list.some((a) => a.nr !== null);
@@ -56,7 +58,7 @@ export default function ArmiesCard({ snap, scene: { sieges, armies, map } }) {
         {sieges.length ? (
           <Group title={both ? A().sieges : null}>
             <ShowAll items={sieges} first={5} label={A().sieges}>
-              {(s, i) => <Row key={s.name} first={!i} main={s.name} right={A().kinds[s.kind]} tone={TONES[s.kind]} lines={siegeLines(snap, s)} />}
+              {(s, i) => <Row key={s.name} first={!i} main={s.name} right={A().kinds[s.kind]} tone={TONES[s.kind]} lines={siegeLines(snap, s, told)} />}
             </ShowAll>
           </Group>
         ) : null}

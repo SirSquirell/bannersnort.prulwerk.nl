@@ -163,6 +163,17 @@ export const and = (list) => (list.length < 2 ? list.join('') : `${list.slice(0,
 // Door wie: "Monchug of Khuzait", een van beide, of null (oude mod).
 export const besieger = (s) => (s.by && s.faction ? T.siege.byOf(s.by, s.faction) : s.by || s.faction);
 
+// Wat er binnen is, als losse stukken: het garnizoen met de militie, en hoe lang het voedsel nog duurt.
+export function insideBits(f) {
+  const S = T.siege;
+  const food = foodShortage(f);
+  const men = [plot(f.garrison) ? S.garrison(n(f.garrison)) : null, plot(f.militia) ? S.militia(n(f.militia)) : null].filter(Boolean);
+  let left = null;
+  if (food && food.days < LONG) left = food.days > 0 ? S.food(plural(food.left, 'day')) : S.noFood;
+  else if (plot(f.food) && plot(f.foodChange)) left = S.foodHolds;
+  return [and(men), left].filter(Boolean);
+}
+
 // Wat telt bij een beleg van je eigen leengoed, als losse zinnen (of null): { holds, raided, away }. holds is garnizoen, militie en
 // voedsel; away hoe ver je zelf bent. Hoe sterk de belegeraar is stuurt de mod niet, dus geen uitspraak over wie er wint.
 const LONG = 365; // dagen; daarboven is een getal onzin (kapotte coördinaat) of raakt het voedsel niet op
@@ -170,12 +181,7 @@ export function siegeFacts(snap, s) {
   const S = T.siege;
   const f = obj(s.fief);
   const p = obj(obj(snap).party);
-  const food = foodShortage(f);
-  const men = [plot(f.garrison) ? S.garrison(n(f.garrison)) : null, plot(f.militia) ? S.militia(n(f.militia)) : null].filter(Boolean);
-  let left = null;
-  if (food && food.days < LONG) left = food.days > 0 ? S.food(plural(food.left, 'day')) : S.noFood;
-  else if (plot(f.food) && plot(f.foodChange)) left = S.foodHolds;
-  const bits = [and(men), left].filter(Boolean);
+  const bits = insideBits(f);
   const raided = raidedVillages(f);
   const days = travelDays(dist(where(p), s.place && s.place.at), speedOf(p));
   const inside = str(p.inSettlement) === s.name;

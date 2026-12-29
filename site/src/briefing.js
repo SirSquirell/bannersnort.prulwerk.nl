@@ -11,9 +11,10 @@ import { bestRoleSkill, governorPlan } from './companions.js';
 import { kingdomPolitics } from './politics.js';
 import { recruitTargets, whereText } from './recruit.js';
 import { recruitTour } from './tour.js';
-import { warTargets } from './wartargets.js';
+import { warPeace } from './warpeace.js';
+import { fiefsAtRisk, foeText, CLOSE } from './risk.js';
 import { vassalView } from './vassals.js';
-import { fiefDoctor, doctorLine, besieger } from './doctor.js';
+import { fiefDoctor, doctorLine, besieger, insideBits, FOOD_SOON } from './doctor.js';
 import { siegesView, armiesView } from './armies.js';
 import { workshopsView, causeText, tillText } from './workshops.js';
 import { costsView } from './money.js';
@@ -290,18 +291,28 @@ function tourSection(snap) {
   return `## ${B().tour}\n${B().tourNote}\n\n${lines.join('\n')}`;
 }
 
-// War targets (wartargets.js), dezelfde volgorde als de kaart op Realm. Tribute staat al in warSection.
+// De andere rijken (warpeace.js), dezelfde volgorde als de kaart op Realm; alleen voor wie over oorlog en vrede beslist of stemt. Verliezen
+// en tribute staan al in warSection.
 function targetsSection(snap) {
-  const v = warTargets(snap);
-  if (!v) return null;
-  const W = T.targets;
+  const v = warPeace(snap);
+  if (!v || (v.role !== 'ruler' && v.role !== 'vassal')) return null;
+  const W = T.war;
   const val = (x) => (x === null ? '' : num(x));
   const lines = v.rows.map((k) => {
-    const names = [...k.enemies.map((e) => e.name), k.unknown ? W.unknownN(k.unknown, String(k.unknown)) : null].filter(Boolean).join(' and ');
+    const names = [...k.enemies, k.unknown ? W.unknownN(k.unknown, String(k.unknown)) : null].filter(Boolean).join(' and ');
     const force = k.enemyStrength === null ? '' : ` (${k.partial ? W.togetherSome(num(k.enemyStrength)) : W.together(num(k.enemyStrength))})`;
-    return item(B().targetLine(k.name, k.atWar, val(k.strength), val(k.share), k.fiefs === null ? '' : plural(k.fiefs, 'fief'), names ? names + force : ''));
+    return item(B().targetLine(k.name, k.atWar, val(k.strength), val(k.share), val(k.withWars), k.fiefs === null ? '' : plural(k.fiefs, 'fief'), names ? names + force : ''));
   });
-  return `## ${B().targets}\n${B().targetsNote(val(v.strength))}\n\n${lines.join('\n')}`;
+  return `## ${B().targets}\n${B().targetsNote(v.role === 'ruler', val(v.strength))}\n\n${lines.join('\n')}`;
+}
+
+// De kwetsbaarste leengoederen (risk.js), dezelfde volgorde als de kaart op Realm > War.
+const RISKS = 8;
+function riskSection(snap) {
+  const v = fiefsAtRisk(snap);
+  if (!v) return null;
+  const lines = v.rows.slice(0, RISKS).map((r) => item(B().riskLine(r.fief.name, Boolean(r.siege), r.close, insideBits(r.fief).join(', '), foeText(r.foe))));
+  return `## ${B().risk}\n${T.risk.rule(CLOSE, FOOD_SOON)} ${v.placed ? B().riskNote : T.risk.noMap}\n\n${lines.join('\n')}`;
 }
 
 // De beste marges uit trade.js als Markdown-tabel. null zonder trade-blok (oude mod).
@@ -463,6 +474,7 @@ function prepare(s, extra) {
     recruit: recruitSection(s),
     tour: tourSection(s),
     targets: targetsSection(s),
+    risk: riskSection(s),
     wars: warSection(s),
     armies: armiesSection(s),
     fiefs: fiefSection(s),
@@ -561,7 +573,7 @@ function prepare(s, extra) {
 }
 
 // Secties die het vangnet als laatste redmiddel in deze volgorde weglaat.
-const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'unspent', 'towns', 'policies', 'armies', 'notables', 'workshops', 'money', 'fiefs'];
+const SPARE = ['trade', 'route', 'issues', 'tournaments', 'tour', 'recruit', 'vassals', 'politics', 'targets', 'marriage', 'captives', 'unspent', 'towns', 'policies', 'armies', 'risk', 'notables', 'workshops', 'money', 'fiefs'];
 const CORE = ['key', 'hero', 'clan', 'kingdom', 'wars', 'members', 'fiefs'];
 const NAMES = [40, 24];
 

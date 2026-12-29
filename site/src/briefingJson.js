@@ -34,7 +34,17 @@ function valueList(list) {
 }
 
 const CARGO = ['item', 'name', 'count', 'weight'];
-const ROSTER = ['name', 'tier', 'count', 'wounded', 'mounted', 'ranged'];
+const ROSTER = ['name', 'tier', 'count', 'wounded', 'mounted', 'ranged', 'upgrades'];
+
+// Wie genoeg ervaring heeft voor de volgende rang (mod 0.10.0): "ready to upgrade: 5 to X or 5 to Y". "or", want twee doelen delen dezelfde
+// ervaring. Wat het tegenhoudt staat erbij; het goud per man valt weg.
+function upgradeText(list) {
+  const to = arr(list).filter((u) => str(u.name) && isNum(u.ready) && u.ready > 0).map((u) => {
+    const needs = [str(u.item) ? `1 ${u.item} each, party has ${isNum(u.itemHave) ? u.itemHave : '?'}` : null, u.perkMissing === true ? `perk ${str(u.perk) || '?'} missing` : null].filter(Boolean).join(', ');
+    return `${u.ready} to ${u.name}${needs ? ` (needs ${needs})` : ''}`;
+  });
+  return to.length ? `ready to upgrade: ${to.join(' or ')}` : null;
+}
 
 // party.cargo → { goed: [aantal, gewicht per stuk] }; party.roster → [[troep, tier, aantal, bijzonderheden]].
 // Een lijst met velden die we niet kennen (andere mod) blijft zoals hij is.
@@ -47,7 +57,7 @@ function party(p) {
   const roster = arr(p.roster);
   if (roster.length && roster.length === p.roster.length && roster.every((x) => str(x.name) && only(x, ROSTER))) {
     out.roster = roster.map((x) => {
-      const more = [x.wounded ? `${x.wounded} wounded` : null, x.mounted === true ? 'mounted' : null, x.ranged === true ? 'ranged' : null].filter(Boolean).join(', ');
+      const more = [x.wounded ? `${x.wounded} wounded` : null, x.mounted === true ? 'mounted' : null, x.ranged === true ? 'ranged' : null, upgradeText(x.upgrades)].filter(Boolean).join(', ');
       return [x.name, x.tier ?? null, x.count ?? null, ...(more ? [more] : [])];
     });
   }

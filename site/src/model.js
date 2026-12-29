@@ -170,7 +170,29 @@ export function warStatusView(snap) {
     wePay: money(w.tributeWePay),
     daysLeft: num(w.tributeDaysLeft),
   }));
-  return { wars: list.filter((w) => w.atWar), peaces: list.filter((w) => !w.atWar && (w.theyPay || w.wePay)) };
+  return { all: list, wars: list.filter((w) => w.atWar), peaces: list.filter((w) => !w.atWar && (w.theyPay || w.wePay)) };
+}
+
+// De rijken in oorlog met jou, als ids: uit de oorlogsstand en uit de lijst met vijanden (op naam). Alleen zonder die lijsten uit de oorlogen
+// in world.kingdoms, van twee kanten: dat blok komt niet met elke upload mee en kan tien minuten ouder zijn.
+export function enemyIds(snap, ownId) {
+  const s = obj(snap);
+  const kingdoms = arr(obj(s.world).kingdoms).filter((k) => str(k.id));
+  const status = warStatusView(s);
+  const ids = new Set((status ? status.wars : []).map((w) => w.id));
+  // Wie al met een id in de oorlogsstand staat niet nog eens op naam: een ander rijk kan net zo heten.
+  const known = new Set((status ? status.wars : []).filter((w) => w.id).map((w) => w.name));
+  const names = new Set(warInfo(s).mine.map((w) => w.name).filter((x) => !known.has(x)));
+  kingdoms.forEach((k) => { if (names.has(k.name)) ids.add(k.id); });
+  if (ownId && !status && !Array.isArray(s.wars)) {
+    kingdoms.forEach((k) => {
+      if (k.id === ownId) strs(k.wars).forEach((id) => ids.add(id));
+      else if (strs(k.wars).includes(ownId)) ids.add(k.id);
+    });
+  }
+  ids.delete(null);
+  ids.delete(ownId);
+  return ids;
 }
 
 /* ---------------------------------------------------------------- waarschuwingen */

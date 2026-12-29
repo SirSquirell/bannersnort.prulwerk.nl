@@ -22,14 +22,14 @@ import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { SectionCard, KV, Line, Lines, Empty, NUM, DENSE, PLAN_CELL, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE } from '../components/bits.jsx';
+import { SectionCard, KV, Lines, Empty, NUM, DENSE, PLAN_CELL, toneColor, SmallButton, TOUCH, HeadTip, SR_ONLY, WIDE_UP, COLUMNS, SIDE } from '../components/bits.jsx';
 import { AdviceCard } from '../components/Advice.jsx';
 import CopyDialog, { copyText } from '../components/CopyDialog.jsx';
 import { WarnIcon, ExpandIcon, CopyIcon, DoneIcon, ReverseIcon, FilterIcon, CloseIcon } from '../components/icons.js';
 import { useApp } from '../context.js';
 import { T } from '../text.js';
 import { isNum, has, obj, arr, strs, txt, str, yes, n, signed, plural, words, pct } from '../format.js';
-import { warInfo, warStatusView, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
+import { warInfo, playerRole, policyView, influenceInfo, relLimits, standing, advice } from '../model.js';
 import { RecruitCell } from '../components/Recruits.jsx';
 import { RelValue, relTone } from '../components/RelValue.jsx';
 import VassalsCard from '../components/Vassals.jsx';
@@ -42,10 +42,14 @@ import { vassalView } from '../vassals.js';
 import { recruitTargets, whereText, leaderOf, ownKingdom, talkPlan } from '../recruit.js';
 import AddToPlan from '../components/AddToPlan.jsx';
 import { recruitTour } from '../tour.js';
-import { warTargets } from '../wartargets.js';
+import { warPeace } from '../warpeace.js';
+import { fiefsAtRisk } from '../risk.js';
 import FilterDrawer from '../components/FilterDrawer.jsx';
 import RecruitTour from '../components/RecruitTour.jsx';
-import WarTargets from '../components/WarTargets.jsx';
+import WarPeace from '../components/WarPeace.jsx';
+import FiefsAtRisk from '../components/FiefsAtRisk.jsx';
+import { latestOf } from '../components/DetailDialog.jsx';
+import { FiefDialog } from './Now.jsx';
 import { WarMapCard } from '../components/PlaceMap.jsx';
 import { warScene } from '../places.js';
 import ArmiesCard from '../components/Armies.jsx';
@@ -111,7 +115,6 @@ function OverviewPart({ snap, mobile, visitor }) {
             ]} />
           ) : <Empty>{T.realm.noKingdomText}</Empty>}
         </SectionCard>
-        <TributeCard snap={snap} />
       </Box>
     </Box>
   );
@@ -161,64 +164,49 @@ function WarsCard({ snap }) {
   );
 }
 
-// Lopende tribute per rijk, in oorlog of vrede: wat binnenkomt (plus) en wat je rijk betaalt (min).
-function TributeCard({ snap }) {
-  const v = warStatusView(snap);
-  const rows = v ? [...v.wars, ...v.peaces].map((w) => ({ w, net: (w.theyPay || 0) - (w.wePay || 0) })).filter((r) => r.net) : [];
-  if (!rows.length) return null;
-  const total = rows.reduce((t, r) => t + r.net, 0);
-  return (
-    <SectionCard title={T.realm.tribute} subheader={T.realm.tributeTotal(signed(total))} titleId="card-tribute" sx={{ [WIDE_UP]: { order: 2 } }}>
-      <Lines items={rows.map(({ w, net }, i) => ({
-        key: i, main: w.name, sub: w.daysLeft === null ? null : T.war.daysLeft(plural(w.daysLeft, 'day')),
-        right: signed(net), rightSub: T.realm.perDay, tone: net > 0 ? 'up' : 'down',
-      }))} />
-    </SectionCard>
-  );
-}
-
 // useFlexGap in elk onderdeel: zonder zet Stack de marge van elk kind op 0, ook de negatieve marge van
 // Grid, en schuift het raster 16 pixels naar rechts. Twee kolommen pas vanaf lg (1200 breed): daaronder
 // staat links de navigatie en blijft er maar 650-940 pixels over.
-// Wat leeg is (niemand gevangen, geen andere oorlogen), staat er niet.
+// Wat leeg is (niemand gevangen, geen oorlogen), staat er niet. Fiefs at risk staat op een breed scherm in de zijkolom en anders meteen onder
+// de oorlogen; een kijker krijgt hem niet.
 function WarPart({ snap, visitor }) {
-  const v = warStatusView(snap) || { wars: [], peaces: [] };
-  const { others } = warInfo(snap);
+  const wide = useMediaQuery(WIDE_UP, { noSsr: true });
+  const [fief, setFief] = useState(null);
   const prisoners = arr(snap.prisonerHeroes);
   const captives = captivesView(snap);
   const scene = useMemo(() => warScene(snap), [snap]);
+  const risk = useMemo(() => (visitor ? null : fiefsAtRisk(snap)), [snap, visitor]);
   const { map } = scene;
   const active = scene.sieges.length > 0 || Boolean(scene.armies && scene.armies.length);
-  const targets = !visitor && Boolean(warTargets(snap));
-  const main = v.wars.length > 0 || Boolean(map) || active || targets;
-  const side = v.peaces.length > 0 || others.length > 0 || prisoners.length > 0 || Boolean(captives && captives.total);
+  const war = useMemo(() => Boolean(warPeace(snap)), [snap]);
+  const main = war || Boolean(map) || active;
+  const side = prisoners.length > 0 || Boolean(captives && captives.total) || Boolean(risk && (wide || !main));
+  const atRisk = risk ? <FiefsAtRisk risk={risk} onOpen={setFief} /> : null;
   return (
-    <Box sx={main && side ? COLUMNS : undefined}>
-      {main ? (
-        <Stack spacing={2}>
-          {v.wars.length ? <WarStatusCard wars={v.wars} /> : null}
-          {active ? <ArmiesCard snap={snap} scene={scene} /> : null}
-          {map ? <WarMapCard scene={scene} /> : null}
-          {targets ? <WarTargets snap={snap} /> : null}
-        </Stack>
-      ) : null}
-      {side ? (
-        <Box sx={SIDE}>
-          {v.peaces.length ? <PeacesCard peaces={v.peaces} /> : null}
-          {others.length ? (
-            <SectionCard title={T.realm.warsElsewhere} titleId="card-elsewhere">
-              <ShowAll items={others} label={T.realm.warsElsewhere} px={0}>{(w, i) => <Line key={i} main={`${w.a} – ${w.b}`} first={i === 0} />}</ShowAll>
-            </SectionCard>
-          ) : null}
-          {prisoners.length ? (
-            <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
-              <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction), right: isNum(p.ransom) && p.ransom > 0 ? n(p.ransom) : null, rightSub: isNum(p.ransom) && p.ransom > 0 ? T.realm.ransomLabel : null }))} />
-            </SectionCard>
-          ) : null}
-          <CaptivesCard />
-        </Box>
-      ) : null}
-    </Box>
+    <>
+      <Box sx={main && side ? COLUMNS : undefined}>
+        {main ? (
+          <Stack spacing={2}>
+            {war ? <WarPeace snap={snap} /> : null}
+            {wide ? null : atRisk}
+            {active ? <ArmiesCard snap={snap} scene={scene} told={Boolean(risk)} /> : null}
+            {map ? <WarMapCard scene={scene} /> : null}
+          </Stack>
+        ) : null}
+        {side ? (
+          <Box sx={SIDE}>
+            {wide || !main ? atRisk : null}
+            {prisoners.length ? (
+              <SectionCard title={T.realm.prisoners} titleId="card-prisoners">
+                <Lines items={prisoners.map((p, i) => ({ key: i, main: txt(p.name), sub: str(p.faction), right: isNum(p.ransom) && p.ransom > 0 ? n(p.ransom) : null, rightSub: isNum(p.ransom) && p.ransom > 0 ? T.realm.ransomLabel : null }))} />
+              </SectionCard>
+            ) : null}
+            <CaptivesCard />
+          </Box>
+        ) : null}
+      </Box>
+      <FiefDialog open={Boolean(fief)} f={fief && latestOf(arr(snap.fiefs), fief)} snap={snap} onClose={() => setFief(null)} />
+    </>
   );
 }
 
@@ -264,103 +252,6 @@ function PeoplePart({ snap, rel }) {
         </Grid>
       ) : null}
     </Stack>
-  );
-}
-
-/* ---------------------------------------------------------------- oorlogsstand */
-
-// Twee kanten als "jij / zij"; een streepje als beide onbekend zijn.
-const sides = (p) => (p[0] === null && p[1] === null ? T.dash : `${n(p[0])} / ${n(p[1])}`);
-
-// Tribute van één oorlog of vrede: wat zij betalen (groen) en wat jij betaalt (rood), met de resterende dagen.
-function TributeCell({ w }) {
-  if (!w.theyPay && !w.wePay) return <Typography variant="body2" color="text.secondary">{T.dash}</Typography>;
-  return (
-    <Box>
-      {w.theyPay ? <Typography variant="body2" sx={{ ...NUM, color: 'success.main' }}>{T.war.theyPay(n(w.theyPay))}</Typography> : null}
-      {w.wePay ? <Typography variant="body2" sx={{ ...NUM, color: 'error.main' }}>{T.war.wePay(n(w.wePay))}</Typography> : null}
-      {w.daysLeft !== null ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{T.war.daysLeft(plural(w.daysLeft, 'day'))}</Typography> : null}
-    </Box>
-  );
-}
-
-// Telefoon: één regel van een oorlog, met jouw kant en hun kant.
-function SidesRow({ label, p }) {
-  return (
-    <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={2} sx={{ py: 0.5 }}>
-      <Typography variant="body2" color="text.secondary">{label}</Typography>
-      <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, whiteSpace: 'nowrap' }}>{sides(p)}</Typography>
-    </Stack>
-  );
-}
-
-// Per oorlog de duur, de verliezen (jij / zij), belegeringen en tribute.
-function WarStatusCard({ wars }) {
-  const theme = useTheme();
-  const phone = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
-  const W = T.war;
-  const tribute = wars.some((w) => w.theyPay || w.wePay);
-  const days = (w) => (w.days === null ? T.dash : plural(w.days, 'day'));
-  if (phone) {
-    return (
-      <SectionCard title={W.heading} subheader={W.subSides} noPad titleId="card-war-status">
-        <ShowAll items={wars} label={W.heading}>{(w, i) => (
-          <Box key={i} sx={{ px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={2} sx={{ mb: 0.5 }}>
-              <Typography variant="body1" component="h3" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{w.name}</Typography>
-              <Typography variant="body2" sx={{ ...NUM, flexShrink: 0 }}>{days(w)}</Typography>
-            </Stack>
-            <SidesRow label={W.losses} p={w.losses} />
-            <SidesRow label={W.ships} p={w.ships} />
-            <SidesRow label={W.sieges} p={w.sieges} />
-            {w.townSieges[0] || w.townSieges[1] ? <SidesRow label={W.townSieges} p={w.townSieges} /> : null}
-            {w.theyPay || w.wePay ? <Box sx={{ mt: 0.5 }}><TributeCell w={w} /></Box> : null}
-          </Box>
-        )}</ShowAll>
-      </SectionCard>
-    );
-  }
-  const cols = [['losses', W.losses], ['ships', W.ships], ['sieges', W.sieges], ['townSieges', W.townSieges]];
-  return (
-    <SectionCard title={W.heading} subheader={W.subSides} noPad titleId="card-war-status">
-      <TableContainer>
-        <Table size="small" aria-labelledby="card-war-status" sx={DENSE}>
-          <TableHead>
-            <TableRow>
-              <TableCell>{W.enemy}</TableCell>
-              <TableCell align="right">{W.days}</TableCell>
-              {cols.map(([key, label]) => <TableCell key={key} align="right">{label}</TableCell>)}
-              {tribute ? <TableCell>{W.tribute}</TableCell> : null}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {wars.map((w, i) => (
-              <TableRow key={i} hover>
-                <TableCell component="th" scope="row"><Typography variant="body2" sx={{ fontWeight: 500, overflowWrap: 'anywhere' }}>{w.name}</Typography></TableCell>
-                <TableCell align="right" sx={{ ...NUM, whiteSpace: 'nowrap' }}>{days(w)}</TableCell>
-                {cols.map(([key]) => <TableCell key={key} align="right" sx={{ ...NUM, whiteSpace: 'nowrap' }}>{sides(w[key])}</TableCell>)}
-                {tribute ? <TableCell><TributeCell w={w} /></TableCell> : null}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </SectionCard>
-  );
-}
-
-// Vredes met lopende tribute: wat er per dag binnenkomt (plus) of weggaat (min), en hoe lang nog.
-function PeacesCard({ peaces }) {
-  return (
-    <SectionCard title={T.war.peaceHeading} titleId="card-peaces">
-      <Lines items={peaces.map((w, i) => {
-        const net = (w.theyPay || 0) - (w.wePay || 0);
-        return {
-          key: i, main: w.name, right: signed(net), rightSub: T.realm.perDay, tone: net > 0 ? 'up' : net < 0 ? 'down' : null,
-          sub: [w.daysLeft === null ? null : T.war.daysLeft(plural(w.daysLeft, 'day')), w.peaceDays === null ? null : T.war.peaceFor(plural(w.peaceDays, 'day'))].filter(Boolean).join(' · ') || null,
-        };
-      })} />
-    </SectionCard>
   );
 }
 

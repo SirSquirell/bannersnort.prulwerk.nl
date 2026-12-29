@@ -4,9 +4,9 @@
 // Bron: world.places (mod 0.8.0, alle steden en kastelen). Heeft een oudere upload dat blok niet, dan de steden uit
 // world.trade.towns plus de plekken bij world.clans (waar de leider het laatst gezien is, anders de zetel; dat kan ook
 // een dorp zijn). Ids en rijken zijn alleen sleutels; ze komen nooit in het DOM.
-import { obj, arr, str, strs, yes } from './format.js';
+import { obj, arr, str, yes } from './format.js';
 import { where } from './route.js';
-import { warInfo, warStatusView } from './model.js';
+import { enemyIds } from './model.js';
 import { ownKingdom } from './recruit.js';
 import { armiesView, siegesView } from './armies.js';
 import { extent } from './mapview.js';
@@ -55,24 +55,6 @@ export function knownPlaces(snap) {
     ...arr(obj(world.trade).towns).map((t) => ({ id: str(t.id), name: str(t.name), at: where(t), type: 'town' })),
     ...arr(world.clans).map((c) => ({ id: null, name: str(c.leaderSettlement) || str(c.seat), at: where(c), type: null })),
   ]);
-}
-
-// De rijken in oorlog met jou, als ids: uit de oorlogsstand, uit de oorlogen van je rijk (van twee kanten) en, voor een
-// oudere of kale upload, uit de lijst met vijanden op naam.
-function enemyIds(s, ownId) {
-  const kingdoms = arr(obj(s.world).kingdoms).filter((k) => str(k.id));
-  const ids = new Set(obj(warStatusView(s)).wars?.map((w) => w.id));
-  if (ownId) {
-    kingdoms.forEach((k) => {
-      if (k.id === ownId) strs(k.wars).forEach((id) => ids.add(id));
-      else if (strs(k.wars).includes(ownId)) ids.add(k.id);
-    });
-  }
-  const names = new Set(warInfo(s).mine.map((w) => w.name));
-  kingdoms.forEach((k) => { if (names.has(k.name)) ids.add(k.id); });
-  ids.delete(null);
-  ids.delete(ownId);
-  return ids;
 }
 
 // Vier soorten, in de volgorde van de legenda.

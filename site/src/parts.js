@@ -1,9 +1,10 @@
 // Welke onderdelen een tab voor deze speler heeft (zie Sections.jsx), en of een doel van een melding of
 // advies (`go`) te openen is. Een onderdeel zonder data (oude mod, geen rijk) staat niet in de schakelaar.
 import { isNum, has, obj, arr, strs, str } from './format.js';
-import { warInfo, warStatusView, policyView } from './model.js';
+import { warInfo, policyView } from './model.js';
 import { captivesView, marriageView, issuesView } from './extras.js';
-import { warTargets } from './wartargets.js';
+import { warPeace } from './warpeace.js';
+import { fiefsAtRisk } from './risk.js';
 import { warMap } from './places.js';
 import { armiesView, siegesView } from './armies.js';
 
@@ -20,13 +21,11 @@ export const NOW_PARTS = {
 
 export const REALM_PARTS = {
   overview: () => true,
-  // Een kijker krijgt de oorlogsdoelen niet te zien (Realm.jsx).
+  // Een kijker krijgt Fiefs at risk niet te zien (Realm.jsx).
   war: (snap, visitor) => {
-    const ws = warStatusView(snap);
     const cv = captivesView(snap);
-    return Boolean(ws && (ws.wars.length || ws.peaces.length)) || warInfo(snap).others.length > 0
-      || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || (!visitor && Boolean(warTargets(snap))) || Boolean(warMap(snap))
-      || siegesView(snap).length > 0 || Boolean((armiesView(snap) || []).length);
+    return Boolean(warPeace(snap)) || arr(snap.prisonerHeroes).length > 0 || Boolean(cv && cv.total) || Boolean(warMap(snap))
+      || siegesView(snap).length > 0 || Boolean((armiesView(snap) || []).length) || (!visitor && Boolean(fiefsAtRisk(snap)));
   },
   clans: (snap) => arr(obj(snap.world).clans).some((c) => str(c.name)),
   people: (snap) => has(snap.relations) || obj(marriageView(snap)).married === false || Boolean(issuesView(snap)),
