@@ -10,6 +10,7 @@ using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Issues;
 using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
+using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.CampaignSystem.Settlements.Workshops;
 using TaleWorlds.CampaignSystem.TournamentGames;
@@ -31,7 +32,8 @@ namespace BannerSnort
         /// SandBox.View) en de weercache bestaan dan nog niet. MobileParty.Speed en Town.SecurityChange
         /// rekenen daarmee en gaven daardoor een NullReferenceException. Bij het verlaten van de
         /// campagne geldt hetzelfde: dan wordt de kaart al afgebroken. TrackerBehavior zet dit op false
-        /// bij OnSessionLaunched en in FlushOnExit, en op true bij het eerste HourlyTick.
+        /// bij OnSessionLaunched en in FlushOnExit, en op true bij het eerste HourlyTick, of eerder als de
+        /// speler al iets deed terwijl de kaart er is (EnsureMap, sinds 0.10.0).
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
         /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
@@ -50,6 +52,19 @@ namespace BannerSnort
         {
             MapReady = false;
             Remembered.Clear();
+        }
+
+        /// <summary>
+        /// Leest één keer alles wat MapValue onthoudt, zodat een upload bij het afsluiten compleet is ook als er
+        /// nog geen uur verliep (TrackerBehavior.EnsureMap). De uitkomst zelf wordt weggegooid.
+        /// </summary>
+        internal static void RememberMap()
+        {
+            var o = new JObject();
+            Try(o, "party", () => PartyBlock());
+            Try(o, "fiefs", () => Fiefs());
+            Try(o, "armies", () => Armies());
+            RememberPositions();
         }
 
         /// <summary>
@@ -398,12 +413,14 @@ namespace BannerSnort
             Try(o, "roster", () =>
             {
                 var arr = new JArray();
+                var stock = ItemsPerCategory(p);
                 foreach (var e in p.MemberRoster.GetTroopRoster()
                              .Where(e => e.Character != null && !e.Character.IsHero)
                              .OrderByDescending(e => e.Character.Tier).ThenByDescending(e => e.Number)
-                             .Take(60))
+                             .Take(MaxRoster))
                 {
-                    arr.Add(new JObject
+                    var troop = e;
+                    var row = new JObject
                     {
                         ["name"] = S(e.Character.Name),
                         ["tier"] = e.Character.Tier,
@@ -411,11 +428,102 @@ namespace BannerSnort
                         ["wounded"] = e.WoundedNumber,
                         ["mounted"] = e.Character.IsMounted,
                         ["ranged"] = e.Character.IsRanged
-                    });
+                    };
+                    Try(row, "upgrades", () => Upgrades(p.Party, troop, stock));
+                    arr.Add(row);
                 }
                 return arr;
             });
             return o;
+        }
+
+        // Tot 0.9.1 was dit 60; een grote party zat daar precies op, en de laagste rangen vielen weg: juist de
+        // manschappen die nog omhoog kunnen.
+        private const int MaxRoster = 120;
+        private const int MaxUpgrades = 4;
+
+        /// <summary>
+        /// Waar een regel van de party naartoe kan (sinds 0.10.0), zoals het partyscherm het toont
+        /// (PartyCharacterVM.InitializeUpgrades, UpgradeTargetVM en UpgradeRequirementsVM):
+        /// [{ name, ready, gold, item?, itemHave?, perk?, perkMissing? }]. Leeg = hoogste rang.
+        /// - ready: hoeveel man genoeg ervaring heeft: TroopRosterElement.Xp (van de hele regel samen) gedeeld door
+        ///   CharacterObject.GetUpgradeXpCost(PartyBase, int) → int, hooguit het aantal man. Goud, voorwerp en perk
+        ///   tellen daarin niet mee. Bij twee doelen is het dezelfde ervaring: niet optellen.
+        /// - gold: per man, CharacterObject.GetUpgradeGoldCost(PartyBase, int) → int.
+        /// - item: de soort voorwerp (paard) die elke man kost, CharacterObject.UpgradeRequiresItemFromCategory van het
+        ///   doel → ItemCategory; itemHave: hoeveel de party daarvan bij zich heeft.
+        /// - perk: PartyTroopUpgradeModel.DoesPartyHaveRequiredPerksForUpgrade(PartyBase, CharacterObject,
+        ///   CharacterObject, out PerkObject) → bool; perkMissing alleen als die perk ontbreekt.
+        /// 1.5.7: CharacterObject.UpgradeTargets → CharacterObject[]; de index telt mee in de kosten, dus een leeg
+        /// doel overslaan en niet eruit filteren. Nooit PartyScreenLogic, die voert de upgrade uit.
+        /// Voetvolk, schutter, ruiter of ruiter met boog volgt uit mounted en ranged. Rond 60 tot 130 B per doel.
+        /// </summary>
+        private static JArray Upgrades(PartyBase party, TroopRosterElement troop, Dictionary<ItemCategory, int> stock)
+        {
+            var arr = new JArray();
+            var from = troop.Character;
+            var targets = from.UpgradeTargets;
+            for (var n = 0; targets != null && n < targets.Length && arr.Count < MaxUpgrades; n++)
+            {
+                var i = n;
+                var to = targets[i];
+                if (to == null) continue;
+                var o = new JObject();
+                Try(o, "name", () => S(to.Name));
+                Try(o, "ready", () =>
+                {
+                    var cost = from.GetUpgradeXpCost(party, i);
+                    return cost <= 0 ? troop.Number : Math.Max(0, Math.Min(troop.Number, troop.Xp / cost));
+                });
+                Try(o, "gold", () => from.GetUpgradeGoldCost(party, i));
+                try
+                {
+                    var need = to.UpgradeRequiresItemFromCategory;
+                    if (need != null)
+                    {
+                        o["item"] = S(need.GetName());
+                        if (stock != null) o["itemHave"] = stock.TryGetValue(need, out var have) ? have : 0;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("field upgrade item", e);
+                }
+                try
+                {
+                    var has = Campaign.Current.Models.PartyTroopUpgradeModel.DoesPartyHaveRequiredPerksForUpgrade(party, from, to, out var perk);
+                    if (perk != null) o["perk"] = S(perk.Name);
+                    if (!has) o["perkMissing"] = true;
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce("field upgrade perk", e);
+                }
+                arr.Add(o);
+            }
+            return arr;
+        }
+
+        /// <summary>Hoeveel de party van elke soort voorwerp bij zich heeft, voor itemHave; null als het niet lukt.</summary>
+        private static Dictionary<ItemCategory, int> ItemsPerCategory(MobileParty p)
+        {
+            try
+            {
+                var map = new Dictionary<ItemCategory, int>();
+                foreach (var e in p.ItemRoster.ToList())
+                {
+                    var item = e.EquipmentElement.Item;
+                    if (item == null || item.ItemCategory == null) continue;
+                    map.TryGetValue(item.ItemCategory, out var n);
+                    map[item.ItemCategory] = n + e.Amount;
+                }
+                return map;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce("upgrade items", e);
+                return null;
+            }
         }
 
         private const int MaxCargo = 40;
@@ -1061,15 +1169,22 @@ namespace BannerSnort
             return arr;
         }
 
-        /// <summary>Elk paar koninkrijken dat met elkaar in oorlog is, elk paar één keer.</summary>
+        private const int MaxWarPairs = 200;
+
+        /// <summary>
+        /// Elk paar koninkrijken dat met elkaar in oorlog is, elk paar één keer, de oorlogen van het eigen rijk eerst.
+        /// Hooguit MaxWarPairs: vanaf 21 rijken (mods) kan het er meer zijn, en de dienst kapt af op 500 rijen.
+        /// </summary>
         private static JArray WarPairs()
         {
             var arr = new JArray();
-            var kingdoms = Kingdom.All.Where(x => x != null && !x.IsEliminated).ToList();
+            var mine = Clan.PlayerClan == null ? null : Clan.PlayerClan.Kingdom;
+            var kingdoms = Kingdom.All.Where(x => x != null && !x.IsEliminated).OrderBy(x => x == mine ? 0 : 1).ToList();
             for (var i = 0; i < kingdoms.Count; i++)
             {
                 for (var j = i + 1; j < kingdoms.Count; j++)
                 {
+                    if (arr.Count >= MaxWarPairs) return arr;
                     var a = kingdoms[i];
                     var b = kingdoms[j];
                     TryAdd(arr, "war pair", () => FactionManager.IsAtWarAgainstFaction(a, b)

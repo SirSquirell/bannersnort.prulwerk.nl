@@ -21,6 +21,10 @@ namespace BannerSnort
         // De ruwe JSON houdt TrackerBehavior.Trim onder MaxPayloadBytes.
         private const int MaxCompressedBytes = 380 * 1024;
 
+        // Hooguit zo lang mag de dienst uploads uit elkaar houden (minInterval), in seconden: ongeveer de langste
+        // wachttijd na fouten. Een kapot antwoord kost zo hooguit een uur, en een nieuwe spelstart begint op nul.
+        private const int MaxServerInterval = 3600;
+
         private static int _busy;
         private static int _failures;
         private static DateTime _nextAllowedUtc = DateTime.MinValue;
@@ -101,9 +105,9 @@ namespace BannerSnort
                     Gate.Answered(upload, heavy);
                     var server = MinInterval(answer);
                     Volatile.Write(ref _serverMinInterval, server);
-                    // Meteen ook voor de volgende upload, niet pas voor die daarna.
-                    var until = sentAt.AddSeconds(server);
-                    if (until > _nextAllowedUtc) _nextAllowedUtc = until;
+                    // Meteen ook voor de volgende upload, niet pas voor die daarna. Ook als het nu korter is: anders
+                    // werkt een eerder te hoog getal nog een upload lang door.
+                    _nextAllowedUtc = sentAt.AddSeconds(Math.Max(cfg.MinSecondsBetweenUploads, server));
                     Log.Info("upload ok (" + what + ", " + gz.Length / 1024 + " kB compressed), service has the large lists: " + (heavy ? "yes" : "no"));
                 }
                 catch (WebException e)
@@ -178,7 +182,7 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// minInterval uit het antwoord van de dienst, in seconden (hooguit een dag). Ontbreekt het, of
+        /// minInterval uit het antwoord van de dienst, in seconden (hooguit MaxServerInterval). Ontbreekt het, of
         /// is het antwoord geen JSON-object met een getal, dan 0: dan geldt alleen de eigen instelling.
         /// Draait op de uploadthread, nooit op de game-thread.
         /// </summary>
@@ -190,7 +194,7 @@ namespace BannerSnort
                 if (v == null || (v.Type != JTokenType.Integer && v.Type != JTokenType.Float)) return 0;
                 var seconds = (double)v;
                 if (double.IsNaN(seconds) || seconds <= 0) return 0;
-                return (int)Math.Ceiling(Math.Min(seconds, 86400));
+                return (int)Math.Ceiling(Math.Min(seconds, MaxServerInterval));
             }
             catch
             {

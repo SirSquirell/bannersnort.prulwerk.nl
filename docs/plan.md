@@ -1304,3 +1304,28 @@ Een speler kan zijn clan laten zien met een link, zonder wachtwoord en alleen om
 - Wie zijn wachtwoord in `config.json` wijzigt, logt tot de volgende upload nog met het oude in. Dat staat niet op de site.
 - Een melder heeft een GitHub-account nodig. Voor de Workshop is een tweede manier misschien nodig, bijvoorbeeld de reacties daar.
 - Een speler zonder rijk, leengoed, clanleden of bekende prijzen ziet in elke tab een nette lege regel.
+
+## Mod 0.10.0, upgrades in de party (29 december)
+
+`0.10.0-alpha`: gebouwd tegen de referentiebestanden van 1.5.7.125802, nog niet in het spel gestart. Pas vrijgeven als 0.9.1 bij de speler
+gedraaid heeft. `schema: 1`, alles optioneel.
+
+**`party.roster[].upgrades`** (elke upload): `[{ name, ready, gold, item?, itemHave?, perk?, perkMissing? }]`. `[]` is de hoogste rang, geen veld is
+een oudere mod.
+- `ready`: hoeveel man genoeg ervaring heeft. Goud, paarden en perk tellen daarin niet mee. Twee doelen delen dezelfde ervaring en `itemHave`
+  is van de hele party: nooit optellen.
+- `gold` is per man. `item` is de soort paard die elke man kost, `perk` de perk die ervoor nodig is; `perkMissing` alleen als die ontbreekt.
+- Voetvolk, schutter, ruiter en ruiter met boog volgen uit `mounted` en `ranged`; daar is geen veld bij gekomen.
+- `roster` gaat van 60 naar 120 regels, hoogste rang eerst. De upload van 28 december zat precies op 60, dus er vielen waarschijnlijk lage
+  rangen weg.
+- De briefing (`ROSTER` in `site/src/briefingJson.js`) kort `roster` alleen in als hij elk veld kent: `upgrades` moet erbij.
+
+**Verder**
+- `minInterval` van de dienst werd sinds 0.4.0 al gevolgd. De bovengrens gaat van een dag naar een uur, en een goed antwoord heft een te lang
+  getal meteen op. Het punt in `docs/veiligheid.md` kan dus dicht. Een upload bij het afsluiten wacht er niet op.
+- Een event of de sneltoets vóór het eerste uur speeltijd leest nu meteen de posities. Handelen en dan afsluiten stuurt dus een complete stand,
+  en een gevecht vlak na het laden geen twee volle meer. Dit vervangt de twee uitzonderingen onder "Laden" in Ronde 7.
+- `warPairs`: hooguit 200, de oorlogen van het eigen rijk eerst.
+
+**Nakijken in het spel:** `ready`, `gold`, paard en perk tegen het partyscherm; na laden, handelen en afsluiten de posities in `last-upload.json`;
+en geen `field upgrade…`, `field upgrades`, `upgrade items`, `map after event` of `map before hotkey` in `bannersnort.log`.

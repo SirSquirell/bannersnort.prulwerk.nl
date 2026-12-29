@@ -179,7 +179,7 @@ namespace BannerSnort
                 // de kaart klaar en is hij meteen compleet. Tot 0.8.1 ging er hier ook een, zonder posities
                 // en world.places, met een minuut later nog een volle. De site toont zolang wat er stond,
                 // meestal precies de save die net geladen is. Alleen een gevecht, de sneltoets of afsluiten na
-                // een event kan eerder komen; zie _dirty in Flush en FlushOnExit.
+                // een event kan eerder komen; EnsureMap maakt ook die compleet.
                 if (!cfg.UploadEnabled) Flush(false);
             });
         }
@@ -245,8 +245,8 @@ namespace BannerSnort
         /// laatst gelezen waarde.
         /// Met uploaden aan gaat er niets weg als er sinds het laden geen uur verliep en niets gebeurde: die
         /// stand mist de posities en world.places, en de dienst zou er de complete van de vorige keer voor
-        /// weggooien. Na een event (een handel) wel, anders is dat event kwijt. De lokale kopie zonder
-        /// uploaden wordt altijd bijgewerkt.
+        /// weggooien. Na een event (een handel) wel, anders is dat event kwijt; EnsureMap las de posities toen
+        /// al. De lokale kopie zonder uploaden wordt altijd bijgewerkt.
         /// </summary>
         public static void FlushOnExit()
         {
@@ -255,6 +255,22 @@ namespace BannerSnort
             if (_session == null || Campaign.Current == null) return;
             if (!played && !_eventSinceLoad && Config.Current.UploadEnabled) return;
             try { Flush(true); } catch (Exception e) { Log.Error("exit", e); }
+        }
+
+        /// <summary>
+        /// Voor een event of de sneltoets vóór het eerste uur speeltijd (sinds 0.10.0): de speler doet al iets, dus
+        /// de kaart draait. Leest meteen wat bij het afsluiten niet meer te lezen is; zonder dit stuurde
+        /// handelen en dan afsluiten een volle stand zonder posities. Alleen als de kaart (MapState) er is: bij het
+        /// maken van een personage kunnen er al events zijn, maar nog geen kaart. 1.5.7:
+        /// GameStateManager.LastOrDefault&lt;T&gt;() zoekt in alle open schermen, niet alleen het bovenste.
+        /// </summary>
+        private static void EnsureMap()
+        {
+            if (SnapshotBuilder.MapReady) return;
+            var states = GameStateManager.Current;
+            if (states == null || states.LastOrDefault<MapState>() == null) return;
+            SnapshotBuilder.MapReady = true;
+            SnapshotBuilder.RememberMap();
         }
 
         /// <summary>
@@ -392,6 +408,7 @@ namespace BannerSnort
             if (_session.Events.Count > MaxEvents) _session.Events.RemoveAt(0);
             _dirty = true;
             _eventSinceLoad = true;
+            Guard("map after event", EnsureMap);
         }
 
         private void OnMapEventEnded(MapEvent mapEvent)
@@ -807,6 +824,7 @@ namespace BannerSnort
                 return;
             }
             Say("BannerSnort: uploading...");
+            Guard("map before hotkey", EnsureMap);
             Flush(false, true);
         }
 
