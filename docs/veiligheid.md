@@ -502,11 +502,11 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
 
 - [ ] In de site een knop "wis mijn pagina" (de route bestaat al; de knop zit in de ombouw van
       3 december, nog niet bekeken).
-- [ ] De mod laat `minInterval` uit het antwoord van de dienst meewegen.
-- [ ] Een korte privacytekst op de site en in de Workshop-beschrijving: wat er verstuurd wordt,
+- [x] De mod laat `minInterval` uit het antwoord van de dienst meewegen (sinds 0.4.0, begrensd in 0.10.0).
+- [x] Een korte privacytekst op de site en in de Workshop-beschrijving (`docs/workshop.md`): wat er verstuurd wordt,
       waarheen, hoe lang het blijft, hoe je het wist, en wat een deellink laat zien.
-- [ ] De vraag in het spel in het Engels, met Nederlands als vertaling.
-- [ ] Beslissen of zelf hosten wordt ondersteund (het `Endpoint` is al instelbaar).
+- [x] De vraag in het spel blijft alleen Engels (besluit 29 december, `docs/workshop.md`).
+- [x] Zelf hosten: kan via `Endpoint`, zonder ondersteuning (besluit 29 december).
 - [x] Eén pagina kunnen blokkeren (zie "Eén pagina blokkeren"). Migratie en uitrol gedaan op 28 december.
 - [x] Een meldpunt voor misbruik: "Report this page" op de kijkersweergave, een openbaar issue op GitHub. Vraagt een
       GitHub-account; wie dat niet heeft, kan niets melden.
@@ -521,8 +521,8 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       Tot de release afgedekt door `MAX_PAGES`.
 - [ ] De mod stuurt de volle stand in delen (zie "Volle upload in delen"). Tot dan blijft een volle upload boven
       de 10 ms.
-- [ ] Vóór de Workshop-release `MAX_PAGES` in `worker/wrangler.toml` leeg maken (nu "1": alleen de
-      pagina van de eigenaar) en opnieuw uitrollen. Daarna gelden de remmen en de punten hierboven
+- [ ] Bij de Workshop-release `MAX_PAGES` in `worker/wrangler.toml` op 25 zetten (nu "1": alleen de
+      pagina van de eigenaar), niet leeg, en opnieuw uitrollen; zie `docs/workshop.md`. Daarna gelden de remmen en de punten hierboven
       weer volledig.
 - [x] Besloten (29 december): uitloggen trekt het token niet in de dienst in. Uitloggen wist het in de browser;
       een nieuw wachtwoord maakt alle inlogtokens en de deellink direct ongeldig. Een tweede weg daarvoor
