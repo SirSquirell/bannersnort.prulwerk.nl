@@ -297,17 +297,15 @@ namespace BannerSnort
         /// <summary>
         /// Welke weigering het is, uit het vaste veld code in het antwoord op een 403: "full", "blocked" of "key".
         /// Ontbreekt het of is het iets anders (oudere dienst, eigen Endpoint, een proxy ertussen), dan Refused. Alleen
-        /// de soort telt: tekst uit het antwoord komt nooit in beeld of in het log. Leest hooguit 2000 tekens.
+        /// de soort telt: tekst uit het antwoord komt nooit in beeld of in het log.
         /// </summary>
         private static Problem Refusal(int code, HttpWebResponse http)
         {
             if (code == 401) return Problem.Key;
             try
             {
-                var buffer = new char[2000];
-                int n;
-                using (var reader = new StreamReader(http.GetResponseStream())) n = reader.ReadBlock(buffer, 0, buffer.Length);
-                var answer = ParseAnswer(new string(buffer, 0, n));
+                bool whole;
+                var answer = ParseAnswer(ReadShort(http, out whole));
                 var v = answer == null ? null : answer["code"];
                 switch (v != null && v.Type == JTokenType.String ? (string)v : null)
                 {
@@ -368,10 +366,37 @@ namespace BannerSnort
             req.ContentLength = body.Length;
             using (var s = req.GetRequestStream()) s.Write(body, 0, body.Length);
             using (var resp = (HttpWebResponse)req.GetResponse())
-            using (var reader = new StreamReader(resp.GetResponseStream()))
             {
-                return reader.ReadToEnd();
+                bool whole;
+                var text = ReadShort(resp, out whole);
+                // Zonder dit leest het sluiten de rest misschien alsnog, om de verbinding te kunnen hergebruiken.
+                if (!whole) req.Abort();
+                return text;
             }
+        }
+
+        // De dienst antwoordt met minder dan 200 bytes. Een vreemd Endpoint kan eindeloos of druppelsgewijs sturen.
+        private const int MaxAnswerBytes = 4096;
+        private const int MaxAnswerMs = 10000;
+
+        /// <summary>
+        /// Het begin van een antwoord: hooguit MaxAnswerBytes, en na MaxAnswerMs begint er geen nieuwe leesbeurt meer
+        /// (één beurt duurt hooguit ReadWriteTimeout). whole: het antwoord is helemaal gelezen.
+        /// </summary>
+        private static string ReadShort(HttpWebResponse resp, out bool whole)
+        {
+            var buffer = new byte[MaxAnswerBytes];
+            var n = 0;
+            whole = false;
+            var clock = Stopwatch.StartNew();
+            var s = resp.GetResponseStream(); // de aanroeper sluit het antwoord, na een eventuele Abort
+            while (n < buffer.Length && clock.ElapsedMilliseconds < MaxAnswerMs)
+            {
+                var read = s.Read(buffer, n, buffer.Length - n);
+                if (read <= 0) { whole = true; break; }
+                n += read;
+            }
+            return Encoding.UTF8.GetString(buffer, 0, n);
         }
     }
 }

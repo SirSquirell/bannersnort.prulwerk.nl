@@ -864,7 +864,7 @@ namespace BannerSnort
                 case Uploader.Problem.Blocked:
                     return "BannerSnort: your page has been blocked by the service owner. Your clan is only saved on this PC.";
                 case Uploader.Problem.Key:
-                    return "BannerSnort: the service does not accept your upload key. Close the game, then put back your old config.json, or remove PageId and UploadKey from it to start a new page.";
+                    return "BannerSnort: your upload key is not accepted. Close the game and put back your old config.json. For a new page: first make a copy of that file, then remove PageId and UploadKey from it.";
                 case Uploader.Problem.Unreachable:
                     return "BannerSnort cannot upload right now, so your page is not up to date. It keeps trying while you play.";
                 default:
