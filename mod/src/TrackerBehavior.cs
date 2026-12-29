@@ -32,6 +32,9 @@ namespace BannerSnort
         // Grens voor de ruwe JSON, vóór gzip: onder MAX_RAW (512 kB) van de dienst; de grens is
         // rekentijd, niet bandbreedte. De gecomprimeerde grens bewaakt Uploader (MaxCompressedBytes).
         private const int MaxPayloadBytes = 480 * 1024;
+        // Grens per deel van een stand in delen: de dienst neemt 200 kB (MAX_PART), met wat marge.
+        private const int MaxPartBytes = 190 * 1024;
+        private static bool _partTrimLogged;
         // Bij afsluiten alleen versturen als de vorige upload minstens zo lang geleden is (dienst: 25 s).
         private const int ExitMinSecondsSinceSend = 30;
         private static string _trimLoggedFor; // sessie-id: één logregel per sessie
@@ -218,7 +221,8 @@ namespace BannerSnort
         {
             // De tijd loopt, dus de kaart draait.
             SnapshotBuilder.MapReady = true;
-            if (_dirty) Guard("hourly tick", () => Flush(false));
+            // FullOwed: de vorige volle stand kwam niet of maar half aan. Flush wacht zelf op de rem.
+            if (_dirty || Uploader.FullOwed) Guard("hourly tick", () => Flush(false));
         }
 
         private void OnDailyTick()
@@ -276,6 +280,8 @@ namespace BannerSnort
         /// <summary>
         /// Bouwt de stand, schrijft de lokale kopie en verstuurt hem. Bij afsluiten en bij full (de
         /// sneltoets) altijd vol; anders licht als de dienst de zware blokken nog heeft (HeavyGate).
+        /// Een volle gaat in delen (UploadParts), allemaal uit deze ene momentopname. Niet bij afsluiten: daar is
+        /// hooguit een paar seconden, en één verzoek komt heel of niet aan.
         /// </summary>
         private static void Flush(bool onExit, bool full = false)
         {
@@ -304,8 +310,22 @@ namespace BannerSnort
                 },
                 ["snapshot"] = SnapshotBuilder.Build(!light)
             };
-            if (light) payload["heavy"] = false; // een volle upload heeft dit veld niet
+            var inParts = !light && !onExit && cfg.UploadEnabled && !Uploader.WholeOnly;
+            if (light || inParts) payload["heavy"] = false; // een volle upload in één keer heeft dit veld niet
+            var blocks = inParts ? UploadParts.Split(payload) : null;
             var json = Trim(payload);
+            UploadParts parts = null;
+            if (inParts)
+            {
+                parts = new UploadParts
+                {
+                    Query = UploadParts.QueryFor(cfg.PageId, _session.Id, _session.CampaignId),
+                    Bodies = blocks.Select(TrimPart).ToArray()
+                };
+                // Voor de lokale kopie weer één geheel, precies wat er verstuurd wordt.
+                UploadParts.Join(payload, blocks);
+                payload.Remove("heavy");
+            }
             // Was de kaart nog niet klaar, dan maakt de eerste uur-tick hem alsnog compleet. Dat herhaalt niet:
             // alleen OnHourlyTick kijkt naar _dirty, en die zet MapReady eerst aan.
             _dirty = !complete;
@@ -323,16 +343,18 @@ namespace BannerSnort
                 Log.ErrorOnce("local copy", e);
             }
 
-            // Bij afsluiten geldt de gewone rem niet, maar de dienst weigert een upload binnen 25 s na de
-            // vorige (MIN_UPLOAD_INTERVAL) met 429. Dan alleen de lokale kopie hierboven, zonder log.
-            if (onExit && Uploader.SecondsSinceLastSend < ExitMinSecondsSinceSend) return;
-            Uploader.Send(json, light, complete, onExit);
+            // Loopt er bij afsluiten nog een upload, dan mag die eerst even af. Verder geldt de gewone rem dan niet,
+            // maar de dienst weigert een upload binnen 25 s na de vorige (MIN_UPLOAD_INTERVAL) met 429. In beide
+            // gevallen blijft het bij de lokale kopie hierboven, zonder log.
+            if (onExit && (Uploader.FinishRunning() || Uploader.SecondsSinceLastSend < ExitMinSecondsSinceSend)) return;
+            Uploader.Send(json, light, complete, onExit, parts, full);
         }
 
         /// <summary>
         /// Houdt de upload onder MaxPayloadBytes: eerst de lichte optionele lijsten (DropFirst), dan de
         /// oudste events, de oudste dagpunten en tot slot DropLast. Raakt alleen de payload, niet de sessie
-        /// in het geheugen.
+        /// in het geheugen. Bij een stand in delen is dit de kern: de grote blokken tellen dan niet mee, dus die kosten
+        /// nooit meer events. Elk deel heeft zijn eigen grens (TrimPart).
         /// </summary>
         private static string Trim(JObject payload)
         {
@@ -348,7 +370,7 @@ namespace BannerSnort
             var droppedBlocks = new List<string>();
             // Eerst de optionele snapshot-lijsten die bij de volgende upload toch opnieuw komen; de events
             // en dagpunten zijn de geschiedenis van de sessie en verdwijnen bij de dienst voorgoed.
-            DropBlocks(payload, DropFirst, droppedBlocks, ref size);
+            DropBlocks(payload, DropFirst, droppedBlocks, ref size, MaxPayloadBytes);
             while (size > MaxPayloadBytes && events.Count > 0)
             {
                 size -= Encoding.UTF8.GetByteCount(events[0].ToString(Formatting.None)) + 1;
@@ -362,7 +384,7 @@ namespace BannerSnort
                 droppedPoints++;
             }
             // Nog steeds te groot: de zwaardere lijsten die de site wel mist (wanderers, beleid, handel).
-            DropBlocks(payload, DropLast, droppedBlocks, ref size);
+            DropBlocks(payload, DropLast, droppedBlocks, ref size, MaxPayloadBytes);
 
             // Eén keer serialiseren aan het eind (niet per stap: dat is tot ~480 kB per keer op de game-thread).
             json = payload.ToString(Formatting.None);
@@ -377,14 +399,36 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// Haalt de genoemde snapshot-lijsten weg zolang size boven MaxPayloadBytes zit, en trekt hun
+        /// De JSON van één deel, onder MaxPartBytes: zelfde volgorde als Trim, maar alleen met de lijsten van dit
+        /// deel. Blijft het te groot, dan weigert de dienst het (413) en gaat de volgende stand in één keer.
+        /// </summary>
+        private static string TrimPart(JObject part)
+        {
+            var json = part.ToString(Formatting.None);
+            var size = Encoding.UTF8.GetByteCount(json);
+            if (size <= MaxPartBytes) return json;
+            var original = size;
+            var dropped = new List<string>();
+            DropBlocks(part, DropFirst, dropped, ref size, MaxPartBytes);
+            DropBlocks(part, DropLast, dropped, ref size, MaxPartBytes);
+            if (!_partTrimLogged)
+            {
+                _partTrimLogged = true;
+                Log.Info("part trimmed from " + original / 1024 + " kB to " + size / 1024 + " kB: dropped " +
+                         (dropped.Count > 0 ? string.Join(", ", dropped) : "nothing"));
+            }
+            return part.ToString(Formatting.None);
+        }
+
+        /// <summary>
+        /// Haalt de genoemde snapshot-lijsten weg zolang size boven max zit, en trekt hun
         /// grootte (plus de komma) af. De schatting is per blok, de echte grootte telt Trim aan het eind.
         /// </summary>
-        private static void DropBlocks(JObject payload, string[] paths, List<string> dropped, ref int size)
+        private static void DropBlocks(JObject payload, string[] paths, List<string> dropped, ref int size, int max)
         {
             foreach (var path in paths)
             {
-                if (size <= MaxPayloadBytes) return;
+                if (size <= max) return;
                 var token = payload.SelectToken(path);
                 if (token == null || !(token.Parent is JProperty prop)) continue;
                 size -= Encoding.UTF8.GetByteCount(prop.ToString(Formatting.None)) + 1;
@@ -786,6 +830,12 @@ namespace BannerSnort
         /// </summary>
         internal static void HotkeyTick()
         {
+            // Uitkomst van een eerdere sneltoets: pas gelukt als de dienst de hele stand heeft.
+            var result = Uploader.TakeResult();
+            if (result.HasValue)
+                Say(result.Value
+                    ? "BannerSnort: upload complete."
+                    : "BannerSnort: not everything was uploaded. It tries again by itself while you play.");
             var down = Input.IsKeyDown(InputKey.U)
                 && (Input.IsKeyDown(InputKey.LeftControl) || Input.IsKeyDown(InputKey.RightControl))
                 && (Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift));

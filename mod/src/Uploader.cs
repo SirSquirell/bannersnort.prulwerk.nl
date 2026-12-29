@@ -37,6 +37,13 @@ namespace BannerSnort
         // Vol of licht; regelt zijn eigen lock.
         private static readonly HeavyGate Gate = new HeavyGate();
 
+        // Zo lang mag het afsluiten op een upload wachten.
+        private const int ExitWaitMs = 3500;
+        private static Task _task;       // de laatst gestarte upload; alleen op de game-thread gezet en gelezen
+        private static bool _wholeOnly;  // zie WholeOnly
+        private static bool _fullOwed;   // zie FullOwed
+        private static int _result;      // zie TakeResult: 0 niets, 1 gelukt, 2 niet gelukt
+
         /// <summary>Of de volgende upload zonder de zware blokken mag (zie HeavyGate).</summary>
         public static bool LightAllowed { get { return Gate.LightAllowed(Now()); } }
 
@@ -67,9 +74,42 @@ namespace BannerSnort
         }
 
         /// <summary>
-        /// light: de payload mist de zware blokken. complete: hij is gemaakt toen de kaart klaar was.
+        /// Stuur een volle stand in één keer: de dienst neemt geen delen aan (oudere dienst, eigen Endpoint) of
+        /// weigerde een deel als te groot. Elk geslaagd antwoord op /v1/ingest beslist opnieuw.
         /// </summary>
-        public static void Send(string json, bool light, bool complete, bool waitBriefly)
+        public static bool WholeOnly { get { return Volatile.Read(ref _wholeOnly); } }
+
+        /// <summary>De dienst mist nog (een deel van) de volle stand; de eerstvolgende uur-tick na de rem probeert het opnieuw.</summary>
+        public static bool FullOwed { get { return Volatile.Read(ref _fullOwed); } }
+
+        /// <summary>
+        /// Uitkomst van een upload met announce, één keer: true als alles binnen is, false als dat niet lukte, null als
+        /// er niets te melden is. Voor de game-thread, die mag een melding tonen.
+        /// </summary>
+        public static bool? TakeResult()
+        {
+            var r = Interlocked.Exchange(ref _result, 0);
+            return r == 0 ? (bool?)null : r == 1;
+        }
+
+        /// <summary>
+        /// Bij afsluiten: loopt er nog een upload, geef die dan even de tijd. Een stand in delen zou anders half
+        /// blijven steken.
+        /// </summary>
+        public static bool FinishRunning()
+        {
+            var task = _task;
+            if (_busy == 0 || task == null) return false;
+            try { task.Wait(ExitWaitMs); } catch { /* afsluiten gaat voor */ }
+            return true;
+        }
+
+        /// <summary>
+        /// light: de payload mist de zware blokken. complete: hij is gemaakt toen de kaart klaar was.
+        /// parts: json is dan de kern en dit zijn de grote blokken van dezelfde stand; ze gaan er alleen achteraan
+        /// als de dienst dat in het antwoord op de kern aanbiedt. Alles in één taak, dus nooit een andere upload ertussen.
+        /// </summary>
+        internal static void Send(string json, bool light, bool complete, bool waitBriefly, UploadParts parts = null, bool announce = false)
         {
             var cfg = Config.Current;
             if (!cfg.UploadEnabled) return;
@@ -83,9 +123,11 @@ namespace BannerSnort
             var sentAt = _lastSendUtc;
             var upload = Gate.Begin(light, complete, Now());
 
-            var task = Task.Run(() =>
+            _task = Task.Run(() =>
             {
-                var what = light ? "light" : "full";
+                var what = light ? "light" : parts != null ? "full, core" : "full";
+                string part = null; // het deel dat onderweg is; null bij de kern en bij een upload in één keer
+                var all = light;    // heeft de dienst nu alles? Een mislukte lichte verandert daar niets aan
                 try
                 {
                     // Comprimeren hier op de uploadthread, niet op de game-thread.
@@ -98,25 +140,66 @@ namespace BannerSnort
                         Log.Info("upload skipped (" + what + "): " + gz.Length / 1024 + " kB compressed, limit " + MaxCompressedBytes / 1024 + " kB");
                         return;
                     }
-                    var body = Request("POST", url, key, "application/json", gz, waitBriefly ? 3000 : 10000, "gzip");
-                    _failures = 0;
-                    var answer = ParseAnswer(body);
-                    var heavy = Heavy(answer);
-                    Gate.Answered(upload, heavy);
+                    var sent = gz.Length;
+                    var timeout = waitBriefly ? 3000 : 10000;
+                    var answer = ParseAnswer(Request("POST", url, key, "application/json", gz, timeout, "gzip"));
+                    var takesParts = IsTrue(answer, "parts");
+                    Volatile.Write(ref _wholeOnly, !takesParts);
                     var server = MinInterval(answer);
                     Volatile.Write(ref _serverMinInterval, server);
                     // Meteen ook voor de volgende upload, niet pas voor die daarna. Ook als het nu korter is: anders
                     // werkt een eerder te hoog getal nog een upload lang door.
                     _nextAllowedUtc = sentAt.AddSeconds(Math.Max(cfg.MinSecondsBetweenUploads, server));
-                    Log.Info("upload ok (" + what + ", " + gz.Length / 1024 + " kB compressed), service has the large lists: " + (heavy ? "yes" : "no"));
+
+                    // "heavy": true: de dienst heeft de zware blokken van deze sessie. Ontbreekt het (oudere dienst), dan
+                    // blijft elke upload vol. Bij een kern zegt het niets: het is ook true als een vorige reeks delen
+                    // halverwege bleef steken. Daar tellen alleen vier geslaagde delen.
+                    var heavy = IsTrue(answer, "heavy");
+                    if (parts == null)
+                    {
+                        all = !light || heavy;
+                    }
+                    else
+                    {
+                        heavy = false;
+                        if (takesParts)
+                        {
+                            for (var i = 0; i < UploadParts.Names.Length; i++)
+                            {
+                                part = UploadParts.Names[i];
+                                var body = Gzip(Encoding.UTF8.GetBytes(parts.Bodies[i]));
+                                var reply = ParseAnswer(Request("POST", url + "/part" + parts.Query + "&part=" + part, key, "application/json", body, timeout, "gzip"));
+                                if (!IsTrue(reply, "ok")) throw new InvalidOperationException("unexpected answer to part " + part);
+                                sent += body.Length;
+                                what += " + " + parts.Bodies[i].Length / 1024;
+                            }
+                            part = null;
+                            heavy = all = true;
+                        }
+                    }
+                    Gate.Answered(upload, heavy);
+                    _failures = 0;
+                    Log.Info("upload ok (" + what + ", " + sent / 1024 + " kB compressed), service has the large lists: " + (heavy ? "yes" : "no"));
                 }
                 catch (WebException e)
                 {
                     var http = e.Response as HttpWebResponse;
+                    var code = http == null ? 0 : (int)http.StatusCode;
                     int parsed = 0;
                     var hasRetry = http != null && int.TryParse(http.Headers["Retry-After"], out parsed) && parsed >= 0;
+                    if (part != null) what += ", stopped at part " + part;
+                    // De volgorde of de vorm van de delen klopt niet voor de dienst; dat is geen storing. 409 en 429: de
+                    // volgende ronde begint weer bij de kern. Elke andere weigering (413 te groot, 400, 404): die stand
+                    // gaat in één keer. 401, 403 en 5xx gelden als bij een gewone upload.
+                    if (part != null && code >= 400 && code < 500 && code != 401 && code != 403)
+                    {
+                        if (code != 409 && code != 429) Volatile.Write(ref _wholeOnly, true);
+                        Log.Info("upload incomplete (" + what + "): HTTP " + code + ", next time " + (WholeOnly ? "in one piece" : "from the start"));
+                        http.Close();
+                        return;
+                    }
                     int seconds;
-                    if (http != null && (int)http.StatusCode == 429 && hasRetry)
+                    if (code == 429 && hasRetry)
                     {
                         // Te snel: geen storing. Precies zo lang wachten als de dienst zegt, plus 2 s marge.
                         seconds = Math.Min(parsed, 86400) + 2;
@@ -129,7 +212,8 @@ namespace BannerSnort
                     }
                     if (http != null)
                     {
-                        Log.Info("upload refused (" + what + "): HTTP " + (int)http.StatusCode + ", retrying in " + seconds + " s");
+                        Log.Info("upload refused (" + what + "): HTTP " + code + ", retrying in " + seconds + " s");
+                        http.Close();
                     }
                     else
                     {
@@ -144,13 +228,15 @@ namespace BannerSnort
                 }
                 finally
                 {
+                    Volatile.Write(ref _fullOwed, !all);
+                    if (announce) Volatile.Write(ref _result, all ? 1 : 2);
                     Interlocked.Exchange(ref _busy, 0);
                 }
             });
 
             if (waitBriefly)
             {
-                try { task.Wait(3500); } catch { /* afsluiten gaat voor */ }
+                try { _task.Wait(ExitWaitMs); } catch { /* afsluiten gaat voor */ }
             }
         }
 
@@ -171,13 +257,10 @@ namespace BannerSnort
             catch { return null; }
         }
 
-        /// <summary>
-        /// "heavy": true in het antwoord: de dienst heeft de zware blokken van deze sessie. Ontbreekt het
-        /// (oudere dienst, eigen Endpoint) of is het geen boolean, dan false: dan blijft elke upload vol.
-        /// </summary>
-        private static bool Heavy(JObject answer)
+        /// <summary>Alleen letterlijk true telt; ontbreekt het veld of is het iets anders, dan false.</summary>
+        private static bool IsTrue(JObject answer, string field)
         {
-            var v = answer == null ? null : answer["heavy"];
+            var v = answer == null ? null : answer[field];
             return v != null && v.Type == JTokenType.Boolean && (bool)v;
         }
 

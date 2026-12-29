@@ -1327,8 +1327,24 @@ een oudere mod.
   en een gevecht vlak na het laden geen twee volle meer. Dit vervangt de twee uitzonderingen onder "Laden" in Ronde 7.
 - `warPairs`: hooguit 200, de oorlogen van het eigen rijk eerst.
 
+**Volle stand in delen** (`UploadParts.cs`, contract in `docs/veiligheid.md`): een kern, gelijk aan een lichte upload, en vier delen uit dezelfde
+momentopname, in één taak op de uploadthread.
+- De delen gaan alleen weg als het antwoord op de kern `parts: true` heeft. Anders gaat de volgende stand in één keer, zoals tot 0.9.1. Bij een
+  oudere dienst is dus de eerste upload van een spelstart een kern; de volle volgt zodra de rem het toelaat (`FullOwed`).
+- "De dienst heeft alles" geldt pas na vier keer `ok: true`, niet op grond van `heavy` in het antwoord op de kern.
+- Een deel geweigerd als te groot, ongeldig of onbekend (413, 400, 404): de volgende stand in één keer, daarna weer delen. 409 en 429: volgende ronde
+  opnieuw. 401, 403, 5xx en geen verbinding: de oplopende wachttijd van een gewone upload.
+- **Afsluiten blijft één volle upload.** Er is hooguit 3,5 seconde, en één verzoek komt heel of niet aan. Loopt er nog een reeks, dan krijgt die
+  eerst dezelfde 3,5 seconde om af te komen.
+- **Sneltoets:** "upload complete." komt pas als alles binnen is, anders "not everything was uploaded".
+- **Afkappen:** in delen geldt de grens van 480 kB alleen voor de kern, dus een grote wereld kost geen events meer. Elk deel heeft een eigen grens
+  van 190 kB met dezelfde volgorde (`DropFirst`, dan `DropLast`). In één keer geldt de oude regel voor het geheel.
+- `last-upload.json` is de hele stand, precies wat er verstuurd wordt. Een nieuw blok in `world` moet ook in `Blocks` in `UploadParts.cs`, anders
+  gaat het niet mee.
+
 **Nakijken in het spel:** `ready`, `gold`, paard en perk tegen het partyscherm; na laden, handelen en afsluiten de posities in `last-upload.json`;
 en geen `field upgrade…`, `field upgrades`, `upgrade items`, `map after event` of `map before hotkey` in `bannersnort.log`.
+Verder in het log: `upload ok (full, core, … kB + … + … + … + …)`, daarna `light`, en na ±10 minuten weer `full, core`; en de melding na de sneltoets.
 
 ## Ronde 9, het verloop (29 december)
 
@@ -1356,3 +1372,39 @@ en geen `field upgrade…`, `field upgrades`, `upgrade items`, `map after event`
 - Een leengoed dat tijdens de sessie binnenkwam of tussendoor weg was, krijgt geen "this session".
 - Verloren en binnen 3 dagen terug: dat is in de metingen niet te zien.
 - Een kijker ziet geen verloop en geen "this session", wel de schatting, want die komt uit de laatste stand.
+
+## Ronde 10, de oorlog (29 december)
+
+`site/src/risk.js` en `site/src/warpeace.js`, met `components/FiefsAtRisk.jsx` en `components/WarPeace.jsx`. Alles staat op Realm > War; geen
+nieuwe mod en geen nieuwe route nodig.
+
+**Fiefs at risk.** Geen score, maar vier regels na elkaar:
+1. belegerd;
+2. een vijand dichtbij: onder de vijf dichtstbijzijnde steden en kastelen is er een van een rijk waarmee je in oorlog bent. Geen vaste
+   afstand, want een kaart uit een mod kan een andere schaal hebben;
+3. voedsel voor minder dan 10 dagen (`FOOD_SOON`, dezelfde grens als de melding en de fief doctor);
+4. de minste mannen binnen (garnizoen plus militie).
+
+- Elke rij toont garnizoen, militie, voedsel en de dichtstbijzijnde vijandelijke plek, en opent het leengoed.
+- Zonder oorlog is de kaart er niet: voedsel, loyaliteit en opstand staan al bij Attention en de fief doctor. Loyaliteit telt hier niet mee.
+- Er komt geen nieuwe melding bij. Staat de kaart er, dan herhaalt "Sieges and armies" het garnizoen en het voedsel niet.
+- Geen uitspraak over wie een beleg wint en geen advies over het garnizoen.
+
+**War and peace** is één kaart in plaats van War status, Peace with tribute, Wars elsewhere, War targets en Tribute (Overview). Per rijk: sterkte,
+fiefs, met wie het vecht, tribuut met resterende dagen, duur van oorlog of vrede, en bij een oorlog de verliezen. `wartargets.js` is weg.
+- Volgorde: in oorlog met jou, lopende tribuut, de rest; daarbinnen de laagste sterkte eerst en rijken zonder fiefs achteraan.
+- Vorst: één zin met de optelsom van je vijanden nu plus één ander rijk, tegen je eigen sterkte. Per rijk staat die som als "% with your wars".
+- Vazal: dezelfde som, met erbij dat er gestemd wordt; geen "Add to plan". Huurling: alleen de oorlogen van het rijk waarvoor hij vecht.
+  Losse clan: wie met wie vecht. Een kijker ziet de rijken, zonder de zin, zonder "Add to plan" en zonder Fiefs at risk.
+- Wars op Overview blijft: dat is de korte stand, en de melding over een sterkere vijand wijst ernaar.
+
+**Verder.** Een vijand komt nu uit `wars`, `warStatus` en `warPairs`; `world.kingdoms[].wars` telt alleen als die ontbreken, want dat blok kan tien
+minuten ouder zijn (ook voor de kaart). De briefing kent `roster[].upgrades` en zet erbij wie klaar is voor de volgende rang.
+
+**Aannames, per speler**
+- Een leengoed heeft in de upload geen id en wordt op naam aan een plek gekoppeld. Twee met dezelfde naam en soort: geen afstand.
+- Afstand is een rechte lijn, zonder water of bergen. Dagen gelden voor de snelheid van de speler nu; die van een vijand kennen we niet.
+- Zonder `world.places` (mod voor 0.8.0) vervalt regel 2, en de kaart zegt dat.
+- De duur van vrede stuurt de mod alleen bij lopende tribuut; anders staat er niets.
+- Een rijk uit een mod staat er met zijn naam; zonder sterkte een streepje, en dan geen "met geen enkel rijk". Zonder naam telt het als "unknown".
+- Vijanden uit kleine clans zonder rijk en bondgenootschappen zitten niet in de data.

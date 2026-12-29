@@ -41,7 +41,10 @@ namespace BannerSnort
             }
         }
 
-        /// <summary>Geslaagd antwoord. heavy is alleen true als de dienst letterlijk "heavy": true stuurt.</summary>
+        /// <summary>
+        /// Upload geslaagd. heavy: de dienst heeft nu alle zware blokken. Bij een upload in één keer zegt de dienst
+        /// dat zelf ("heavy": true), bij een stand in delen telt alleen dat alle vier de delen zijn aangenomen.
+        /// </summary>
         public void Answered(int upload, bool heavy)
         {
             lock (_lock) { if (upload == _upload) _kept = heavy && _complete; }
