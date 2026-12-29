@@ -1851,16 +1851,48 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   env.PAUSED = '1';
   assert.equal((await p1()).status, 503);
   env.PAUSED = '0';
-  before = changes();
-  for (const body of ['{kapot', '[]', '{"snapshot":{}}', '{"schema":2,"snapshot":{}}', '{"schema":1}', '{"schema":1,"snapshot":[]}']) {
-    assert.equal((await p1({ body })).status, 400, body);
-  }
-  assert.equal((await p1({ body: 'x'.repeat(400 * 1024 + 1) })).status, 413);
+  // een geweigerde body zet de rem: 1 rij, daarna geen enkel deel meer van deze kern, zonder lezen
   const huge = { relations: { lords: many(300, () => ({ name: 'é'.repeat(80), clan: 'é'.repeat(80), kingdom: 'é'.repeat(80), settlement: 'é'.repeat(80) })) },
     policyInfo: many(100, () => ({ secondaryEffects: 'é'.repeat(600) })) };
   assert.ok(Buffer.byteLength(JSON.stringify(huge)) > 256 * 1024);
-  assert.equal((await part('PART-C-0001', 'lords-a', huge, { ...q, gzip: true })).status, 413);
-  assert.equal(changes(), before, 'niets geweigerds schrijft');
+  const bad = [['{kapot', 400], ['[]', 400], ['{"snapshot":{}}', 400], ['{"schema":2,"snapshot":{}}', 400], ['{"schema":1}', 400],
+    ['{"schema":1,"snapshot":[]}', 400], ['x'.repeat(400 * 1024 + 1), 413], [JSON.stringify({ schema: 1, snapshot: huge }), 413, true]];
+  for (const [body, status, gzip] of bad) {
+    await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+    const stored = JSON.stringify(snap('PART-C-0001'));
+    before = changes();
+    assert.equal((await p1({ body, gzip })).status, status, body.slice(0, 40));
+    assert.equal(changes() - before, 1, 'alleen het merkteken');
+    for (let i = 0; i < 3; i++) {
+      r = await p1({ body, gzip });
+      assert.deepEqual([r.status, r.headers.get('Retry-After')], [429, '25']);
+    }
+    assert.equal((await part('PART-C-0001', 'lords-b', null, { ...q, body: '{kapot' })).status, 429, 'ook de volgende delen');
+    assert.equal(changes() - before, 1);
+    assert.deepEqual([data('PART-C-0001').staged, JSON.stringify(snap('PART-C-0001'))], [undefined, stored], 'niets opgeslagen');
+  }
+  // gelijktijdig: ze lazen allemaal de rem van vóór de weigering, maar samen schrijven ze 1 rij
+  await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+  before = changes();
+  const real = DB.prepare;
+  let waiting = [];
+  DB.prepare = (sql) => {
+    const stmt2 = real(sql);
+    if (!sql.includes("AS parts FROM sessions")) return stmt2;
+    return { ...stmt2, bind: (...a) => { const s2 = stmt2.bind(...a); return { ...s2, first: async () => {
+      const row = await s2.first();
+      await new Promise((go) => { waiting.push(go); if (waiting.length === 10) waiting.forEach((f) => f()); });
+      return row;
+    } }; } };
+  };
+  try {
+    const same = await Promise.all(many(10, () => p1({ body: '{kapot' })));
+    assert.deepEqual(same.map((x) => x.status), many(10, () => 400), 'alle tien lazen de rem van voor de weigering');
+  } finally { DB.prepare = real; }
+  assert.equal(changes() - before, 1);
+  await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+  assert.equal((await p1()).status, 200, 'na de volgende kern mag het weer');
+  await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
 
   // blokkade tussen de controle en het schrijven
   const prepare = DB.prepare;
@@ -1869,6 +1901,81 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.equal(r.status, 429);
   assert.equal(data('PART-C-0001').staged, undefined);
   sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+
+  // --- wat er tussen de controle en het schrijven van world-b kan gebeuren
+  const fresh = async () => {
+    sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+    await send('PART-O-0001', core(stand(1)), { campaignId: 'c1' });
+    await sendParts('PART-O-0001', stand(1));
+    await send('PART-N-0001', core(stand(2)));
+    await sendParts('PART-N-0001', stand(2), ORDER.slice(0, 3));
+  };
+  const during = async (change, request) => {
+    const batch = DB.batch;
+    let done = false;
+    DB.batch = async (list) => { if (!done) { done = true; await change(); } return batch(list); };
+    try { return await request(); } finally { DB.batch = batch; assert.ok(done); }
+  };
+  const worldB = () => part('PART-N-0001', 'world-b', slices(stand(2))['world-b']);
+  const whole = (id) => [snap(id).world?.kingdoms?.[0].name, snap(id).relations.lords?.length, snap(id).captives?.[0].name];
+
+  // de kern van een nieuwere sessie: dit deel telt niet meer en slankt niets af
+  await fresh();
+  r = await during(() => send('PART-X-0001', stand(3), { heavy: null }), worldB);
+  assert.equal(r.status, 429);
+  assert.deepEqual(whole('PART-X-0001'), ['W3', 5, 'Cap3'], 'de nieuwste sessie houdt haar blokken');
+  assert.deepEqual(whole('PART-O-0001'), [undefined, undefined, undefined], 'die had de volle upload al afgeslankt');
+  // een nieuwe kern van dezelfde sessie: 0 rijen, dus ook niet afslanken
+  await fresh();
+  r = await during(() => send('PART-N-0001', core(stand(2))), worldB);
+  assert.equal(r.status, 429);
+  assert.deepEqual(whole('PART-O-0001'), ['W1', 5, 'Cap1']);
+  // geblokkeerd tussendoor
+  await fresh();
+  r = await during(() => sqlite.prepare('UPDATE pages SET blocked = 1 WHERE id = ?').run(P), worldB);
+  assert.equal(r.status, 429);
+  assert.deepEqual(whole('PART-O-0001'), ['W1', 5, 'Cap1']);
+  sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+  // een dubbel world-b na de kern van een nieuwere sessie: het eerste slaagde, het tweede slankt niets af
+  await fresh();
+  r = await during(async () => {
+    assert.equal((await worldB()).status, 200);
+    await send('PART-X-0001', core(stand(3)));
+    sqlite.prepare("UPDATE sessions SET data = json_set(data, '$.snapshot.captives', json('[1]')) WHERE page_id = ? AND id = 'PART-X-0001'").run(P);
+  }, worldB);
+  assert.equal(r.status, 429);
+  assert.deepEqual(snap('PART-X-0001').captives, [1]);
+
+  // --- half verstuurd en dan terugvallen op een volle upload: de vorige sessie wordt alsnog afgeslankt
+  await fresh();
+  assert.deepEqual(whole('PART-O-0001'), ['W1', 5, 'Cap1']);
+  await send('PART-N-0001', stand(2), { heavy: null });
+  assert.deepEqual(whole('PART-O-0001'), [undefined, undefined, undefined]);
+  before = changes();
+  await send('PART-N-0001', stand(2), { heavy: null });
+  assert.equal(changes() - before, 4, 'daarna schrijft een volle upload niets extra (2 van later(), sessie en pagina)');
+
+  // --- een eerste helft die nooit af kwam verdwijnt met het afslanken
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+  await send('PART-O-0001', core(stand(1)));
+  await sendParts('PART-O-0001', stand(1), ['lords-a']);
+  assert.equal(data('PART-O-0001').staged.length, 3);
+  await send('PART-N-0001', core(stand(2)));
+  await sendParts('PART-N-0001', stand(2));
+  assert.equal(data('PART-O-0001').staged, undefined);
+
+  // --- lords-b bindt de lijst één keer
+  await send('PART-N-0001', core(stand(2)));
+  await sendParts('PART-N-0001', stand(2, 600), ['lords-a']);
+  const prep = DB.prepare;
+  let bound = [];
+  DB.prepare = (sql) => {
+    const stmt2 = prep(sql);
+    return sql.startsWith('UPDATE sessions SET data') ? { ...stmt2, bind: (...a) => { bound = a; return stmt2.bind(...a); } } : stmt2;
+  };
+  try { await sendParts('PART-N-0001', stand(2, 600), ['lords-b']); } finally { DB.prepare = prep; }
+  assert.equal(bound.filter((v) => typeof v === 'string' && v.includes('"Lord')).length, 1);
+  assert.equal(snap('PART-N-0001').relations.lords.length, 600);
 
   for (const id of [P, P2]) { sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(id); sqlite.prepare('DELETE FROM pages WHERE id = ?').run(id); }
   sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");

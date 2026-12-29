@@ -41,7 +41,8 @@ const BLOCKED = 'This page has been blocked by the service owner.';
 const WIPE_PAGE = `notes = '', portrait = NULL, portrait_campaign = NULL, portrait_at = NULL, share_hash = NULL,
   share_created_at = NULL, latest_session = NULL, view_hash = ''`;
 // Grote blokken van de snapshot die alleen de nieuwste sessie van een pagina bewaart (zie ingest).
-const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives'];
+const HEAVY_PATHS = ['$.snapshot.relations.lords', '$.snapshot.relations.notables', '$.snapshot.relations.localNotables', '$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.party.cargo', '$.snapshot.marriage', '$.snapshot.captives',
+  '$.staged'];                          // de eerste helft van de lords die nooit af kwam (ingestPart)
 // De blokken die een lichte upload ("heavy": false) met opzet weglaat; de dienst houdt ze dan vast voor
 // dezelfde sessie. Een deel van HEAVY_PATHS. Zelfde lijst als in withoutHeavy.
 const LIGHT_PATHS = ['$.snapshot.world', '$.snapshot.policyInfo', '$.snapshot.captives', '$.snapshot.relations.lords', '$.snapshot.relations.notables'];
@@ -62,6 +63,7 @@ const PART_PATHS = {
     '$.snapshot.world.workshopSlots'],
 };
 const LORDS_PATH = '$.snapshot.relations.lords';
+const PART_REFUSED = 9;                 // data.parts na een geweigerd deel: hoger dan elk deelnummer
 const MAX_PART = 200 * 1024;            // bytes van de opgeschoonde blokken van één deel: een rij blijft onder de 2 MB van D1
 
 const RE_PAGE = /^[A-HJKMNP-Z2-9]{16}$/;
@@ -201,8 +203,7 @@ async function ingest(request, env) {
   if (enc.encode(text).byteLength > MAX_STORED) await refuse(env, pageId, now, 413, 'te groot om op te slaan');
   const summary = summarize(data);
 
-  const existing = await env.DB.prepare(`SELECT ${HAS_LIGHT_BLOCKS} AS heavy FROM sessions WHERE page_id = ? AND id = ?`)
-    .bind(...LIGHT_PATHS, pageId, s.id).first();
+  const existing = await env.DB.prepare('SELECT 1 AS found FROM sessions WHERE page_id = ? AND id = ?').bind(pageId, s.id).first();
   const stmts = [
     upsertSession(env, light, [pageId, s.id, startedAt, now, JSON.stringify(summary), text]),
     // Een ander wachtwoord (viewHash) zet de deellink uit. SQLite rekent in de SET met de oude waarden.
@@ -213,11 +214,13 @@ async function ingest(request, env) {
          view_hash = ? WHERE id = ?`
     ).bind(now, s.id, body.viewHash, body.viewHash, body.viewHash, pageId),
   ];
-  // De zware blokken blijven alleen in de nieuwste sessie van elke campagne staan. Dat gebeurt bij de eerste
-  // volle upload van een sessie, niet bij een lichte: anders verliest de campagne haar blokken voordat de
-  // nieuwe sessie ze heeft. Alleen een rij die ze nog heeft wordt herschreven (normaal de vorige sessie van
-  // die campagne: 1 geschreven rij). Zonder campaignId (nieuwe of oudere sessie) geldt de campagne niet als grens.
-  if (!light && (!existing || !existing.heavy)) stmts.push(slim(env, pageId, s.id, data.session.campaignId || null));
+  // De zware blokken blijven alleen in de nieuwste sessie van elke campagne staan. Dat gebeurt bij elke volle
+  // upload, niet bij een lichte: anders verliest de campagne haar blokken voordat de nieuwe sessie ze heeft.
+  // Niet alleen bij de eerste: na een half verstuurde stand in delen heeft de sessie al blokken. Alleen een rij
+  // die ze nog heeft wordt herschreven (normaal de vorige sessie van die campagne: 1 geschreven rij, daarna
+  // geen; wel leest elke volle upload de sessies van de pagina, hooguit 40). Zonder campaignId (nieuwe of
+  // oudere sessie) geldt de campagne niet als grens.
+  if (!light) stmts.push(slim(env, pageId, s.id, data.session.campaignId || null));
   if (!existing) {
     stmts.push(env.DB.prepare(
       `DELETE FROM sessions WHERE page_id = ? AND id NOT IN
@@ -230,14 +233,18 @@ async function ingest(request, env) {
   return json({ ok: true, minInterval: MIN_UPLOAD_INTERVAL, heavy: light ? !!saved.results[0].heavy : true, parts: true });
 }
 
-// Haalt de zware blokken uit de andere sessies van dezelfde campagne.
-function slim(env, pageId, sessionId, cid) {
+// Haalt de zware blokken uit de andere sessies van dezelfde campagne. Met `saved` (het laatste deel van een
+// stand): alleen als dat deel zojuist is opgeslagen en de sessie nog de laatste van de pagina is.
+function slim(env, pageId, sessionId, cid, saved = null) {
+  const guard = saved ? `
+       AND EXISTS (SELECT 1 FROM sessions s, pages p WHERE s.page_id = ? AND s.id = ? AND json_extract(s.data, '$.parts') = ?
+         AND p.id = s.page_id AND p.latest_session = s.id AND p.last_upload_at = ? AND p.blocked = 0)` : '';
   return env.DB.prepare(
     `UPDATE sessions SET data = json_remove(data, ${HEAVY_PATHS.map(() => '?').join(', ')})
      WHERE page_id = ? AND id != ?
        AND (? IS NULL OR json_extract(summary, '$.campaignId') IS NULL OR json_extract(summary, '$.campaignId') = ?)
-       AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})`
-  ).bind(...HEAVY_PATHS, pageId, sessionId, cid, cid, ...HEAVY_PATHS);
+       AND (${HEAVY_PATHS.map(() => 'json_type(data, ?) IS NOT NULL').join(' OR ')})${guard}`
+  ).bind(...HEAVY_PATHS, pageId, sessionId, cid, cid, ...HEAVY_PATHS, ...(saved ? [pageId, sessionId, saved.state, saved.core] : []));
 }
 
 // Een deel van de grote blokken bij de laatst geüploade sessie. Alles wat beslist staat in het adres, dus
@@ -272,6 +279,62 @@ async function ingestPart(request, env, url) {
   if (done >= n) throw new HttpError(429, 'dit deel is er al', { 'Retry-After': String(MIN_UPLOAD_INTERVAL) });
   if (done !== n - 1) throw new HttpError(409, 'stuur de delen op volgorde');
 
+  let content;
+  try {
+    content = await readPart(request, part);
+  } catch (e) {
+    // Een geweigerde body kostte al het dure werk. Dan is deze kern op: elk volgend deel stopt bij de 429,
+    // voor het lezen. Kost 1 geschreven rij, alleen als er iets mis is.
+    if (e instanceof HttpError) {
+      const refused = `${page.last_upload_at}:${PART_REFUSED}`;     // gelijktijdige weigeringen schrijven niets meer
+      await env.DB.prepare("UPDATE sessions SET data = json_set(data, '$.parts', ?) WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') != ?")
+        .bind(refused, pageId, sessionId, refused).run();
+    }
+    throw e;
+  }
+  const { set, remove, lords } = content;
+
+  // json_set maakt geen tussenliggende objecten: die eerst, als ze er niet zijn.
+  const args = [];
+  const fromArgs = [];
+  let from = '';
+  let expr = 'data';
+  if (lords !== null || set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.relations.'))) expr = `json_insert(${expr}, '$.snapshot.relations', json('{}'))`;
+  if (set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.world.'))) expr = `json_insert(${expr}, '$.snapshot.world', json('{}'))`;
+  if (remove.length) { expr = `json_remove(${expr}, ${remove.map(() => '?').join(', ')})`; args.push(...remove); }
+  if (set.length) { expr = `json_set(${expr}, ${'?, json(?), '.repeat(set.length / 2 - 1)}?, json(?))`; args.push(...set); }
+  if (part === 'lords-a') {
+    // De eerste helft staat klaar; de oude lijst blijft staan tot de tweede er is.
+    expr = `json_set(${expr}, '$.staged', json(?))`;
+    args.push(lords ?? 'null');             // null = niet meegestuurd, iets anders dan een lege lijst
+  } else if (part === 'lords-b') {
+    // Twee JSON-lijsten als tekst aan elkaar. Is er in beide helften geen, dan gaat de lijst weg. De tweede
+    // helft komt via FROM binnen (n.t), zodat ze maar één keer gebonden wordt: ±64 kB per keer.
+    const a = "json_extract(data, '$.staged')";
+    const join = `CASE WHEN ${a} IS NULL THEN n.t WHEN n.t IS NULL OR n.t = '[]' THEN ${a} WHEN ${a} = '[]' THEN n.t
+      ELSE substr(${a}, 1, length(${a}) - 1) || ',' || substr(n.t, 2) END`;
+    expr = `json_insert(json_remove(${expr}, '${LORDS_PATH}', '$.staged'), iif(${a} IS NULL AND n.t IS NULL, '$', '${LORDS_PATH}'), json(${join}))`;
+    from = 'FROM (SELECT ? AS t) AS n';
+    fromArgs.push(lords);
+  }
+  const state = `${page.last_upload_at}:${n}`;
+  const last = n === PART_ORDER.length;
+  const update = env.DB.prepare(
+    `UPDATE sessions SET ${last ? 'updated_at = ?, ' : ''}data = json_set(${expr}, '$.parts', ?) ${from}
+     WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') ${n === 1 ? 'NOT LIKE' : '='} ?
+       AND EXISTS (SELECT 1 FROM pages WHERE id = ? AND blocked = 0 AND latest_session = ? AND last_upload_at = ?)
+     RETURNING 1 AS ok`
+  ).bind(...(last ? [unix()] : []), ...args, state, ...fromArgs, pageId, sessionId,
+    n === 1 ? `${page.last_upload_at}:%` : `${page.last_upload_at}:${n - 1}`, pageId, sessionId, page.last_upload_at);
+  // Pas met het laatste deel is de stand compleet en verliezen de andere sessies hun zware blokken.
+  const [saved] = await env.DB.batch(last
+    ? [update, slim(env, pageId, sessionId, campaign || null, { state, core: page.last_upload_at })] : [update]);
+  if (!saved.results.length) throw new HttpError(429, 'dit deel is er al', { 'Retry-After': String(MIN_UPLOAD_INTERVAL) });
+  return json({ ok: true });
+}
+
+// De body van een deel: gelezen, opgeschoond en als tekst per pad, klaar voor D1.
+async function readPart(request, part) {
   const body = await readJson(request, MAX_BODY, { allowGzip: true, maxGzip: MAX_GZIP });
   if (body.schema !== 1) throw new HttpError(400, 'onbekende schemaversie');
   if (!isObj(body.snapshot)) throw new HttpError(400, 'geen snapshot');
@@ -304,39 +367,7 @@ async function ingestPart(request, env, url) {
   }
   const lords = part.startsWith('lords') ? textOf(LORDS_PATH) : null;
   if (size > MAX_PART) throw new HttpError(413, 'te groot om op te slaan');
-
-  // json_set maakt geen tussenliggende objecten: die eerst, als ze er niet zijn.
-  const args = [];
-  let expr = 'data';
-  if (lords !== null || set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.relations.'))) expr = `json_insert(${expr}, '$.snapshot.relations', json('{}'))`;
-  if (set.some((v, i) => i % 2 === 0 && v.startsWith('$.snapshot.world.'))) expr = `json_insert(${expr}, '$.snapshot.world', json('{}'))`;
-  if (remove.length) { expr = `json_remove(${expr}, ${remove.map(() => '?').join(', ')})`; args.push(...remove); }
-  if (set.length) { expr = `json_set(${expr}, ${'?, json(?), '.repeat(set.length / 2 - 1)}?, json(?))`; args.push(...set); }
-  if (part === 'lords-a') {
-    // De eerste helft staat klaar; de oude lijst blijft staan tot de tweede er is.
-    expr = `json_set(${expr}, '$.staged', json(?))`;
-    args.push(lords ?? 'null');             // null = niet meegestuurd, iets anders dan een lege lijst
-  } else if (part === 'lords-b') {
-    // Twee JSON-lijsten als tekst aan elkaar. Is er in beide helften geen, dan gaat de lijst weg.
-    const a = "json_extract(data, '$.staged')";
-    const join = `CASE WHEN ${a} IS NULL THEN ? WHEN ? IS NULL OR ? = '[]' THEN ${a} WHEN ${a} = '[]' THEN ?
-      ELSE substr(${a}, 1, length(${a}) - 1) || ',' || substr(?, 2) END`;
-    expr = `json_insert(json_remove(${expr}, '${LORDS_PATH}', '$.staged'), iif(${a} IS NULL AND ? IS NULL, '$', '${LORDS_PATH}'), json(${join}))`;
-    args.push(lords, lords, lords, lords, lords, lords);
-  }
-  const state = `${page.last_upload_at}:${n}`;
-  const last = n === PART_ORDER.length;
-  const update = env.DB.prepare(
-    `UPDATE sessions SET ${last ? 'updated_at = ?, ' : ''}data = json_set(${expr}, '$.parts', ?)
-     WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') ${n === 1 ? 'NOT LIKE' : '='} ?
-       AND EXISTS (SELECT 1 FROM pages WHERE id = ? AND blocked = 0)
-     RETURNING 1 AS ok`
-  ).bind(...(last ? [unix()] : []), ...args, state, pageId, sessionId,
-    n === 1 ? `${page.last_upload_at}:%` : `${page.last_upload_at}:${n - 1}`, pageId);
-  // Pas met het laatste deel is de stand compleet en verliezen de andere sessies hun zware blokken.
-  const [saved] = await env.DB.batch(last ? [update, slim(env, pageId, sessionId, campaign || null)] : [update]);
-  if (!saved.results.length) throw new HttpError(429, 'dit deel is er al', { 'Retry-After': String(MIN_UPLOAD_INTERVAL) });
-  return json({ ok: true });
+  return { set, remove, lords };
 }
 
 // Weigeren na de rem, als het dure werk al gedaan is: de rem gaat dan toch lopen (1 geschreven rij), zodat

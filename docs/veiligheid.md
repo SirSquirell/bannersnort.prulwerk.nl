@@ -242,8 +242,8 @@ steeds overheen gaat wordt afgebroken.
 | Worker-verzoeken | 100.000 | Ongeveer 1 per minuut spelen; met de stand in delen 4 extra per 10 minuten (samen ±84 per speeluur). Plus per sitebezoek twee per API-aanroep (de browser doet een preflight per unieke URL, die Chrome hooguit 2 uur bewaart). Een gewoon bezoek kost er rond 10; "Load older sessions" over 40 sessies rond 80. Een bezoek aan een deellink, van wie dan ook, kost er 1 (zie "Kosten van een bezoek aan een deellink") |
 | D1 rijen geschreven | 100.000 | Ongeveer 3 per upload, meer bij de eerste upload van een nieuwe sessie (nieuwe rij met indexen, en de vorige sessie wordt afgeslankt). Elk deel van een stand in delen 1 (zie "Volle upload in delen"). Een portret kost 1 rij (een UPDATE op `pages`, geen index geraakt), in de praktijk één keer per sessie en hooguit 144 per dag per pagina. Een index telt als extra geschreven rij: een nieuwe pagina kost 3 rijen, een deellink aanmaken ook 3. Een upload die na de rem wordt geweigerd (te diep of te groot om op te slaan) kost 1 rij. De tijdlijn openen kost 1 rij (de teller, 2 de eerste keer), hooguit ongeveer 1.440 per dag per pagina |
 | D1 rijen gelezen | 5 miljoen | Ongeveer 46 per paginabezoek (de sessielijst leest tot 40 rijen; de state leest 1 rij extra voor het portret). De tijdlijn openen leest er tot ongeveer 283 bij, zie "Tijdlijn". Een deellink openen leest er 3 tot 4 |
-| D1 opslag | 500 MB per database, 5 GB per account | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte is hooguit ongeveer 1,1 MB, met delen ongeveer 1,6 MB. Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
-| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: ongeveer 1,1 MB, zie hieronder). Geen extra verzoek |
+| D1 opslag | 500 MB per database, 5 GB per account | Hooguit 40 sessies per speler, per upload hooguit 560 kB opgeslagen data plus enkele kB samenvatting, plus één portret van hooguit 80 kB (base64), in de praktijk 20 tot 55 kB. Een rij met blokken uit een volle upload plus een lichte is hooguit ongeveer 1,1 MB, met delen hooguit 1.720 KiB (±1,76 MB). Alleen de nieuwste sessie van elke campagne houdt de zware blokken (`relations.lords`, `relations.notables`, `world`, `policyInfo`); in de praktijk 3 tot 9 MB per speler met één campagne |
+| Grootte van het antwoord | geen limiet per dag | `/v1/state` wordt met het portret tot 80 kB groter, naast de data van normaal hooguit ongeveer 520 kB (met opzet opgeblazen: tot ±1,8 MB, zie hieronder). Geen extra verzoek |
 | Rekentijd | 10 ms per verzoek | **Een volle upload zit er in productie boven** (13 tot 87 ms); een lichte niet (5,9 ms). Met de stand in delen blijft elk verzoek eronder (zie "Volle upload in delen"). Geen trage hashes, geen zware bewerkingen. Base64 van een portret van 60 kB kost rond 0,25 ms |
 | Grootte van de upload (bandbreedte) | geen limiet | Gzip maakt de echte upload van 269 kB tot 37 kB (7x) |
 
@@ -280,6 +280,11 @@ Hierin zit ±2 ms voor het verzoek zelf. In productie was een lichte upload snel
 uitrol in het dashboard nakijken. Alle 120 regels van `party.roster` passen: de controle van `upgrades` gebeurt
 in de rij zelf en kost niets meetbaars (met een kopie per doel 1,5 ms).
 
+`lords-b` bond de eerste helft van de lords zes keer (±0,3 ms per extra keer 36 kB), nu één keer. Met echte
+binding naar lokale D1 in hetzelfde proces (koud, mediaan van 9): `lords-b` 23,8 → 21,6 ms. Die getallen tellen
+het werk van D1 en het openen van de database mee (een leeg `lords-b` kost zo al 13,4 ms) en zijn dus niet de
+CPU van de Worker; `lords-a` 18,7, `world-a` 21,8 en `world-b` 26,0 ms (leeg 16,3). Productie blijft de maat.
+
 #### Contract voor de mod
 
 Rol eerst de dienst uit; de mod vraagt niets na behalve het antwoord op de kern.
@@ -312,21 +317,26 @@ Rol eerst de dienst uit; de mod vraagt niets na behalve het antwoord op de kern.
    | Code | Betekenis | Wat de mod doet |
    |---|---|---|
    | 409 | geen kern van deze sessie (of niet de laatste), of niet op volgorde | stoppen; volgende ronde opnieuw |
-   | 429 | dit deel is er al | stoppen; volgende ronde opnieuw |
+   | 429 | dit deel is er al, er is intussen een nieuwere upload, of een eerder deel van deze kern is geweigerd (400, 413) | stoppen; volgende ronde opnieuw |
    | 413 | deel te groot (400 kB invoer, 200 kB na opschonen) | stoppen; de volgende stand vol in één keer (`/v1/ingest` zonder `heavy`) |
    | 401, 403, 503 | zoals bij de gewone upload | zoals bij de gewone upload |
 
    Een herhaling van een deel waarvan het antwoord verloren ging krijgt 429; dat is goed, begin de volgende
-   ronde gewoon opnieuw.
+   ronde gewoon opnieuw. Na een 400 of 413 neemt de dienst van deze kern geen deel meer aan.
 
 **Half verstuurd** kan niets stuk maken. Wat niet aankwam houdt de vorige waarde van deze sessie. De eerste helft
 van de lords wacht in `data.staged` en de oude lijst blijft heel tot de tweede er is. Bij een nieuwe sessie
-toont de site tot dan alleen wat binnen is, en de vorige sessie verliest haar zware blokken pas bij `world-b`.
+toont de site tot dan alleen wat binnen is, en de vorige sessie verliest haar zware blokken pas bij `world-b` of bij een volle upload. Met dat afslanken
+gaat ook een eerste helft in `data.staged` weg die nooit af kwam. `world-b` telt alleen als de sessie dan nog
+de laatste is en er geen nieuwere kern kwam; anders 429 en wordt er niets afgeslankt.
 `updated_at` (waar de site op ververst) schuift bij de kern en bij `world-b`.
 
 **Rem, zonder schrijfactie:** een deel wordt alleen aangenomen voor de laatst geüploade sessie, één keer per
 geaccepteerde kern en op volgorde (`data.parts`). Sleutel, blokkade en rem gaan vóór het lezen van de body. Per
-25 seconden kan een pagina dus hooguit 1 kern en 4 delen schrijven.
+25 seconden kan een pagina dus hooguit 1 kern en 4 delen schrijven. Een deel waarvan de body wordt geweigerd
+(400 of 413) zet `data.parts` op `<tijd>:9` (1 geschreven rij, ook bij gelijktijdige verzoeken): daarna stopt
+elk deel van deze kern bij de 429, voor het lezen. In het gewone geval kost dat niets. Gelijktijdige verzoeken
+lezen de rem vóór de eerste weigering is opgeslagen en doen elk wel het rekenwerk.
 
 **Kosten** (`meta.rows_written` en `rows_read` in lokale D1):
 
@@ -334,7 +344,8 @@ geaccepteerde kern en op volgorde (`data.parts`). Sleutel, blokkade en rem gaan 
 |---|---|---|
 | kern, bestaande sessie | 3 | 5 |
 | elk deel | 1 (`world-b` 2 als er een vorige sessie af te slanken is) | 5 tot 8 (`world-b` hooguit ±45 bij 40 sessies) |
-| oude volle upload | 3 | 4 |
+| oude volle upload | 3 | 7 bij 2 sessies, 44 bij 40 (elke volle upload kijkt of er iets af te slanken is) |
+| kern van een nieuwe sessie bij 40 sessies | 6 (met het opruimen van de oudste) | ±86 |
 
 Bij 1 upload per minuut en een volle stand per 10 minuten: ±204 geschreven rijen en ±84 verzoeken per speeluur
 (eerst 180 en 60).
@@ -358,15 +369,14 @@ Sinds 28 december:
   upsert), zodat de Worker ze niet leest, ontleedt of opschoont. Komt zo'n blok toch mee in een
   lichte upload, dan negeert de dienst het. Elke andere waarde van `heavy` is een volle upload. Het
   antwoord zegt met `heavy` of de dienst de blokken van deze sessie heeft; bij `false` stuurt de mod
-  alles. Een lichte upload slankt geen vorige sessie af, dat doet de eerste volle upload van de
-  nieuwe sessie. Is de eerste upload van een sessie licht, dan toont `/v1/state` tot de volle upload
+  alles. Een lichte upload slankt geen vorige sessie af, dat doet een volle upload (of het
+  laatste deel) van de nieuwe sessie. Is de eerste upload van een sessie licht, dan toont `/v1/state` tot de volle upload
   geen wereld.
 - **Opschonen:** `pick` loopt met `for-in` over de velden in plaats van `Object.entries`. De uitkomst
   is byte voor byte gelijk op de echte upload en `site/public/demo.json`.
-- **Kosten:** geen extra verzoek en geen extra geschreven rijen. De bestaande controle of de sessie al
-  bestaat kijkt nu ook of ze de blokken heeft; dat is werk voor D1. Een volle upload van een rij zonder
-  ook maar één van de vijf blokken draait de afslank-`UPDATE` elke keer en leest dan tot 40 rijen (hij
-  schrijft alleen rijen die nog blokken hebben). Een sitebezoek verandert niet.
+- **Kosten:** geen extra verzoek en geen extra geschreven rijen. Elke volle upload draait de afslank-`UPDATE` en leest
+  dan tot 40 rijen (hij schrijft alleen rijen die nog blokken hebben); ook na een half verstuurde stand in
+  delen blijft zo niets staan. Een sitebezoek verandert niet.
 
 **Koud gemeten op 28 december** met de echte upload van 22 december (mediaan, niet in productie):
 
@@ -439,8 +449,8 @@ tweede grens, met 500 MB per database:
 |---|---|---|
 | Eén rij, één upload | 560 kB (`MAX_STORED`, gemeten in bytes zoals opgeslagen) | |
 | Eén rij, blokken uit een volle upload plus een lichte | ±1,1 MB (2 × 560 kB; meer stapelt niet, want blokken in een lichte upload worden genegeerd). Onder de rijgrens van D1 (2 MB) | |
-| Eén rij met delen (kern plus vier delen) | ±1,6 MB (560 kB plus 5 × 200 kB). Onder de rijgrens van D1 | |
-| Eén pagina, 40 sessies vol met opzet gemaakte delen | ±64 MB plus portret | ±8 pagina's |
+| Eén rij met delen | hooguit 2 × 560 KiB plus 3 × 200 KiB = 1.720 KiB, ±1,76 MB (volle upload, drie delen, dan een lichte upload die de blokken overneemt; berekend). Onder de rijgrens van D1 (2 MB) | |
+| Eén pagina, 40 sessies (elk een eigen campagne) vol met opzet gemaakte delen | ±70 MB plus portret | ±7 pagina's |
 
 Dat is de grens tegen iemand die het met opzet doet: de dienst begrenst de bekende blokken, maar
 onbekende velden in de snapshot komen door (teksten en lijsten afgekapt, niet het aantal velden) tot die 560 kB.
@@ -471,7 +481,7 @@ nieuwste sessie compleet. Oudere sessies houden samenvatting, events, reeks en d
 snapshot. Per speler met één campagne: de nieuwste sessie tot ±400 kB, plus 39 oudere van 85 kB
 (korte sessie) tot 220 kB (volle reeks en events), dus 3,7 tot 9 MB. Elke extra campagne kost ±250 kB
 extra (haar zware blokken). Eén database is dan vol bij ongeveer 55 tot 135 spelers; zonder
-het afslanken was dat 35 tot 60. Het slechtste geval met opzet is de 64 MB per pagina hierboven.
+het afslanken was dat 35 tot 60. Het slechtste geval met opzet is de 70 MB per pagina hierboven.
 Kaartcoördinaten (`x` en `y` in `world.places`, `world.clans`, `world.trade.towns` en `party`) gaan
 alleen door als ze hooguit 100000 van nul liggen; anders valt het veld weg, bij een plek de hele plek.
 Kaartplekken (`world.places`, 24 december, berekend en niet gemeten): hooguit 250, ±130 B per plek
@@ -504,8 +514,9 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
       seconden hangen). Uitgerold op 28 december.
 - [x] De site toont bij 403 op inloggen dat de pagina geblokkeerd is.
 - [ ] Remmen op de opslag en de schrijflimiet. D1 is 500 MB per gratis database en de dagelijkse rijlimieten zijn
-      hard. Eén aanvaller kan met ongeveer 8 eigen pagina's de database vullen, en met ongeveer 6 (1 kern en 4
-      delen per 25 seconden) de schrijflimiet van een dag opmaken. De rem van 5 nieuwe pagina's per adres telt
+      hard. Eén aanvaller kan met ongeveer 7 eigen pagina's de database vullen, en met 3 de schrijflimiet van een dag
+      opmaken (elke 25 seconden een kern van een nieuwe sessie en 4 delen: 11 geschreven rijen, 38.000 per dag
+      per pagina). De rem van 5 nieuwe pagina's per adres telt
       sinds 29 december per /64, maar wie veel netwerken heeft komt daar langs.
       Tot de release afgedekt door `MAX_PAGES`.
 - [ ] De mod stuurt de volle stand in delen (zie "Volle upload in delen"). Tot dan blijft een volle upload boven
