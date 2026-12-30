@@ -97,6 +97,14 @@ elk leengoed bewaart (`series[].fiefStats`). Kan zonder nieuwe mod.
 3. Tekst voor de Workshop-pagina, privacytekst en een korte handleiding, klaar om te plakken.
 4. Een lijst voor de dag zelf, met `MAX_PAGES` als laatste stap. **Openzetten en publiceren alleen na akkoord van Mathijs.**
 
+### Uit de review van PR 1 (30 december), nog te doen voor het item openbaar gaat
+
+- De dagrem op nieuwe pagina's geeft een 429 en de mod zegt dan "your page is not up to date", ook als er nog geen pagina is. Een eigen
+  `code` met eigen tekst.
+- Een onleesbare `config.json` wordt overschreven met nieuwe codes. Eerst wegzetten als `config.json.bak`.
+- `PortraitJob.cs`: een omleiding of HTML-pagina telt als gelukt. Pas nodig als het portret standaard aan gaat.
+- Na een melding "service is full" volgt in dezelfde spelstart geen melding meer over een blokkade of sleutel. Bewuste keuze, laten staan.
+
 ## Wat alleen Mathijs kan
 
 - Een sessie spelen met 0.9.1 en `bannersnort.log` sturen.
