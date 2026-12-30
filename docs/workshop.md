@@ -109,7 +109,11 @@ alleen de maker ziet het item. `MAX_PAGES` blijft daarbij gewoon op 1.
    **via Steam en niet via de snelkoppeling "Bannerlord + BannerSnort"**: die zet de lokale kopie terug.
 6. Speel een sessie en kijk of de upload aankomt. `config.json` staat in `Documents` en blijft dezelfde.
 
-Een nieuwe versie gaat met `WorkshopUpdate.xml`: vul het nummer van het item en de wijzigingen in, en draai hetzelfde programma met dat bestand.
+**Een nieuwe versie** gaat met `WorkshopUpdate.xml`, nooit met `WorkshopCreate.xml`:
+
+1. Verwijder de oude map `C:\BannerSnort-workshop\BannerSnort` en pak de zip van de nieuwe release daar uit.
+2. Kijk of `<Version value>` in `SubModule.xml` de nieuwe versie is; anders gaat de oude mod opnieuw online.
+3. Vul in het bestand het nummer van het item en de wijzigingen in, en draai hetzelfde programma met dat bestand.
 
 ## De dag zelf
 
@@ -119,11 +123,13 @@ Alleen na akkoord van Mathijs, in deze volgorde.
 2. De CPU-tijd per verzoek in Cloudflare ligt onder de 10 ms, ook voor de delen van een volle stand.
 3. Een deellink is op een echte telefoon geopend, en Enforce HTTPS staat aan.
 4. De regels zijn gelezen (30 december, zie boven); alleen opnieuw als de release lang op zich laat wachten.
-5. Mathijs maakt het Workshop-item verborgen aan en test het: zie "Het item verborgen aanmaken".
-6. `MAX_PAGES = "25"` in `worker/wrangler.toml` en de dienst uitrollen.
-7. `T.home.notOpen` in `site/src/text.js` leeg maken, de Workshop-link in stap 1 zetten, en de site uitrollen.
-8. Iemand anders dan Mathijs doorloopt de vier stappen op een eigen pc.
-9. Het item zichtbaar maken.
+5. Het verborgen item bestaat al en is door Mathijs getest (zie "Het item verborgen aanmaken"). Bestaat het nog niet, maak het dan nu aan; bestaat
+   het wel, gebruik alleen nog `WorkshopUpdate.xml`. De nieuwste versie staat erin.
+6. **Test door iemand anders.** Zet `MAX_PAGES` op `"2"` en rol de dienst uit. Zet het item in Steam op alleen vrienden (een verborgen item kan
+   niemand anders zien). Een Steam-vriend, het liefst zonder War Sails, doorloopt de vier stappen op een eigen pc.
+7. Geslaagd: `T.home.notOpen` in `site/src/text.js` leeg maken, de Workshop-link in stap 1 zetten, en de site uitrollen.
+8. Het item openbaar maken.
+9. Als laatste `MAX_PAGES = "25"` in `worker/wrangler.toml` en de dienst uitrollen, meteen na stap 8.
 10. De eerste week elke dag kijken naar het aantal pagina's, de geschreven rijen en de fouten.
 
 **Loopt het mis:** `PAUSED = "1"` weigert alle uploads, en één pagina blokkeren staat in `docs/veiligheid.md`.
