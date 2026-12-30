@@ -160,7 +160,10 @@ namespace BannerSnort
                     var sent = gz.Length;
                     var timeout = waitBriefly ? 3000 : 10000;
                     var answer = ParseAnswer(Request("POST", url, key, "application/json", gz, timeout, "gzip"));
-                    if (IsTrue(answer, "ok")) Volatile.Write(ref _pageLive, true);
+                    // Zonder ok: true kwam het niet van de dienst (omleiding, pagina van een proxy ertussen). Eerst dit, dan
+                    // pas de rest: zo'n antwoord mag niets veranderen.
+                    if (!IsTrue(answer, "ok")) throw new InvalidDataException();
+                    Volatile.Write(ref _pageLive, true);
                     Volatile.Write(ref _problem, (int)Problem.None);
                     var takesParts = IsTrue(answer, "parts");
                     Volatile.Write(ref _wholeOnly, !takesParts);
@@ -188,7 +191,7 @@ namespace BannerSnort
                                 part = UploadParts.Names[i];
                                 var body = Gzip(Encoding.UTF8.GetBytes(parts.Bodies[i]));
                                 var reply = ParseAnswer(Request("POST", url + "/part" + parts.Query + "&part=" + part, key, "application/json", body, timeout, "gzip"));
-                                if (!IsTrue(reply, "ok")) throw new InvalidOperationException("unexpected answer to part " + part);
+                                if (!IsTrue(reply, "ok")) throw new InvalidDataException();
                                 sent += body.Length;
                                 what += " + " + parts.Bodies[i].Length / 1024;
                             }
@@ -232,36 +235,25 @@ namespace BannerSnort
                     }
                     else
                     {
-                        _failures = Math.Min(_failures + 1, 6);
-                        seconds = 60 * (1 << _failures); // 2 min, 4, 8 ... max ruim een uur
+                        seconds = LongerWait();
                         if (hasRetry) seconds = Math.Max(seconds, Math.Min(parsed, 86400));
                     }
+                    var why = Problem.None;
                     if (code == 401 || code == 403)
                     {
-                        var why = Refusal(code, http);
+                        why = Refusal(code, http);
                         what += ", " + why;
                         Volatile.Write(ref _pageLive, false);
-                        Volatile.Write(ref _problem, (int)why);
                     }
-                    else if (seconds >= TroubleSeconds)
-                    {
-                        Volatile.Write(ref _problem, (int)Problem.Unreachable);
-                    }
-                    if (http != null)
-                    {
-                        Log.Info("upload refused (" + what + "): HTTP " + code + ", retrying in " + seconds + " s");
-                        http.Close();
-                    }
-                    else
-                    {
-                        Log.Info("upload failed (" + what + "): " + e.Status + ", retrying in " + seconds + " s");
-                    }
-                    _nextAllowedUtc = DateTime.UtcNow.AddSeconds(seconds);
+                    Failed(http != null ? "upload refused (" + what + "): HTTP " + code : "upload failed (" + what + "): " + e.Status, seconds, why);
+                    if (http != null) http.Close();
                 }
                 catch (Exception e)
                 {
-                    Log.ErrorOnce("upload", e);
-                    _nextAllowedUtc = DateTime.UtcNow.AddMinutes(10);
+                    // Afgebroken tijdens het lezen, of een antwoord zonder ok: net zo goed een dienst die niet te
+                    // bereiken is. Alleen de soort fout in het log, nooit tekst uit het antwoord.
+                    if (part != null) what += ", stopped at part " + part;
+                    Failed("upload failed (" + what + "): " + (e is InvalidDataException ? "unexpected answer" : e.GetType().Name), LongerWait());
                 }
                 finally
                 {
@@ -275,6 +267,25 @@ namespace BannerSnort
             {
                 try { _task.Wait(ExitWaitMs); } catch { /* afsluiten gaat voor */ }
             }
+        }
+
+        /// <summary>Telt een fout en geeft de wachttijd in seconden: 2 minuten, 4, 8 ... hooguit ruim een uur.</summary>
+        private static int LongerWait()
+        {
+            _failures = Math.Min(_failures + 1, 6);
+            return 60 * (1 << _failures);
+        }
+
+        /// <summary>
+        /// Een mislukte poging: regel in het log, wachten, en bij een weigering (why) of een lange wachttijd weet
+        /// de speler het.
+        /// </summary>
+        private static void Failed(string line, int seconds, Problem why = Problem.None)
+        {
+            if (why == Problem.None && seconds >= TroubleSeconds) why = Problem.Unreachable;
+            if (why != Problem.None) Volatile.Write(ref _problem, (int)why);
+            Log.Info(line + ", retrying in " + seconds + " s");
+            _nextAllowedUtc = DateTime.UtcNow.AddSeconds(seconds);
         }
 
         /// <summary>De JSON (UTF-8), gzip-gecomprimeerd. Nooit op de game-thread aanroepen.</summary>
