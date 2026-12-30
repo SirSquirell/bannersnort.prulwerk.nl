@@ -2,8 +2,8 @@
 // moet spreken en waar die het laatst gezien is. Pure functie zonder React; de kaart op Realm en de
 // briefing lezen allebei deze uitkomst.
 //
-// Alleen een indeling en een volgorde. Welke voorwaarden het spel in het gesprek stelt (prijs, relatie,
-// trekken) staat niet in de data, dus hier geen eigen drempels: de kaart zegt dat ook.
+// Vanaf mod 0.10.2 staat ook in de data wat een leider wil hebben (leaderJoinPrice); dealOf zegt dan of hij wil praten.
+// Of het overtuigen in het gesprek daarna lukt, weet de site niet: de kaart zegt dat ook.
 //
 // Kandidaten: elke clan uit world.clans behalve
 //   - je eigen clan (isPlayer);
@@ -16,7 +16,7 @@
 //   - mercs: isMercenary of isMinorFaction, in dienst van een ander rijk;
 //   - vassals: de rest.
 // Binnen een groep eerst de clans waarvan het spel zegt dat de leider naar jou kan overlopen
-// (leaderCanDefect true, mod 0.6.0), dan de hoogste relatie van de leider met jou (onbekend onderaan),
+// (leaderCanDefect true, mod 0.6.0; met prijs: wil praten, meer goud nodig, onbekend, weigert), dan de hoogste relatie van de leider met jou (onbekend onderaan),
 // dan de sterkste. false en ontbrekend tellen gelijk: alleen een ja van het spel zegt iets.
 //
 // Huurlingen (groep mercs) werf je in het spel door ze in te huren, in een ander gesprek dan overlopen;
@@ -27,7 +27,7 @@
 // model precies controleert weten we niet; het is de eigen controle van het spel, geen garantie dat de
 // leider in het gesprek ja zegt (prijs en overtuigen komen daar pas).
 import { where } from './route.js';
-import { isNum, obj, arr, str, yes } from './format.js';
+import { isNum, obj, arr, str, yes, n } from './format.js';
 import { playerRole, relLimits } from './model.js';
 import { T } from './text.js';
 
@@ -35,7 +35,36 @@ export const RECRUIT_GROUPS = ['none', 'mercs', 'vassals'];
 
 const rel = (v) => (isNum(v) ? v : -Infinity);
 const strength = (c) => (isNum(c.strength) ? c.strength : 0);
-const first = (c) => (c.canDefect === true ? 1 : 0);
+const DEAL_ORDER = { talks: 4, gold: 3, never: 1 };
+const first = (c) => (c.canDefect !== true ? 0 : c.deal ? DEAL_ORDER[c.deal.key] : 2);
+
+// De grens waarop een leider zegt "I am happy with my current liege. Neither your purse nor our relationship is deep
+// enough": hij weigert als zijn prijs hoger is dan 250.000 + een derde van het goud dat de speler bij zich heeft, met
+// een ondergrens van 500.000 en een plafond van 2.000.000 (nagelezen in het spel 1.5.8, LordDefectionCampaignBehavior,
+// conversation_lord_persuade_option_reaction_pre_reject_on_condition). Goud op een bank van een mod telt niet mee.
+const LIMIT_MIN = 500000;
+const LIMIT_MAX = 2000000;
+const LIMIT_BASE = 250000;
+
+// null zonder prijs (oude mod). key: never (geen bedrag helpt), gold (meer goud bij je nodig) of talks.
+// need: zoveel moet je bij je hebben om het gesprek te krijgen en de prijs te kunnen betalen.
+export function dealOf(price, gold) {
+  if (!isNum(price)) return null;
+  if (price > LIMIT_MAX) return { key: 'never', price, need: null };
+  const need = price > LIMIT_MIN ? (price - LIMIT_BASE) * 3 : price;
+  return { key: isNum(gold) && gold >= need ? 'talks' : 'gold', price, need };
+}
+
+// De regel op de kaart en in de briefing; null als het spel geen antwoord gaf.
+export function dealText(c) {
+  const R = T.recruit;
+  if (c.canDefect === null) return null;
+  if (!c.canDefect) return R.checkNo;
+  if (!c.deal) return R.checkYes;
+  if (c.deal.key === 'never') return R.dealNever;
+  if (!c.deal.price) return R.dealFree;
+  return c.deal.key === 'gold' ? R.dealGold(n(c.deal.need), n(c.deal.price)) : R.dealTalks(n(c.deal.price));
+}
 const ids = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
 
 // Het eigen rijk als { id, name }: clan.kingdomId, anders de eigen rij in world.clans, anders de naam van
@@ -99,6 +128,9 @@ export function recruitTargets(snap) {
   const hasSeats = all.some((c) => str(c.seat));
   // Idem voor de controle van het spel (leaderCanDefect, mod 0.6.0): alleen dan de uitleg bij de kaart.
   let hasDefect = false;
+  // Idem voor de prijs (leaderJoinPrice, mod 0.10.2).
+  let hasPrice = false;
+  const gold = obj(s.hero).gold;
 
   const buckets = { none: [], mercs: [], vassals: [] };
   all.forEach((c) => {
@@ -131,6 +163,8 @@ export function recruitTargets(snap) {
     };
     const merc = Boolean(ck) && (yes(c.isMercenary) || yes(c.isMinorFaction));
     if (merc) row.canDefect = null;
+    row.deal = row.canDefect ? dealOf(c.leaderJoinPrice, gold) : null;
+    if (row.deal) hasPrice = true;
     if (row.canDefect !== null) hasDefect = true;
     if (!ck) buckets.none.push(row);
     else if (merc) buckets.mercs.push(row);
@@ -151,6 +185,7 @@ export function recruitTargets(snap) {
     hasPlaces,
     hasSeats,
     hasDefect,
+    hasPrice,
     count: groups.reduce((t, g) => t + g.clans.length, 0),
     groups,
   };

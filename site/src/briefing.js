@@ -9,7 +9,7 @@ import { obj, arr, str, plot, yes, plural } from './format.js';
 import { alerts, advice, eventText, eventDetail, explainView, warStatusView, bankInterest } from './model.js';
 import { bestRoleSkill, governorPlan } from './companions.js';
 import { kingdomPolitics } from './politics.js';
-import { recruitTargets, whereText } from './recruit.js';
+import { recruitTargets, dealText, whereText } from './recruit.js';
 import { recruitTour } from './tour.js';
 import { warPeace } from './warpeace.js';
 import { fiefsAtRisk, foeText, CLOSE } from './risk.js';
@@ -273,11 +273,11 @@ function recruitSection(snap) {
   const R = T.recruit;
   const val = (v) => (plot(v) ? num(v) : '');
   const sgn = (v) => (plot(v) ? `${v > 0 ? '+' : ''}${num(v)}` : '');
-  const parts = [`## ${B().recruit}`, r.hasDefect ? `${B().recruitNote} ${B().recruitDefectNote}` : B().recruitNote];
+  const parts = [`## ${B().recruit}`, [B().recruitNote, r.hasPrice ? B().recruitPriceNote : B().recruitNoPrice, r.hasDefect ? B().recruitDefectNote : null].filter(Boolean).join(' ')];
   r.groups.forEach((g) => {
     const rows = g.clans.slice(0, RECRUITS);
     const lines = rows.map((c) => item(B().recruitClan(c.name, c.kingdom, val(c.tier), plot(c.fiefs) ? plural(c.fiefs, 'fief') : '', val(c.strength), c.leader, sgn(c.leaderRelation),
-      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, whereText(c), c.canDefect)));
+      g.key === 'vassals' ? sgn(c.withRuler) : '', c.atWar, whereText(c), dealText(c))));
     parts.push(`### ${B().recruitGroup(R.groups[g.key], rows.length, g.clans.length)}\n${g.key === 'mercs' ? `${R.mercNote}\n` : ''}${lines.join('\n')}`);
   });
   return parts.join('\n\n');

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.BarterSystem.Barterables;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -38,7 +39,7 @@ namespace BannerSnort
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
         /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
         /// clans, places; via TryPos) en de plek van een leger (TryArmyPlace). Sinds 0.10.1 ook finance en de
-        /// inkomsten per leengoed en dorp: de geldberekening gaf bij het afsluiten een NullReferenceException. Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
+        /// inkomsten per leengoed en dorp, sinds 0.10.2 garrisonWage: die gaven bij het afsluiten een NullReferenceException. Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
@@ -66,6 +67,7 @@ namespace BannerSnort
             Try(o, "fiefs", () => Fiefs());
             Try(o, "armies", () => Armies());
             Try(o, "finance", () => MapValue("finance", () => Finance()));
+            Try(o, "clans", () => WorldClans()); // leaderJoinPrice (0.10.2)
             RememberPositions();
         }
 
@@ -758,7 +760,7 @@ namespace BannerSnort
                 Try(o, "foodChange", () => Math.Round(town.FoodChange, 2));
                 Try(o, "militia", () => R(town.Militia));
                 Try(o, "garrison", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.MemberRoster.TotalManCount);
-                Try(o, "garrisonWage", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.TotalWage);
+                Try(o, "garrisonWage", () => MapValue("garrisonWage:" + town.Settlement.StringId, () => town.GarrisonParty == null ? 0 : town.GarrisonParty.TotalWage));
                 Try(o, "income", () => MapValue("income:" + town.Settlement.StringId, () => FiefIncome(town)));
                 Try(o, "governor", () => town.Governor == null ? null : S(town.Governor.Name));
                 Try(o, "building", () => town.CurrentBuilding == null ? null : S(town.CurrentBuilding.Name));
@@ -2999,6 +3001,19 @@ namespace BannerSnort
                     {
                         if (c.Leader == null || c.Kingdom == myKingdom) return null;
                         return defectModel.CanHeroDefectToFaction(c.Leader, myKingdom);
+                    });
+                // Sinds 0.10.2: wat de leider wil hebben om over te stappen, in denar (0 = wil al). Zelfde som als
+                // het spel in het gesprek maakt (LordDefectionCampaignBehavior, 1.5.8): de waarde van
+                // JoinKingdomAsClanBarterable voor zijn clan, met het teken om. De constructor bewaart alleen zijn
+                // argumenten en GetValueForFaction leest alleen; Apply, dat de clan echt laat overstappen, wordt
+                // nooit aangeroepen. Alleen als het spel overstappen toelaat. Rekent met afstanden, dus via MapValue.
+                // Grootte: ,"leaderJoinPrice":1234567 is 26 B per clan.
+                if (defectModel != null)
+                    Try(o, "leaderJoinPrice", () =>
+                    {
+                        if (c.Leader == null || c.Kingdom == myKingdom || !defectModel.CanHeroDefectToFaction(c.Leader, myKingdom)) return null;
+                        return MapValue("joinPrice:" + c.StringId, () =>
+                            Math.Max(0L, -(long)new JoinKingdomAsClanBarterable(c.Leader, myKingdom, true).GetValueForFaction(c)));
                     });
                 // Sinds 0.7.0, voor elke clan behalve de eigen: of de speler de leider kent
                 // (InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero), zie KnowModelOrNull; via

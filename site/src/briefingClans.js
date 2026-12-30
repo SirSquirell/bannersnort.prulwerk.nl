@@ -9,7 +9,7 @@ import { obj, arr, str, isNum, plot, yes } from './format.js';
 import { tok } from './tables.js';
 import { traitList } from './traits.js';
 import { warInfo } from './model.js';
-import { ownKingdom } from './recruit.js';
+import { ownKingdom, dealOf } from './recruit.js';
 
 const B = () => T.plans.brief;
 const W = () => T.plans.brief.bit;
@@ -170,7 +170,7 @@ function clanLine(c, g) {
     str(w.seat) ? W().seat(tok(w.seat)) : null,
     plot(w.x) && plot(w.y) ? W().map(int(w.x), int(w.y)) : null,
     // Huurlingen huur je in; het spel geeft daar altijd nee (zie recruit.js).
-    typeof w.leaderCanDefect === 'boolean' && !c.merc ? (w.leaderCanDefect ? W().canSwitch : W().cannotSwitch) : null,
+    typeof w.leaderCanDefect === 'boolean' && !c.merc ? (!w.leaderCanDefect ? W().cannotSwitch : (dealOf(w.leaderJoinPrice) || {}).key === 'never' ? W().refuses : W().canSwitch) : null,
   ].filter(Boolean);
   return `- ${c.name ? tok(c.name) : B().clansNoName}${bits.length ? `: ${bits.join(', ')}` : ''}`;
 }

@@ -144,9 +144,12 @@ en per speler `config.json` op hun eigen pc.
 - **Mod `a0.10.0`** (release 30 december, dienst uitgerold, nog niet in het spel gedraaid): volle stand in delen, duidelijke meldingen bij een
   weigering, een antwoord zonder `ok: true` telt als mislukt. Volgende stap: een sessie van Mathijs, daarna het Workshop-item **verborgen**
   aanmaken (`docs/workshop.md`). Openbaar en `MAX_PAGES` omhoog pas na zijn akkoord.
-- **Mod `a0.10.1`** (30 december, nog niet in het spel gedraaid): bij het afsluiten gaven de financiën `field finance` (NullReferenceException, op
+- **Mod `a0.10.1`** (30 december, draait in het spel): bij het afsluiten gaven de financiën `field finance` (NullReferenceException, op
   0.8.1 gezien op 22 en 29 december). `finance` en de inkomsten per leengoed en dorp lopen nu via `MapValue`: bij het afsluiten gaat de laatst
-  gelezen waarde mee. De sessie van Mathijs vóór het Workshop-item hoort op deze versie te zijn.
+  gelezen waarde mee. `finance` was in de sessie van 30 december schoon. De sessie vóór het Workshop-item hoort nu op 0.10.2 te zijn.
+- **Mod `a0.10.2`** (30 december, nog niet in het spel gedraaid): 0.10.1 gaf bij het afsluiten nog `field garrisonWage`; die loopt nu via `MapValue`.
+  Nieuw is `leaderJoinPrice` per clan: wat een leider wil om over te stappen. De grens waarop hij weigert staat in `dealOf` (`site/src/recruit.js`),
+  nagelezen in 1.5.8. Zie `docs/plan.md`, "Mod 0.10.2".
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 

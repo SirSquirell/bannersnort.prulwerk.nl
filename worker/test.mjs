@@ -534,6 +534,14 @@ st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
 assert.deepEqual(st.data.snapshot.world.clans, [
   { id: 'a', leaderCanDefect: true }, { id: 'b', leaderCanDefect: false }, { id: 'c' }, { id: 'd' }, { id: 'e' },
 ], 'leaderCanDefect: true en false door, tekst/getal/null weg');
+// leaderJoinPrice: heel getal vanaf 0
+st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
+  { id: 'a', leaderJoinPrice: 0 }, { id: 'b', leaderJoinPrice: 1234567 }, { id: 'c', leaderJoinPrice: -1 },
+  { id: 'd', leaderJoinPrice: 1.5 }, { id: 'e', leaderJoinPrice: '5' }, { id: 'f', leaderJoinPrice: 1e12 },
+] } } });
+assert.deepEqual(st.data.snapshot.world.clans, [
+  { id: 'a', leaderJoinPrice: 0 }, { id: 'b', leaderJoinPrice: 1234567 }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' },
+], 'leaderJoinPrice: heel getal vanaf 0 door, de rest weg');
 // leaderMet (bool), seat (tekst, 80) en x/y (eindig getal, 1 decimaal)
 st = await ingestAt({ snapshot: { key: { day: 2 }, world: { clans: [
   { id: 'a', leaderMet: true, seat: 'Pravend', x: 123.46, y: -7 },

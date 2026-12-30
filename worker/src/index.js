@@ -856,6 +856,8 @@ const F_WORLD_CLAN = { name: 80, id: ID, kingdomId: ID, tier: NUM, strength: NUM
   // bij 200 clans ~26 kB per upload (binnen MAX_RAW van 512 kB, zelfde rij: geen extra geschreven rijen).
   // Mag de clanleider van koninkrijk wisselen: +~25 B per clan (200 clans: 5 kB).
   leaderSettlement: 80, leaderIsPrisoner: BOOL, leaderCanDefect: BOOL,
+  // Prijs om over te stappen in denar (mod 0.10.2): ~28 B per clan (200 clans: 6 kB).
+  leaderJoinPrice: intRange(0, 2147483647),
   // Leider al ontmoet, zetel en kaartpositie (mod 0.7.0): tot ~140 B per clan, met een zetel van 80 ASCII-tekens,
   // bij 200 clans ~28 kB (binnen MAX_RAW, zelfde rij: geen extra geschreven rijen).
   leaderMet: BOOL, seat: 80, x: COORD, y: COORD };

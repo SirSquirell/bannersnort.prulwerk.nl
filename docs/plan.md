@@ -106,6 +106,8 @@ referentiebestanden hebben geen methodebodies); het is een voorwaarde van het sp
 leider ja zegt. Alleen als de clan van de speler een rijk heeft (ook als huurling: de site beslist of
 hij vorst is), de clan een leider heeft en niet al in dat rijk zit; anders, of als de aanroep faalt,
 ontbreekt het. Hooguit 24 B per clan, bij 200 clans ongeveer 5 kB.
+Vanaf `0.10.2-alpha`: `leaderJoinPrice`, wat de leider in denar wil om over te stappen (0 = geen goud nodig); zie "Mod 0.10.2, wil een clan
+overstappen" onderaan. Alleen als `leaderCanDefect` `true` is.
 Vanaf `0.7.0-alpha` (22 december, nog niet in het spel gestart), voor elke clan behalve de eigen:
 - `leaderMet` (`true` of `false`): of de speler de leider kent volgens het spel, met hetzelfde
   `InformationRestrictionModel.DoesPlayerKnowDetailsOf(Hero)` als bij de trekken. Ontbreekt zonder
@@ -495,8 +497,8 @@ De regel:
 - per clan: rijk, tier, aantal fiefs (een clan die overloopt neemt ze mee; 0 staat er ook, onbekend valt weg), sterkte, leider (met trekken uit `relations.lords` op naam), relatie met jou,
   bij een vazal de relatie met zijn eigen vorst, oorlog met jouw rijk (uit `wars` van beide rijken),
   plek (`leaderSettlement`) en gevangen (`leaderIsPrisoner`);
-- geen eigen drempels: de voorwaarden van het gesprek in het spel (goud, relatie) staan niet in de
-  data. De kaart zegt in één regel dat het een gesorteerde lijst is, geen belofte.
+- voor mod 0.10.2 geen eigen drempels: de voorwaarden van het gesprek in het spel (goud, relatie) staan dan niet in de
+  data. De kaart zegt in één regel dat het een gesorteerde lijst is, geen belofte. Vanaf 0.10.2 is de prijs bekend, zie onderaan.
 
 Aannames per speler:
 - het eigen rijk komt uit `clan.kingdomId`, anders de eigen rij in `world.clans`, anders de naam van
@@ -1442,3 +1444,31 @@ minuten ouder zijn (ook voor de kaart). De briefing kent `roster[].upgrades` en 
 - Geen party of alleen helden: de samenstelling valt weg. Een clan zonder metgezellen: alleen jezelf, als er nog focus bij kan.
 - Troepen uit mods en vertaalde namen: soort en tier komen uit velden, skills uit hun id. Een skill uit een mod telt niet voor een rol.
 - Een skill kan hooguit 5 focus hebben (`FOCUS_MAX`), zoals de site dat al tekende. Een mod met een andere grens klopt dan niet.
+
+## Mod 0.10.2, wil een clan overstappen (30 december)
+
+Wens Mathijs: vooraf weten of een clan wil overstappen of zegt "I am happy with my current liege. Neither your purse nor our relationship is deep
+enough to change that."
+
+**Hoe het spel beslist** (nagelezen in de DLL van 1.5.8)
+- `leaderCanDefect`: de leider is geen vorst, huurling, minor faction of gevangene en heeft geen bloedvete met de speler.
+- Dan de prijs: de waarde van `JoinKingdomAsClanBarterable` voor zijn clan, met het teken om. Daarin zitten relaties, fiefs, cultuur en
+  de band met zijn eigen rijk.
+- Hij weigert met die zin als de prijs hoger is dan 250.000 plus een derde van het goud dat de speler bij zich heeft, met een ondergrens van 500.000
+  en een plafond van 2.000.000. Meer dan 5.250.000 bij je hebben helpt dus niet verder.
+- Daarna komt het overtuigen, en pas dan betaal je. Of het overtuigen lukt, weet de site niet.
+
+**Keuzes**
+- De mod stuurt alleen de prijs (`leaderJoinPrice`); de grens staat op één plek, `dealOf` in `site/src/recruit.js`. Verandert het spel de grens, dan
+  is alleen de site aan te passen.
+- Kaart Clans to invite en briefing: "Will talk", "Carry X first" (genoeg om het gesprek te krijgen en te betalen) of "Refuses, gold will not help".
+  Wie altijd weigert, valt uit de Recruiting tour.
+- `garrisonWage` loopt nu ook via `MapValue`: bij het afsluiten op 30 december gaf het een NullReferenceException (0.10.1).
+
+**Aannames, per speler**
+- Alleen goud van de held zelf telt, niet dat op een bank van een mod.
+- Een mod die het gesprek of de diplomatie verandert, kan een andere grens hebben. De prijs zelf komt dan nog steeds uit het spel.
+- De prijs is hooguit tien minuten ouder dan het goud (`HeavyGate`). Een oude mod stuurt geen prijs: de kaart blijft dan zoals hij was.
+
+**Nog nakijken in het spel:** een clan met "Refuses" en een met "Will talk" aanspreken, de prijs vergelijken met het ruilscherm, geen `field leaderJoinPrice`
+of `field garrisonWage` in `bannersnort.log`, en of een volle upload niet merkbaar hapert.

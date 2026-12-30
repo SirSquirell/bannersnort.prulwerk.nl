@@ -3,7 +3,7 @@
 //
 // Kandidaten uit recruitTargets: kaartpositie en een plek met naam bekend, niet gevangen, rijk niet in
 // oorlog met jou, relatie met jou bekend en boven 0, en bij vazallen niet "nee" van de game check
-// (onbekend mag). De TOUR_STOPS hoogste relaties, dan telkens de dichtstbijzijnde volgende stop vanaf
+// (onbekend mag) en geen prijs die het spel altijd weigert. De TOUR_STOPS hoogste relaties, dan telkens de dichtstbijzijnde volgende stop vanaf
 // party.x/party.y. Afstand, windstreek (vanaf de vorige stop) en reistijd met dezelfde regel als de handelsroute (route.js).
 // null zonder eigen positie of met minder dan twee stops; een oude mod stuurt geen posities.
 import { isNum, obj } from './format.js';
@@ -18,7 +18,7 @@ export function recruitTour(snap) {
   const r = here ? recruitTargets(snap) : null;
   if (!r) return null;
   const left = r.groups
-    .flatMap((g) => g.clans.filter((c) => g.key !== 'vassals' || c.canDefect !== false))
+    .flatMap((g) => g.clans.filter((c) => g.key !== 'vassals' || (c.canDefect !== false && !(c.deal && c.deal.key === 'never'))))
     .filter((c) => c.at && (c.place || c.seat) && !c.prisoner && !c.atWar && isNum(c.leaderRelation) && c.leaderRelation > 0)
     .sort((a, b) => b.leaderRelation - a.leaderRelation)
     .slice(0, TOUR_STOPS);

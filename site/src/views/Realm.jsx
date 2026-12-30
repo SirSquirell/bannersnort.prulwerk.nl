@@ -39,7 +39,7 @@ import IssuesCard from '../components/Issues.jsx';
 import { lordsMarkdown } from '../tables.js';
 import { kingdomPolitics } from '../politics.js';
 import { vassalView } from '../vassals.js';
-import { recruitTargets, whereText, leaderOf, ownKingdom, talkPlan } from '../recruit.js';
+import { recruitTargets, dealText, whereText, leaderOf, ownKingdom, talkPlan } from '../recruit.js';
 import AddToPlan from '../components/AddToPlan.jsx';
 import { recruitTour } from '../tour.js';
 import { warPeace } from '../warpeace.js';
@@ -988,14 +988,14 @@ function RecruitGroupHead({ g }) {
   );
 }
 
-// De eigen controle van het spel (leaderCanDefect, mod 0.6.0). Gewone tekstkleur: het is geen belofte.
-function DefectLine({ v }) {
-  if (v === null) return null;
-  return <Typography variant="caption" color="text.secondary" component="div">{v ? T.recruit.defectYes : T.recruit.defectNo}</Typography>;
+// De eigen controle van het spel (leaderCanDefect, mod 0.6.0), met de prijs vanaf mod 0.10.2. Gewone tekstkleur: het is geen belofte.
+function DefectLine({ c }) {
+  if (c.canDefect === null) return null;
+  return <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{c.deal ? dealText(c) : c.canDefect ? T.recruit.defectYes : T.recruit.defectNo}</Typography>;
 }
 
 // Telefoon: met wie je spreekt en waar die is voorop, de relatie rechts, de rest gedempt. De controle van het spel staat
-// er alleen als de leider niet kan overstappen; wie het wel kan staat al vooraan.
+// er als de prijs bekend is of de leider niet kan overstappen; anders staat wie het wel kan al vooraan.
 function RecruitLine({ c, vassal, limits, traits }) {
   const R = T.recruit;
   const rest = [c.kingdom, ...clanFacts(c), traits || null].filter(Boolean).join(' · ');
@@ -1006,7 +1006,7 @@ function RecruitLine({ c, vassal, limits, traits }) {
         <Typography variant="body2" color={c.prisoner ? 'warning.main' : 'text.primary'} sx={{ overflowWrap: 'anywhere' }}>{whereText(c) || T.dash}</Typography>
         {rest ? <Typography variant="caption" color="text.secondary" component="div" sx={{ ...NUM, overflowWrap: 'anywhere' }}>{rest}</Typography> : null}
         {c.atWar ? <AtWar /> : null}
-        {c.canDefect === false ? <Typography variant="caption" color="text.secondary" component="div">{R.checkNo}</Typography> : null}
+        {c.deal || c.canDefect === false ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{dealText(c)}</Typography> : null}
       </Box>
       <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
         <Typography variant="body2" sx={{ ...NUM, fontWeight: 500, color: toneColor(relTone(c.leaderRelation, limits)) }}>
@@ -1041,7 +1041,7 @@ function RecruitCard({ snap }) {
 
   return (
     <SectionCard title={R.heading} subheader={R.sub(r.kingdom, r.count)} noPad titleId="card-recruit">
-      {r.count ? <Box sx={{ px: 2, pb: 1.5 }}><Note>{r.hasDefect ? R.orderDefect : R.order}</Note></Box> : null}
+      {r.count ? <Box sx={{ px: 2, pb: 1.5 }}><Note>{r.hasPrice ? R.orderPrice : r.hasDefect ? R.orderDefect : R.order}</Note></Box> : null}
 
       {!r.count ? <Box sx={{ px: 2, pb: 2 }}><Empty>{R.none}</Empty></Box> : phone ? (
         <Box sx={{ pb: 1 }}>
@@ -1084,11 +1084,11 @@ function RecruitCard({ snap }) {
                     <TableCell sx={{ minWidth: 100 }}>
                       <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{txt(c.leader)}</Typography>
                       {traits(c) ? <Typography variant="caption" color="text.secondary" component="div" sx={NUM}>{traits(c)}</Typography> : null}
-                      {check ? null : <DefectLine v={c.canDefect} />}
+                      {check ? null : <DefectLine c={c} />}
                     </TableCell>
                     {check ? (
                       <TableCell>
-                        <Typography variant="body2" color={c.canDefect ? 'text.primary' : 'text.secondary'}>{c.canDefect === null ? T.dash : c.canDefect ? R.checkYes : R.checkNo}</Typography>
+                        <Typography variant="body2" sx={NUM} color={c.canDefect && !(c.deal && c.deal.key === 'never') ? 'text.primary' : 'text.secondary'}>{dealText(c) || T.dash}</Typography>
                       </TableCell>
                     ) : null}
                     <TableCell align="right"><RelValue value={c.leaderRelation} limits={limits} bar={false} /></TableCell>
@@ -1111,7 +1111,7 @@ function RecruitCard({ snap }) {
       {r.count ? (
         <Box sx={FOOT}>
           {r.hasDefect ? <Note>{R.defectNote}</Note> : null}
-          <Note>{R.noPromise}</Note>
+          <Note>{r.hasPrice ? R.priceNote : R.noPromise}</Note>
           {r.hasPlaces ? null : <Note>{R.oldMod}</Note>}
         </Box>
       ) : null}
