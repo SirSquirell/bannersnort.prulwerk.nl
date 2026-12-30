@@ -592,7 +592,7 @@ function cleanSnapshot(snap) {
 // 100 speljaren. Iets anders dan een getal blijft staan: de site toont dat niet als getal.
 const MAX_GAME_DAYS = 10000;
 const FOOD_RANGES = { food: [0, 1e6], foodChange: [-1e5, 1e5] };
-const PARTY_RANGES = { ...FOOD_RANGES, foodDays: [0, 1000] };
+const PARTY_RANGES = { ...FOOD_RANGES, foodDays: [0, 100000] };   // een kleine party kan ver boven 1000 dagen komen
 const QUEST_RANGES = { daysLeft: [-1, MAX_GAME_DAYS] };      // net verlopen mag nog
 const WAR_RANGES = { days: [0, MAX_GAME_DAYS], peaceDays: [0, MAX_GAME_DAYS], tributeDaysLeft: [0, MAX_GAME_DAYS],
   tributeTheyPay: [0, 1e7], tributeWePay: [0, 1e7] };
@@ -613,6 +613,8 @@ const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 function cleanParty(p) {
   if (!isObj(p)) return undefined;
   const out = { ...p };
+  // Bij honger geeft het spel kleine negatieve waarden: 0, anders verdwijnt het voedselalarm op de site.
+  for (const f of ['food', 'foodDays']) if (typeof out[f] === 'number' && out[f] >= -1000 && out[f] < 0) out[f] = 0;
   dropOutside(out, PARTY_RANGES);
   if (finite(out.capacity) && out.capacity >= 0) out.capacity = Math.round(out.capacity); else delete out.capacity;
   if (finite(out.weight) && out.weight >= 0) out.weight = roundTo(out.weight, 1); else delete out.weight;

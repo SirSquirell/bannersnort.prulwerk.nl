@@ -2051,7 +2051,8 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   for (const bad of [
     { food: -2147483648, change: -3.4e38, foodDays: -2147483648, quest: -2147483648, days: -2147483648, tribute: -2147483648 },
     { food: 2147483647, change: 3.4e38, foodDays: 2147483647, quest: 1.0e11, days: 91056, tribute: 2147483647 },
-    { food: -1, change: 100001, foodDays: 1001, quest: -1.5, days: 10001, tribute: 10000001 },
+    { food: -1001, change: 100001, foodDays: -1001, quest: -1.5, days: 10001, tribute: 10000001 },
+    { food: 1000001, change: -100001, foodDays: 100001, quest: 10001, days: -1, tribute: -1 },
   ]) assert.deepEqual(pickOut(await stored(snapshot(bad))), nothing, JSON.stringify(bad));
   // 1e999 wordt bij het ontleden oneindig
   const inf = await stored({ party: { troops: 5, foodDays: 111111 }, quests: [{ title: 'Q', daysLeft: 222222 }] },
@@ -2060,8 +2061,14 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   // op de grens blijft alles staan, byte voor byte
   for (const edge of [
     { food: 0, change: -100000, foodDays: 0, quest: -1, days: 0, tribute: 0 },
-    { food: 1000000, change: 100000, foodDays: 1000, quest: 10000, days: 10000, tribute: 10000000 },
+    { food: 1000000, change: 100000, foodDays: 100000, quest: 10000, days: 10000, tribute: 10000000 },
   ]) assert.equal(JSON.stringify(pickOut(await stored(snapshot(edge)))), JSON.stringify(snapshot(edge)));
+  // honger: kleine negatieve party-waarden worden 0; fiefs houden hun eigen grens
+  for (const v of [-1, -0.5, -1000]) {
+    const out = await stored({ party: { troops: 5, food: v, foodDays: v }, fiefs: [{ name: 'Stad', food: v }] });
+    assert.deepEqual([out.party, out.fiefs], [{ troops: 5, food: 0, foodDays: 0 }, [{ name: 'Stad' }]], `honger ${v}`);
+  }
+  assert.deepEqual((await stored({ party: { food: 12.5, foodDays: 2400 } })).party, { food: 12.5, foodDays: 2400 });
   sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
   sqlite.prepare('DELETE FROM pages WHERE id = ?').run(P);
   sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
