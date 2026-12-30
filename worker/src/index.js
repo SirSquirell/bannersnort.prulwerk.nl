@@ -84,7 +84,7 @@ export default {
       return res;
     } catch (e) {
       const safe = { ...cors, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-      if (e instanceof HttpError) return json({ error: e.message }, e.status, { ...safe, ...e.headers });
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.code && { code: e.code }) }, e.status, { ...safe, ...e.headers });
       console.error(e && e.stack ? e.stack : e);
       return json({ error: 'interne fout' }, 500, safe);
     }
@@ -167,7 +167,7 @@ async function ingest(request, env) {
     const maxPages = /^[0-9]{1,9}$/.test(String(env.MAX_PAGES ?? '').trim()) ? Number(String(env.MAX_PAGES).trim()) : 0;
     if (maxPages > 0) {
       const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM pages').first();
-      if (n >= maxPages) throw new HttpError(403, 'nieuwe pagina\'s staan nog dicht');
+      if (n >= maxPages) throw new HttpError(403, 'nieuwe pagina\'s staan nog dicht', {}, 'full');
     }
     const ip = await ipKey(request, env);
     await hit(env, `np:${ip}`, NEW_PAGES_PER_IP_PER_DAY, 86400, 'te veel nieuwe pagina\'s vanaf dit adres');
@@ -177,9 +177,9 @@ async function ingest(request, env) {
     ).bind(pageId, uploadHash, body.viewHash, now).run();
     page = { id: pageId, upload_hash: uploadHash, view_hash: body.viewHash, last_upload_at: 0 };
   } else if (!safeEqual(page.upload_hash, uploadHash)) {
-    throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
+    throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina', {}, 'key');
   }
-  if (page.blocked) throw new HttpError(403, BLOCKED);
+  if (page.blocked) throw new HttpError(403, BLOCKED, {}, 'blocked');
 
   const wait = page.last_upload_at + MIN_UPLOAD_INTERVAL - now;
   if (wait > 0) throw new HttpError(429, 'te snel', { 'Retry-After': String(wait) });
@@ -268,8 +268,8 @@ async function ingestPart(request, env, url) {
 
   const uploadHash = await sha256(key);
   const page = await env.DB.prepare('SELECT upload_hash, last_upload_at, latest_session, blocked FROM pages WHERE id = ?').bind(pageId).first();
-  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina');
-  if (page.blocked) throw new HttpError(403, BLOCKED);
+  if (!page || !safeEqual(page.upload_hash, uploadHash)) throw new HttpError(403, 'uploadsleutel hoort niet bij deze pagina', {}, 'key');
+  if (page.blocked) throw new HttpError(403, BLOCKED, {}, 'blocked');
   const row = page.latest_session === sessionId ? await env.DB.prepare(
     "SELECT json_extract(summary, '$.campaignId') AS cid, json_extract(data, '$.parts') AS parts FROM sessions WHERE page_id = ? AND id = ?"
   ).bind(pageId, sessionId).first() : null;
@@ -286,9 +286,10 @@ async function ingestPart(request, env, url) {
     // Een geweigerde body kostte al het dure werk. Dan is deze kern op: elk volgend deel stopt bij de 429,
     // voor het lezen. Kost 1 geschreven rij, alleen als er iets mis is.
     if (e instanceof HttpError) {
-      const refused = `${page.last_upload_at}:${PART_REFUSED}`;     // gelijktijdige weigeringen schrijven niets meer
-      await env.DB.prepare("UPDATE sessions SET data = json_set(data, '$.parts', ?) WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') != ?")
-        .bind(refused, pageId, sessionId, refused).run();
+      // Alleen als data.parts nog is wat hierboven gelezen werd: een late weigering sluit zo geen nieuwere kern
+      // af, en van gelijktijdige weigeringen schrijft alleen de eerste.
+      await env.DB.prepare("UPDATE sessions SET data = json_set(data, '$.parts', ?) WHERE page_id = ? AND id = ? AND IFNULL(json_extract(data, '$.parts'), '') = ?")
+        .bind(`${page.last_upload_at}:${PART_REFUSED}`, pageId, sessionId, row.parts || '').run();
     }
     throw e;
   }
@@ -557,6 +558,7 @@ function cleanSnapshot(snap) {
   }
   if (snap.party !== undefined) snap.party = cleanParty(snap.party);
   if (snap.fiefs !== undefined) snap.fiefs = cleanFiefs(snap.fiefs);
+  if (Array.isArray(snap.quests)) for (const q of snap.quests) if (isObj(q)) dropOutside(q, QUEST_RANGES);
   // Deze lijsten blijven verder zoals ze kwamen; de grens staat er tegen rekentijd op foute rijen.
   if (snap.members !== undefined) snap.members = capRows(snap.members, MAX_MEMBERS);
   if (snap.caravans !== undefined) snap.caravans = capRows(snap.caravans, MAX_CARAVANS);
@@ -585,6 +587,23 @@ function cleanSnapshot(snap) {
   return { ...snap, clan };
 }
 
+// Getallen die een speler letterlijk te zien krijgt en waar het spel een uiterste (int.MinValue, int.MaxValue,
+// CampaignTime.Never) kan geven: buiten het bereik valt het veld weg. Ruim genomen; 10.000 speldagen is ruim
+// 100 speljaren. Iets anders dan een getal blijft staan: de site toont dat niet als getal.
+const MAX_GAME_DAYS = 10000;
+const FOOD_RANGES = { food: [0, 1e6], foodChange: [-1e5, 1e5] };
+const PARTY_RANGES = { ...FOOD_RANGES, foodDays: [0, 100000] };   // een kleine party kan ver boven 1000 dagen komen
+const QUEST_RANGES = { daysLeft: [-1, MAX_GAME_DAYS] };      // net verlopen mag nog
+const WAR_RANGES = { days: [0, MAX_GAME_DAYS], peaceDays: [0, MAX_GAME_DAYS], tributeDaysLeft: [0, MAX_GAME_DAYS],
+  tributeTheyPay: [0, 1e7], tributeWePay: [0, 1e7] };
+
+function dropOutside(row, ranges) {
+  for (const f in ranges) {
+    const v = row[f];
+    if (typeof v === 'number' && !(v >= ranges[f][0] && v <= ranges[f][1])) delete row[f];
+  }
+}
+
 // Het blok party blijft zoals het kwam (oude velden als roster blijven werken); alleen de velden voor de
 // handelsroute worden gecontroleerd. Een veld dat niet past valt weg.
 const MAX_CARGO = 40;
@@ -594,6 +613,9 @@ const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 function cleanParty(p) {
   if (!isObj(p)) return undefined;
   const out = { ...p };
+  // Bij honger geeft het spel kleine negatieve waarden: 0, anders verdwijnt het voedselalarm op de site.
+  for (const f of ['food', 'foodDays']) if (typeof out[f] === 'number' && out[f] >= -1000 && out[f] < 0) out[f] = 0;
+  dropOutside(out, PARTY_RANGES);
   if (finite(out.capacity) && out.capacity >= 0) out.capacity = Math.round(out.capacity); else delete out.capacity;
   if (finite(out.weight) && out.weight >= 0) out.weight = roundTo(out.weight, 1); else delete out.weight;
   for (const f of ['x', 'y']) {
@@ -657,6 +679,7 @@ function cleanFiefs(list) {
   return list.slice(0, MAX_FIEFS).map((f) => {
     if (!isObj(f)) return f;
     cleanFiefMoney(f);
+    dropOutside(f, FOOD_RANGES);
     if (f.explain === undefined) return f;
     const out = { ...f };
     const ex = cleanExplain(f.explain);
@@ -1071,6 +1094,7 @@ function cleanWarStatus(list) {
   if (!Array.isArray(list)) return undefined;
   return list.slice(0, MAX_WAR_STATUS).filter(isObj).map((x) => {
     const out = pick(x, F_WAR);
+    dropOutside(out, WAR_RANGES);
     for (const f of Object.keys(F_WAR)) {
       if (out[f] !== undefined && F_WAR[f] === NN) out[f] = WAR_DECIMAL_FIELDS.includes(f) ? roundTo(out[f], 1) : Math.round(out[f]);
     }
@@ -1375,8 +1399,9 @@ async function ipKey(request, env) {
 // ---------------------------------------------------------------- hulp
 
 class HttpError extends Error {
-  constructor(status, message, headers = {}) {
+  constructor(status, message, headers = {}, code) {
     super(message);
+    this.code = code;
     this.status = status;
     this.headers = headers;
   }

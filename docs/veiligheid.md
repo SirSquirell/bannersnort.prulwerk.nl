@@ -115,14 +115,13 @@ Wat een geblokkeerde pagina doet:
 | | |
 |---|---|
 | Deellink | 404; een browser kan nog 30 seconden een oude kopie tonen |
-| Uploaden, portret, inloggen | 403 `This page has been blocked by the service owner.`, zonder schrijfactie. Alleen met de juiste sleutel of het juiste wachtwoord, anders de gewone foutmelding |
+| Uploaden, portret, inloggen | 403 `This page has been blocked by the service owner.`, zonder schrijfactie (op de twee uploadroutes met `"code": "blocked"`). Alleen met de juiste sleutel of het juiste wachtwoord, anders de gewone foutmelding |
 | Al ingelogd (token, hooguit 30 dagen) | De eigenaar kan zijn eigen gegevens nog zien en wissen |
 | Wissen door de eigenaar | Sessies, notities, portret, deellink en wachtwoordhash gaan weg. Er blijft: de paginacode, de hash van de uploadsleutel, de blokkade, `created_at`, `last_upload_at` en de tellers in `limits` tot hun afloop (de nachtelijke opruiming wist ze). Dezelfde code is niet opnieuw te gebruiken |
 | Na 120 dagen zonder upload | De nachtelijke opruiming wist de inhoud; de blokkade blijft |
 
 De blokkade geldt voor de paginacode, niet voor de persoon: een nieuwe code met een nieuwe `config.json`
-is een nieuwe pagina, alleen geremd door de grenzen op nieuwe pagina's. De mod toont de melding niet in
-het spel (alleen `HTTP 403` in `bannersnort.log`). Een geblokkeerde rij telt mee voor `MAX_PAGES`.
+is een nieuwe pagina, alleen geremd door de grenzen op nieuwe pagina's. Vanaf mod 0.10.0 leest de speler de weigering in het spel (een eigen tekst bij `code`); oudere mods zetten alleen `HTTP 403` in `bannersnort.log`. Een geblokkeerde rij telt mee voor `MAX_PAGES`.
 
 **Een geblokkeerde eigenaar zonder geldig token** kan niet inloggen en dus niet zelf wissen. Op zijn
 verzoek doet de beheerder dat; de blokkade blijft:
@@ -316,13 +315,29 @@ Rol eerst de dienst uit; de mod vraagt niets na behalve het antwoord op de kern.
 
    | Code | Betekenis | Wat de mod doet |
    |---|---|---|
-   | 409 | geen kern van deze sessie (of niet de laatste), of niet op volgorde | stoppen; volgende ronde opnieuw |
-   | 429 | dit deel is er al, er is intussen een nieuwere upload, of een eerder deel van deze kern is geweigerd (400, 413) | stoppen; volgende ronde opnieuw |
+   | 409 | geen kern van deze sessie (of niet de laatste), of niet op volgorde | stoppen; volgende ronde opnieuw (zie de wachttijd hieronder) |
+   | 429 | dit deel is er al, er is intussen een nieuwere upload, of een eerder deel van deze kern is geweigerd (400, 413) | stoppen; volgende ronde opnieuw (zie de wachttijd hieronder) |
    | 413 | deel te groot (400 kB invoer, 200 kB na opschonen) | stoppen; de volgende stand vol in één keer (`/v1/ingest` zonder `heavy`) |
-   | 401, 403, 503 | zoals bij de gewone upload | zoals bij de gewone upload |
+   | 401, 403, 503 | zoals bij de gewone upload (403: zie `code` hieronder) | zoals bij de gewone upload |
 
    Een herhaling van een deel waarvan het antwoord verloren ging krijgt 429; dat is goed, begin de volgende
    ronde gewoon opnieuw. Na een 400 of 413 neemt de dienst van deze kern geen deel meer aan.
+
+   **Wachttijd (mod 0.10.0).** Een eerste geweigerd deel (409, 429, 400, 413) kost niets extra: de volgende ronde
+   komt op de gewone tijd. Weigert de dienst twee rondes achter elkaar een deel, dan loopt de wachttijd op: 2, 4,
+   8 minuten, tot ruim een uur, en bij een 429 minstens `Retry-After`. Een geslaagde upload zet dat terug.
+
+5. **`code` bij 403.** Elke 403 op `/v1/ingest` en `/v1/ingest/part` heeft naast `error` een vast veld `code`:
+
+   | `code` | Betekenis |
+   |---|---|
+   | `full` | nieuwe pagina's staan dicht (`MAX_PAGES` bereikt); alleen `/v1/ingest` |
+   | `blocked` | pagina geblokkeerd door de beheerder |
+   | `key` | de uploadsleutel hoort niet bij deze pagina |
+
+   Andere routes (inloggen, portret) sturen geen `code`. `full` verraadt niets nieuws: de tekst zei het al. Wie
+   een paginacode raadt, kon uit het antwoord op een upload al afleiden of die bestaat; `code` maakt dat niet
+   ruimer. `blocked` hoort alleen wie de juiste sleutel heeft.
 
 **Half verstuurd** kan niets stuk maken. Wat niet aankwam houdt de vorige waarde van deze sessie. De eerste helft
 van de lords wacht in `data.staged` en de oude lijst blijft heel tot de tweede er is. Bij een nieuwe sessie

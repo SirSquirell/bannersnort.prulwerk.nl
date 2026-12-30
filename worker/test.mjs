@@ -1557,7 +1557,9 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   const block = (on) => sqlite.prepare('UPDATE pages SET blocked = ? WHERE id = ?').run(on, P);
   const changes = () => sqlite.prepare('SELECT total_changes() AS t').get().t;
   const MESSAGE = { error: 'This page has been blocked by the service owner.' };
-  const refused = async (res, why) => { const r2 = await res; assert.deepEqual([r2.status, r2.data], [403, MESSAGE], why); };
+  const refused = async (res, why, extra) => { const r2 = await res; assert.deepEqual([r2.status, r2.data], [403, { ...MESSAGE, ...extra }], why); };
+  // code staat alleen op de upload van de mod; inloggen en portret blijven zoals ze waren
+  const CODE = { code: 'blocked' };
 
   assert.equal((await send()).status, 200);
   assert.equal(row().blocked, 0);
@@ -1571,11 +1573,11 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   const before = changes();
   r = await call('GET', `/v1/shared/${link}/state`);
   assert.equal(r.status, 404, 'deellink dicht');
-  await refused(send(), 'upload');
+  await refused(send(), 'upload', CODE);
   await refused(portrait(), 'portret');
   await refused(login(), 'inloggen');
   assert.equal(changes(), before, 'geweigerd schrijft niets');
-  assert.equal((await send('F'.repeat(40))).data.error, 'uploadsleutel hoort niet bij deze pagina', 'een vreemde hoort niets over de blokkade');
+  assert.deepEqual((await send('F'.repeat(40))).data, { error: 'uploadsleutel hoort niet bij deze pagina', code: 'key' }, 'een vreemde hoort niets over de blokkade');
   assert.equal((await login('fout-wachtwoord')).status, 401);
   block(0);
   assert.equal((await call('GET', `/v1/shared/${link}/state`)).status, 200, 'vrijgeven herstelt de link');
@@ -1588,7 +1590,7 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.deepEqual([left.blocked, left.notes, left.portrait, left.share_hash, left.latest_session, left.view_hash], [1, '', null, null, null, '']);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS c FROM sessions WHERE page_id = ?').get(P).c, 0);
   assert.equal((await call('GET', '/v1/state', { auth: tok })).status, 401, 'token dood na wissen');
-  await refused(send(), 'opnieuw uploaden met dezelfde paginacode');
+  await refused(send(), 'opnieuw uploaden met dezelfde paginacode', CODE);
   assert.equal((await send('F'.repeat(40))).status, 403, 'een andere sleutel neemt de code niet over');
   assert.equal((await login()).status, 401);
   block(0);
@@ -1835,6 +1837,9 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
   const p1 = (o = {}, name = 'lords-a') => part('PART-C-0001', name, a1, { ...q, ...o });
   before = changes();
+  const WRONG = { error: 'uploadsleutel hoort niet bij deze pagina', code: 'key' };
+  assert.deepEqual((await p1({ key: 'F'.repeat(40) })).data, WRONG);
+  assert.deepEqual((await p1({ page: 'QQQQQQQQQQQQQQQ2' })).data, WRONG, 'onbekende pagina: zelfde antwoord');
   assert.equal((await p1({ key: 'F'.repeat(40) })).status, 403);
   assert.equal((await p1({ key: K2 })).status, 403, 'sleutel van een andere pagina');
   assert.equal((await p1({ key: 'kort' })).status, 401);
@@ -1846,7 +1851,8 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   sqlite.prepare('UPDATE pages SET blocked = 1 WHERE id = ?').run(P);
   before = changes();
   r = await p1();
-  assert.deepEqual([r.status, r.data.error], [403, 'This page has been blocked by the service owner.']);
+  assert.deepEqual([r.status, r.data], [403, { error: 'This page has been blocked by the service owner.', code: 'blocked' }]);
+  assert.deepEqual((await p1({ key: 'F'.repeat(40) })).data, WRONG, 'een vreemde hoort niets over de blokkade');
   sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
   env.PAUSED = '1';
   assert.equal((await p1()).status, 503);
@@ -1901,6 +1907,31 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.equal(r.status, 429);
   assert.equal(data('PART-C-0001').staged, undefined);
   sqlite.prepare('UPDATE pages SET blocked = 0 WHERE id = ?').run(P);
+
+  // --- een late weigering sluit een nieuwere kern niet af
+  for (const sent of [['lords-a'], []]) {
+    await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+    // de oude kern is van eerder: twee kernen in dezelfde seconde kan niet door de rem van 25 s
+    sqlite.prepare('UPDATE pages SET last_upload_at = last_upload_at - 100 WHERE id = ?').run(P);
+    for (const name of sent) assert.equal((await part('PART-C-0001', name, a1, q)).status, 200);
+    const name = ORDER[sent.length];
+    const prep2 = DB.prepare;
+    let done = false;
+    DB.prepare = (sql) => {
+      const stmt2 = prep2(sql);
+      if (done || !sql.startsWith("UPDATE sessions SET data = json_set(data, '$.parts'")) return stmt2;
+      done = true;
+      return { ...stmt2, bind: (...args) => { const s2 = stmt2.bind(...args); return { ...s2, run: async () => {
+        // terwijl de weigering onderweg is: een nieuwe kern, met haar eerste deel
+        await send('PART-C-0001', { key: { day: 5 } }, { campaignId: 'c2' });
+        assert.equal((await part('PART-C-0001', 'lords-a', a1, q)).status, 200);
+        return s2.run();
+      } }; } };
+    };
+    try { r = await part('PART-C-0001', name, null, { ...q, body: '{kapot' }); } finally { DB.prepare = prep2; }
+    assert.deepEqual([r.status, done], [400, true]);
+    assert.equal((await part('PART-C-0001', 'lords-b', a1, q)).status, 200, `de nieuwe kern loopt door (${name})`);
+  }
 
   // --- wat er tussen de controle en het schrijven van world-b kan gebeuren
   const fresh = async () => {
@@ -1997,6 +2028,50 @@ r = await call('DELETE', '/v1/share', { auth: token3 });
   assert.deepEqual((await call('GET', '/v1/state', { auth: token3 })).data.data.snapshot.party.roster[0].upgrades, [{ gold: 2 }]);
   const out = (await ingestAt({ snapshot: { key: { day: 2 }, party: { roster: [null, 'x', { name: 'oud' }] } } })).data.snapshot;
   assert.deepEqual(out.party.roster, [null, 'x', { name: 'oud' }], 'oudere mods: ongemoeid');
+}
+
+// --- uitersten uit het spel (int.MinValue, int.MaxValue, nooit) komen niet in beeld
+{
+  const P = 'BBBBBBBBBBBBBBB7', K = 'U'.repeat(40), vh = viewHash(P, PASS);
+  const stored = async (snapshot, raw = (t) => t) => {
+    sqlite.prepare('UPDATE pages SET last_upload_at = last_upload_at - 60 WHERE id = ?').run(P);
+    const res = await call('POST', '/v1/ingest', { auth: K, body: raw(JSON.stringify(upload({ page: P, viewHash: vh, snapshot }))) });
+    assert.equal(res.status, 200);
+    return JSON.parse(sqlite.prepare('SELECT data FROM sessions WHERE page_id = ?').get(P).data).snapshot;
+  };
+  const snapshot = (v) => ({
+    party: { troops: 5, food: v.food, foodChange: v.change, foodDays: v.foodDays },
+    fiefs: [{ name: 'Stad', food: v.food, foodChange: v.change, loyalty: 50 }],
+    quests: [{ title: 'Q', daysLeft: v.quest }],
+    warStatus: [{ id: 'k', name: 'K', days: v.days, peaceDays: v.days, tributeTheyPay: v.tribute, tributeWePay: v.tribute, tributeDaysLeft: v.days }],
+  });
+  const WAR = { id: 'k', name: 'K' };
+  const nothing = { party: { troops: 5 }, fiefs: [{ name: 'Stad', loyalty: 50 }], quests: [{ title: 'Q' }], warStatus: [WAR] };
+  const pickOut = (s2) => ({ party: s2.party, fiefs: s2.fiefs, quests: s2.quests, warStatus: s2.warStatus });
+  for (const bad of [
+    { food: -2147483648, change: -3.4e38, foodDays: -2147483648, quest: -2147483648, days: -2147483648, tribute: -2147483648 },
+    { food: 2147483647, change: 3.4e38, foodDays: 2147483647, quest: 1.0e11, days: 91056, tribute: 2147483647 },
+    { food: -1001, change: 100001, foodDays: -1001, quest: -1.5, days: 10001, tribute: 10000001 },
+    { food: 1000001, change: -100001, foodDays: 100001, quest: 10001, days: -1, tribute: -1 },
+  ]) assert.deepEqual(pickOut(await stored(snapshot(bad))), nothing, JSON.stringify(bad));
+  // 1e999 wordt bij het ontleden oneindig
+  const inf = await stored({ party: { troops: 5, foodDays: 111111 }, quests: [{ title: 'Q', daysLeft: 222222 }] },
+    (t) => t.replace('111111', '1e999').replace('222222', '-1e999'));
+  assert.deepEqual([inf.party, inf.quests], [{ troops: 5 }, [{ title: 'Q' }]]);
+  // op de grens blijft alles staan, byte voor byte
+  for (const edge of [
+    { food: 0, change: -100000, foodDays: 0, quest: -1, days: 0, tribute: 0 },
+    { food: 1000000, change: 100000, foodDays: 100000, quest: 10000, days: 10000, tribute: 10000000 },
+  ]) assert.equal(JSON.stringify(pickOut(await stored(snapshot(edge)))), JSON.stringify(snapshot(edge)));
+  // honger: kleine negatieve party-waarden worden 0; fiefs houden hun eigen grens
+  for (const v of [-1, -0.5, -1000]) {
+    const out = await stored({ party: { troops: 5, food: v, foodDays: v }, fiefs: [{ name: 'Stad', food: v }] });
+    assert.deepEqual([out.party, out.fiefs], [{ troops: 5, food: 0, foodDays: 0 }, [{ name: 'Stad' }]], `honger ${v}`);
+  }
+  assert.deepEqual((await stored({ party: { food: 12.5, foodDays: 2400 } })).party, { food: 12.5, foodDays: 2400 });
+  sqlite.prepare('DELETE FROM sessions WHERE page_id = ?').run(P);
+  sqlite.prepare('DELETE FROM pages WHERE id = ?').run(P);
+  sqlite.exec("DELETE FROM limits WHERE key LIKE 'np:%'");
 }
 
 // --- tijdlijn van een campagne (/v1/chronicle)
@@ -2199,6 +2274,7 @@ env.PAUSED = '0';
   const rows = limitRows();
   r = await call('POST', '/v1/ingest', fresh('AB'));
   assert.equal(r.status, 403, 'nieuwe pagina boven MAX_PAGES geweigerd');
+  assert.deepEqual(r.data, { error: 'nieuwe pagina\'s staan nog dicht', code: 'full' });
   assert.equal(count(), before, 'geen pagina aangemaakt');
   assert.equal(limitRows(), rows, 'geweigerd verbruikt geen rem-teller');
   forgetThrottle();

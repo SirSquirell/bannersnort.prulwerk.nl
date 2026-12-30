@@ -81,6 +81,12 @@ namespace BannerSnort
         // binnen dezelfde sessie staan daar ook de events van daarvoor nog in.
         private static bool _eventSinceLoad;
 
+        // Meldingen die maar één keer mogen: de twee soorten problemen per spelstart, het adres van de pagina per
+        // geladen save. Alleen op de game-thread.
+        private static bool _refusalTold;
+        private static bool _troubleTold;
+        private static bool _pageTold;
+
         // Het toernooi waarin de hoofdheld zich inschreef. Alleen in het geheugen.
         private static Settlement _joinedTournament;
 
@@ -172,7 +178,9 @@ namespace BannerSnort
                 }
                 else if (cfg.UploadEnabled)
                 {
-                    Say("BannerSnort is tracking this session. Your page: " + cfg.PageUrl);
+                    // Het adres pas als de dienst in deze spelstart iets aannam; anders volgt het in Notices.
+                    _pageTold = Uploader.PageLive;
+                    Say("BannerSnort is tracking this session." + (_pageTold ? " Your page: " + cfg.PageUrl : ""));
                 }
                 else
                 {
@@ -212,7 +220,7 @@ namespace BannerSnort
                 () =>
                 {
                     cfg.Consent = "yes"; cfg.Save(); _dirty = true;
-                    Say("BannerSnort is now uploading. Your page: " + cfg.PageUrl);
+                    Say("BannerSnort: uploading is on. You get the link to your page after the first upload.");
                 },
                 () => { cfg.Consent = "no"; cfg.Save(); }));
         }
@@ -221,6 +229,7 @@ namespace BannerSnort
         {
             // De tijd loopt, dus de kaart draait.
             SnapshotBuilder.MapReady = true;
+            Guard("notices", Notices);
             // FullOwed: de vorige volle stand kwam niet of maar half aan. Flush wacht zelf op de rem.
             if (_dirty || Uploader.FullOwed) Guard("hourly tick", () => Flush(false));
         }
@@ -816,6 +825,53 @@ namespace BannerSnort
             });
         }
 
+        // ------------------------------------------------------------------ meldingen over het uploaden
+
+        /// <summary>
+        /// Wat de speler moet weten over het uploaden, elk hooguit één keer (zie _refusalTold). Vanuit de uur-tick: dan
+        /// staat hij op de kaart, dus niet tijdens een gevecht of een laadscherm. Onafhankelijk van de sneltoets.
+        /// </summary>
+        private static void Notices()
+        {
+            if (!Config.Current.UploadEnabled) return;
+            var problem = Uploader.Current;
+            if (problem == Uploader.Problem.Unreachable)
+            {
+                if (_troubleTold) return;
+                _troubleTold = true;
+                Say(ProblemText(problem));
+            }
+            else if (problem != Uploader.Problem.None)
+            {
+                if (_refusalTold) return;
+                _refusalTold = true;
+                Say(ProblemText(problem));
+            }
+            else if (Uploader.PageLive && !_pageTold)
+            {
+                _pageTold = true;
+                Say("BannerSnort: upload received. Your page: " + Config.Current.PageUrl);
+            }
+        }
+
+        /// <summary>Vaste eigen teksten: wat een (vreemde) dienst antwoordt, komt nooit in beeld.</summary>
+        private static string ProblemText(Uploader.Problem problem)
+        {
+            switch (problem)
+            {
+                case Uploader.Problem.Full:
+                    return "BannerSnort: the service is full, so you do not have a page yet. It tries again while you play; until then your clan is only saved on this PC.";
+                case Uploader.Problem.Blocked:
+                    return "BannerSnort: your page has been blocked by the service owner. Your clan is only saved on this PC.";
+                case Uploader.Problem.Key:
+                    return "BannerSnort: your upload key is not accepted. Close the game and put back your old config.json. For a new page: first make a copy of that file, then remove PageId and UploadKey from it.";
+                case Uploader.Problem.Unreachable:
+                    return "BannerSnort cannot upload right now, so your page is not up to date. It keeps trying while you play.";
+                default:
+                    return "BannerSnort: the service refused the upload. Until that changes, your clan is only saved on this PC.";
+            }
+        }
+
         // ------------------------------------------------------------------ sneltoets
 
         // Ctrl+Shift+U: meteen uploaden (sinds 0.6.1), bijvoorbeeld na een belangrijke gebeurtenis.
@@ -832,10 +888,7 @@ namespace BannerSnort
         {
             // Uitkomst van een eerdere sneltoets: pas gelukt als de dienst de hele stand heeft.
             var result = Uploader.TakeResult();
-            if (result.HasValue)
-                Say(result.Value
-                    ? "BannerSnort: upload complete."
-                    : "BannerSnort: not everything was uploaded. It tries again by itself while you play.");
+            if (result.HasValue) Guard("hotkey result", () => HotkeyResult(result.Value));
             var down = Input.IsKeyDown(InputKey.U)
                 && (Input.IsKeyDown(InputKey.LeftControl) || Input.IsKeyDown(InputKey.RightControl))
                 && (Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift));
@@ -847,6 +900,25 @@ namespace BannerSnort
             if (_hotkeyHeld) return;
             _hotkeyHeld = true;
             Guard("hotkey upload", ForceUpload);
+        }
+
+        /// <summary>Wie zelf om een upload vraagt, krijgt altijd antwoord, ook als de weigering al eens gemeld is.</summary>
+        private static void HotkeyResult(bool complete)
+        {
+            var problem = Uploader.Current;
+            if (complete)
+            {
+                Say("BannerSnort: upload complete.");
+            }
+            else if (problem == Uploader.Problem.None || problem == Uploader.Problem.Unreachable)
+            {
+                Say("BannerSnort: not everything was uploaded. It tries again by itself while you play.");
+            }
+            else
+            {
+                _refusalTold = true;
+                Say(ProblemText(problem));
+            }
         }
 
         /// <summary>
