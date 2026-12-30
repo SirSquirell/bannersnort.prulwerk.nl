@@ -98,7 +98,7 @@ foto's enzo in de lead"). Alles vlak, in gelaagde silhouetten of effen vormen, e
 | Nords: sfeerband dag en schemer, ornament | 3 | in de maak |
 | Favicons en embleem in vaste maten, uit het gekozen embleem | | in de maak |
 | Illustraties per soort leengoed (stad, kasteel, dorp) per cultuur | 18 | later |
-| Workshop-voorvertoning | | later |
+| Workshop-voorvertoning | `docs/ontwerp/workshop-voorvertoning.png` | klaar (30 december) |
 
 Onderdelen 1 (mockups) en 3 hieronder zijn hiermee vervallen.
 
@@ -198,9 +198,8 @@ niet via Codex, dan een png-blad als voorbeeld en tekent de site-bouwer ze na al
 
 ## 5. Workshop
 
-`docs/ontwerp/workshop-voorvertoning.png` bestaat al. Na de keuze opnieuw maken in dezelfde stijl
-als de site: vierkant, 1024×1024, onder 1 MB, het schild groot met de naam "BannerSnort" en één
-regel "Clan tracker for Bannerlord". Dit is het enige beeld waar tekst in mag.
+Klaar op 30 december: `docs/ontwerp/workshop-voorvertoning.png`, 900×900, onder 1 MB. De ronde badge met de Snort, de naam "BannerSnort"
+en de regel "Clan tracker for Bannerlord". Dit is het enige beeld waar tekst in mag.
 
 ## Daarna
 

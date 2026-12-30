@@ -27,8 +27,8 @@ een Nederlandse vraag zou niemand vanzelf te zien krijgen.
 - **Een speler die er niet meer bij past moet dat in het spel lezen.** Nu zegt de mod "now uploading" en staat de weigering alleen in het
   log. Dat moet opgelost zijn voor de release.
 - **Zelf hosten:** kan al via `Endpoint` in `config.json`, zonder ondersteuning. Niet noemen in de beschrijving.
-- **Beeld:** `docs/ontwerp/workshop-voorvertoning.png` heeft nog een ander zwijn dan de Snort. Een nieuw beeld komt van Codex, op de pc
-  van Mathijs. Schermafbeeldingen komen uit de demo (`?demo=1`), nooit uit een echte campagne.
+- **Beeld:** `docs/ontwerp/workshop-voorvertoning.png` (900×900, onder 1 MB), op 30 december door Codex gemaakt met de Snort uit het embleem.
+  Schermafbeeldingen komen uit de demo (`?demo=1`), nooit uit een echte campagne.
 
 ## Tekst voor de Workshop-pagina
 
@@ -94,7 +94,7 @@ alleen de maker ziet het item. `MAX_PAGES` blijft daarbij gewoon op 1.
 
 1. Zet Steam Cloud aan voor Bannerlord (Steam, Properties van het spel).
 2. Maak de map `C:\BannerSnort-workshop`. Pak `BannerSnort-<versie>.zip` van de GitHub-release daarin uit, zodat
-   `C:\BannerSnort-workshop\BannerSnort\SubModule.xml` bestaat. Zet het beeld erbij als `Image.png` (onder 1 MB) en ook
+   `C:\BannerSnort-workshop\BannerSnort\SubModule.xml` bestaat. Zet `docs/ontwerp/workshop-voorvertoning.png` erbij als `Image.png` en ook
    `WorkshopCreate.xml` uit `mod/workshop/`.
 3. Open een opdrachtprompt in `...\Mount & Blade II Bannerlord\bin\Win64_Shipping_Client` en draai **één keer**:
 
