@@ -6,7 +6,7 @@ Een mod stuurt tijdens het spelen de stand van je clan door. Op
 [bannersnort.prulwerk.nl](https://bannersnort.prulwerk.nl/) zie je die terug: wat er nu aandacht
 vraagt, wat er de vorige sessie gebeurde, en een plek om je volgende moves te noteren.
 
-Het is nog in opbouw. De mod is nog niet in het spel getest.
+Het is nog in opbouw. De mod draait in het spel, maar staat nog niet op de Steam Workshop.
 
 ## Wat het doet
 

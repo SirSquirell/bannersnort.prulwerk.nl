@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Maakt het Workshop-item aan, alleen zichtbaar voor de maker. Eén keer gebruiken: elke keer maakt een nieuw item.
+     Titel en lange beschrijving gaan er daarna met de hand op (docs/workshop.md). -->
+<Tasks>
+  <CreateItem/>
+  <UpdateItem>
+    <ModuleFolder Value="C:\BannerSnort-workshop\BannerSnort"/>
+    <ItemDescription Value="BannerSnort shows your campaign on your phone or a second screen while you play."/>
+    <Tags>
+      <Tag Value="UI"/>
+      <Tag Value="Utility"/>
+      <Tag Value="Native"/>
+      <Tag Value="Singleplayer"/>
+      <Tag Value="v1.5.7"/>
+    </Tags>
+    <Image Value="C:\BannerSnort-workshop\Image.png"/>
+    <Visibility Value="Private"/>
+  </UpdateItem>
+</Tasks>
