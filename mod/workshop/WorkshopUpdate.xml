@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zet een nieuwe versie in het bestaande item. Vul eerst ItemId (het getal in het adres van de Workshop-pagina) en
+     ChangeNotes in, en pas de versietag aan als het spel een nieuwe versie heeft. Raakt de zichtbaarheid niet aan. -->
+<Tasks>
+  <GetItem>
+    <ItemId Value="VUL_IN"/>
+  </GetItem>
+  <UpdateItem>
+    <ModuleFolder Value="C:\BannerSnort-workshop\BannerSnort"/>
+    <ChangeNotes Value="VUL_IN"/>
+    <Tags>
+      <Tag Value="UI"/>
+      <Tag Value="Utility"/>
+      <Tag Value="Native"/>
+      <Tag Value="Singleplayer"/>
+      <Tag Value="v1.5.7"/>
+    </Tags>
+  </UpdateItem>
+</Tasks>

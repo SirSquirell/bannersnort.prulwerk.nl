@@ -542,7 +542,7 @@ KV is bewust niet gebruikt: daar is de gratis schrijflimiet 1.000 per dag, te we
 - [x] Besloten (29 december): uitloggen trekt het token niet in de dienst in. Uitloggen wist het in de browser;
       een nieuw wachtwoord maakt alle inlogtokens en de deellink direct ongeldig. Een tweede weg daarvoor
       ("log overal uit") komt er niet.
-- [ ] Regels van TaleWorlds en Steam: nagezocht op 29 december (`docs/workshop.md`), niets gevonden over mods die
-      data naar buiten sturen. Voor de release nog één keer op de pagina's zelf lezen.
+- [x] Regels van TaleWorlds en Steam op de pagina's zelf gelezen op 30 december (`docs/workshop.md`): geen verbod en geen meldplicht
+      gevonden voor een mod die met toestemming gegevens verstuurt.
 - [ ] Overwegen: versleuteling aan de kant van de speler, zodat de dienst de data niet kan lezen.
       Kost meer werk in de mod (net472 heeft geen AES-GCM) en is nu niet nodig.

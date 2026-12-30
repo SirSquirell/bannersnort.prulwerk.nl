@@ -141,6 +141,9 @@ en per speler `config.json` op hun eigen pc.
 - **Blokkeren en melden** (28 december, uitgerold): `pages.blocked` zet de beheerder via D1 (`docs/veiligheid.md`, "Eén pagina blokkeren"; plak
   nooit een clannaam in een commando). "Report this page" in de kijkersweergave opent een openbaar issue. Tekst in de snapshot hooguit 200
   tekens en lijsten hooguit 500 rijen (`MAX_TEXT`, `MAX_ROWS`): denk daaraan bij een nieuw modveld met lange tekst.
+- **Mod `a0.10.0`** (release 30 december, dienst uitgerold, nog niet in het spel gedraaid): volle stand in delen, duidelijke meldingen bij een
+  weigering, een antwoord zonder `ok: true` telt als mislukt. Volgende stap: een sessie van Mathijs, daarna het Workshop-item **verborgen**
+  aanmaken (`docs/workshop.md`). Openbaar en `MAX_PAGES` omhoog pas na zijn akkoord.
 - **Release maken vanuit de cloud:** `gh api -X POST repos/SirSquirell/bannersnort.prulwerk.nl/actions/workflows/build-mod.yml/dispatches -f ref=main`
   na een groene `build mod` op `main`; de workflow maakt tag en release uit `SubModule.xml`.
 
