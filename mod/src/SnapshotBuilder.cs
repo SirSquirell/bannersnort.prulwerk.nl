@@ -37,7 +37,8 @@ namespace BannerSnort
         /// Velden die de kaart raken lopen via MapValue: is de kaart niet klaar, dan gaat de laatst
         /// gelezen waarde mee, of valt het veld weg als er nog geen is. Zo lopen speed, foodChange,
         /// foodDays, capacity, weight, securityChange en de posities (party, steden in trade,
-        /// clans, places; via TryPos) en de plek van een leger (TryArmyPlace). Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
+        /// clans, places; via TryPos) en de plek van een leger (TryArmyPlace). Sinds 0.10.1 ook finance en de
+        /// inkomsten per leengoed en dorp: de geldberekening gaf bij het afsluiten een NullReferenceException. Alleen de wervingsprijs van wanderers wacht nog direct op MapReady.
         /// </summary>
         internal static bool MapReady;
 
@@ -64,6 +65,7 @@ namespace BannerSnort
             Try(o, "party", () => PartyBlock());
             Try(o, "fiefs", () => Fiefs());
             Try(o, "armies", () => Armies());
+            Try(o, "finance", () => MapValue("finance", () => Finance()));
             RememberPositions();
         }
 
@@ -222,7 +224,7 @@ namespace BannerSnort
             Try(o, "hero", () => HeroBlock());
             Try(o, "clan", () => ClanBlock());
             Try(o, "party", () => PartyBlock());
-            Try(o, "finance", () => Finance());
+            Try(o, "finance", () => MapValue("finance", () => Finance()));
             Try(o, "members", () => Members());
             Try(o, "fiefs", () => Fiefs());
             Try(o, "workshops", () => Workshops());
@@ -757,7 +759,7 @@ namespace BannerSnort
                 Try(o, "militia", () => R(town.Militia));
                 Try(o, "garrison", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.MemberRoster.TotalManCount);
                 Try(o, "garrisonWage", () => town.GarrisonParty == null ? 0 : town.GarrisonParty.TotalWage);
-                Try(o, "income", () => FiefIncome(town));
+                Try(o, "income", () => MapValue("income:" + town.Settlement.StringId, () => FiefIncome(town)));
                 Try(o, "governor", () => town.Governor == null ? null : S(town.Governor.Name));
                 Try(o, "building", () => town.CurrentBuilding == null ? null : S(town.CurrentBuilding.Name));
                 Try(o, "underSiege", () => town.Settlement.IsUnderSiege);
@@ -774,8 +776,9 @@ namespace BannerSnort
                             ["state"] = S(village.VillageState)
                         };
                         // Zie FiefIncome: ook hier applyWithdrawals altijd false.
-                        Try(row, "income", () => Campaign.Current.Models.ClanFinanceModel.CalculateVillageIncome(
-                            Clan.PlayerClan, village, applyWithdrawals: false));
+                        Try(row, "income", () => MapValue("income:" + village.Settlement.StringId, () =>
+                            Campaign.Current.Models.ClanFinanceModel.CalculateVillageIncome(
+                                Clan.PlayerClan, village, applyWithdrawals: false)));
                         v.Add(row);
                     }
                     return v;
@@ -797,8 +800,7 @@ namespace BannerSnort
         /// ClanFinanceModel.CalculateTownIncomeFromTariffs(Clan, Town, bool applyWithdrawals) →
         /// ExplainedNumber; CalculateTownIncomeFromProjects(Town) → int; CalculateVillageIncome(Clan,
         /// Village, bool applyWithdrawals) → int. applyWithdrawals = true boekt het geld af: hier altijd
-        /// false, met de naam erbij. Finance() laat het model dezelfde berekeningen al doen, ook voor de
-        /// kaart klaar is. Rond 75 B per leengoed plus 14 B per dorp.
+        /// false, met de naam erbij. Loopt net als Finance() via MapValue. Rond 75 B per leengoed plus 14 B per dorp.
         /// </summary>
         private static JObject FiefIncome(Town town)
         {
