@@ -102,6 +102,7 @@ elk leengoed bewaart (`series[].fiefStats`). Kan zonder nieuwe mod.
 - De dagrem op nieuwe pagina's geeft een 429 en de mod zegt dan "your page is not up to date", ook als er nog geen pagina is. Een eigen
   `code` met eigen tekst.
 - Een onleesbare `config.json` wordt overschreven met nieuwe codes. Eerst wegzetten als `config.json.bak`.
+- Een fout in de mod zelf staat bij het uploaden alleen met zijn soort in het log. De tekst erbij, zolang de sleutel er niet in kan staan.
 - `PortraitJob.cs`: een omleiding of HTML-pagina telt als gelukt. Pas nodig als het portret standaard aan gaat.
 - Na een melding "service is full" volgt in dezelfde spelstart geen melding meer over een blokkade of sleutel. Bewuste keuze, laten staan.
 
